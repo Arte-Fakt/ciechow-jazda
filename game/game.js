@@ -618,7 +618,7 @@ hot?.snapshot?.(() => ({v: 2, mode: player.mode, ci: cars.indexOf(player.car), l
   cars: cars.map(c => [c.x, c.y, c.h]), ped: [ped.x, ped.y, ped.h]}));
 function boot(saved) {
   resize(); makePatterns();
-  fetch('map.json').then(r => r.json()).then(m => {
+  fetch('map.json?v=0.2.1').then(r => r.json()).then(m => {
     prepare(m);
     const p = nearestRoadPoint(150, -520);
     cars.push(makeCar(p.x, p.y, p.h, 0));
