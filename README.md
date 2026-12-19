@@ -232,6 +232,11 @@ Każdy push na gałąź `main` automatycznie publikuje katalog `game/` na GitHub
 - Co jakiś czas ktoś kupuje auto i odjeżdża, a na plac przyjeżdża nowy towar.
 - Nowe pojazdy: Wyścigówka i Motor.
 
+## 0.26 – kład u Franka
+
+- W komisie u Franka zawsze stoi Kład (40 000 pkt): ok. 150 km/h, a w lesie, w polu i po trawie jedzie tak samo jak po asfalcie.
+- Poprawka: dźwięk silnika nie psuł się już przy prędkościach powyżej ~215 km/h; Kukirin realnie osiąga ok. 200 km/h.
+
 ## 0.25 – mini gry
 
 - Przy kościele, szkole, Dino i Nawiedzarce stoją znaczki 🎮. Podejdź pieszo i wciśnij E (na telefonie WEJDŹ).
