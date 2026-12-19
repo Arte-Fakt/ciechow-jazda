@@ -232,6 +232,11 @@ Każdy push na gałąź `main` automatycznie publikuje katalog `game/` na GitHub
 - Co jakiś czas ktoś kupuje auto i odjeżdża, a na plac przyjeżdża nowy towar.
 - Nowe pojazdy: Wyścigówka i Motor.
 
+## 0.23 – chowanie broni
+
+- Klawisz L chowa i wyjmuje broń. Schowanej broni nie widać i nie da się z niej strzelić.
+- Na telefonie ikonka 🔫 otwiera listę: wybór broni (z amunicją) albo „Schowaj broń”.
+
 ## 0.22 – Kukirin u Franka
 
 - W komisie u Franka zawsze stoi elektryczna hulajnoga Kukirin (12 000 pkt), jedzie około 67 km/h.

@@ -99,8 +99,12 @@ body.foot #speed{display:none}
 body.touch.foot #joy{display:grid}
 body.foot #tE{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 170px)}
 #tF,#tW{display:none}
+#armpick{position:fixed;z-index:9;right:110px;bottom:calc(max(18px,env(safe-area-inset-bottom)) + 86px);display:flex;flex-direction:column;gap:6px;background:rgba(16,18,15,.95);border:3px solid #000;border-radius:14px;padding:8px}
+#armpick[hidden]{display:none}
+#armpick button{min-width:170px;height:44px;border:2px solid #000;border-radius:10px;background:#d9d4c8;font:15px "Russo One",sans-serif;text-align:left;padding:0 12px}
+#armpick button.on{background:#ffcf1a} #armpick button.hol{background:#8fa0a8} #armpick button.hol.on{background:#5fd38a}
 body.foot.armed #tF{display:grid;right:16px;bottom:calc(max(18px,env(safe-area-inset-bottom)) + 10px);width:96px;height:96px;font-size:17px;background:rgba(200,40,30,.75)}
-body.foot.armed #tW{display:grid;right:122px;bottom:calc(max(18px,env(safe-area-inset-bottom)) + 24px);width:70px;height:52px;border-radius:14px;font-size:14px}
+body.foot.hasarms #tW{display:grid;font-size:28px!important;right:122px;bottom:calc(max(18px,env(safe-area-inset-bottom)) + 24px);width:70px;height:52px;border-radius:14px;font-size:14px}
 #weap{display:block;font:700 14px Barlow,sans-serif;color:#ff8a3a}#weap[hidden]{display:none}
 body.foot #tL,body.foot #tR,body.foot #tG,body.foot #tB,body.foot #tH{display:none}
 body.touch.foot #hint{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 236px)}
@@ -190,7 +194,8 @@ body.touch #banner{top:54%}
   <div class="tb" id="tH" data-k="hand">RĘCZNY</div>
   <div class="tb" id="tE">WYSIĄDŹ</div>
   <div class="tb" id="tF">STRZAŁ</div>
-  <div class="tb" id="tW">BROŃ</div>
+  <div class="tb" id="tW" aria-label="Wybór broni">🔫</div>
+  <div id="armpick" hidden></div>
   <div id="joy"><div id="knob"></div></div>
 </div>
 <div id="start">
@@ -223,7 +228,7 @@ body.touch #banner{top:54%}
 <li><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> lub <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> – jazda i chodzenie</li>
 <li><kbd>E</kbd> – wsiądź / wysiądź; przy sklepie, komisie albo warsztacie – wejdź</li>
 <li><kbd>Spacja</kbd> – hamulec ręczny (pieszo: bieg), <kbd>Shift</kbd> – bieg</li>
-<li><kbd>Ctrl</kbd> lub <kbd>X</kbd> – strzał, <kbd>Q</kbd> – zmiana broni</li>
+<li><kbd>Ctrl</kbd> lub <kbd>X</kbd> – strzał, <kbd>Q</kbd> – zmiana broni, <kbd>L</kbd> – schowaj / wyjmij broń</li>
 <li><kbd>R</kbd> – powrót na drogę, <kbd>M</kbd> – duża mapa, <kbd>O</kbd> – statystyki i ustawienia, <kbd>N</kbd> – dźwięk</li>
 <li><b>Pieszo z myszką:</b> kliknij w ulicę, żeby złapać mysz. Ruch myszką w lewo/prawo obraca postać, <kbd>W</kbd>/<kbd>↑</kbd> idzie do przodu, <b>lewy przycisk</b> strzela, <b>prawy przycisk</b> robi to co <kbd>E</kbd> (wsiądź, wejdź do sklepu). <kbd>Esc</kbd> puszcza mysz.</li>
 <li>W aucie (albo prawym/środkowym przyciskiem pieszo) przeciągnij mapę myszką, żeby rozejrzeć się po okolicy</li>
@@ -231,7 +236,7 @@ body.touch #banner{top:54%}
 <h3>Sterowanie – telefon</h3>
 <ul>
 <li>Gałka po lewej – kierunek; przyciski po prawej – gaz, hamulec, WSIĄDŹ/WEJDŹ</li>
-<li>Z bronią w ręku pojawiają się przyciski STRZAŁ i BROŃ</li>
+<li>Gdy masz broń, pojawia się ikonka 🔫 – dotknij jej, żeby wybrać broń albo ją schować; z bronią w ręku jest też przycisk STRZAŁ</li>
 <li>Przycisk M – mapa; na dużej mapie dotknij miejsca, żeby zobaczyć co to jest, i postaw pinezkę</li>
 </ul>
 <h3>Cel gry</h3>
@@ -262,6 +267,6 @@ body.touch #banner{top:54%}
 <li>Gra zapisuje się sama. „Nowa gra” kasuje postęp.</li>
 </ul>
 </div><div class="bot"><button id="howgo">Rozumiem – wracam</button></div></div>
-<script src="game.js?v=0.22"></script>
+<script src="game.js?v=0.23"></script>
 </body>
 </html>

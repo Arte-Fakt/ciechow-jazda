@@ -2489,7 +2489,7 @@ function renderGunShop() {
 function buyArm(k) {
   const a = ARM(k), have = prog.arms[k] != null, cost = have ? ammoPrice(a) : a.cost;
   if (prog.score < cost) return;
-  prog.score -= cost; prog.arms[k] = (prog.arms[k] | 0) + (have ? a.per : a.ammo); prog.armSel = k; saveProgress();
+  prog.score -= cost; prog.arms[k] = (prog.arms[k] | 0) + (have ? a.per : a.ammo); prog.armSel = k; prog.holster = false; saveProgress();
   hint(have ? 'Amunicja: ' + a.name : 'Kupione: ' + a.name, 1.8); beep(990, 0.08); beep(1320, 0.1, 'square', 0.05, 0.08);
   renderGunShop(); updateWeapHud();
 }
@@ -2502,7 +2502,26 @@ function cycleArm() {
   const own = ARMS.filter(a => prog.arms?.[a.k] != null);
   if (!own.length) { hint('Nie masz broni – kup ją na Leśnej 33', 2); return; }
   const i = own.findIndex(a => a.k === prog.armSel); prog.armSel = own[(i + 1) % own.length].k;
-  hint(ARM(prog.armSel).name, 1); updateWeapHud(); beep(700, 0.05);
+  prog.holster = false; hint(ARM(prog.armSel).name, 1); updateWeapHud(); beep(700, 0.05); closeArmPick();
+}
+function toggleHolster() {               // L: put the gun away or take it out again
+  const own = ARMS.filter(a => prog.arms?.[a.k] != null);
+  if (!own.length) { hint('Nie masz broni – kup ją na Leśnej 33', 2); return; }
+  if (!prog.armSel || prog.arms[prog.armSel] == null) prog.armSel = own[0].k;
+  prog.holster = !prog.holster; hint(prog.holster ? 'Broń schowana' : ARM(prog.armSel).name + ' w ręku', 1.2);
+  beep(prog.holster ? 420 : 700, 0.06); updateWeapHud(); saveProgress(); closeArmPick();
+}
+function selectArm(k) { prog.armSel = k; prog.holster = false; updateWeapHud(); saveProgress(); beep(700, 0.05); hint(ARM(k).name + ' w ręku', 1); closeArmPick(); }
+function closeArmPick() { const el = $('armpick'); if (el) el.hidden = true; }
+function openArmPick() {                 // phone: tap the gun icon to choose a weapon or put it away
+  const el = $('armpick'), own = ARMS.filter(a => prog.arms?.[a.k] != null);
+  if (!own.length) { hint('Nie masz broni – kup ją na Leśnej 33', 2); return; }
+  if (!el.hidden) { closeArmPick(); return; }
+  el.innerHTML = '';
+  for (const a of own) { const b = document.createElement('button'); b.textContent = a.name + ' · ' + prog.arms[a.k];
+    if (a.k === prog.armSel && !prog.holster) b.className = 'on'; b.onclick = () => selectArm(a.k); el.append(b); }
+  const h = document.createElement('button'); h.textContent = prog.holster ? 'Broń schowana ✓' : 'Schowaj broń'; h.className = 'hol' + (prog.holster ? ' on' : '');
+  h.onclick = () => { if (!prog.holster) toggleHolster(); else closeArmPick(); }; el.append(h); el.hidden = false;
 }
 // no shooting by the school and the kindergarten, nor anywhere near children
 function noFireZone(x, y) {
@@ -2521,6 +2540,7 @@ function aimDir() {                       // gentle auto-aim: the nearest target
 }
 function shootArm() {
   if (!running || player.mode !== 'foot' || ped.down > 0 || gunShop.open) return;
+  if (prog.holster && prog.armSel) { hint(isTouch ? 'Broń schowana – dotknij ikonki broni' : 'Broń schowana – wciśnij L', 1.5); fireCD = 0.4; return; }
   const k = prog.armSel, a = k && ARM(k);
   if (!a || !prog.arms[k]) { if (!a) hint('Nie masz broni – kup ją na Leśnej 33', 1.5); else { hint('Brak amunicji – dokup na Leśnej 33', 1.5); beep(220, 0.05); } fireCD = 0.4; return; }
   if (noFireZone(ped.x, ped.y)) { hint('Tu są dzieci – tu się nie strzela', 1.5); fireCD = 0.6; return; }
@@ -2578,7 +2598,7 @@ function drawArms(visP) {
     ctx.strokeStyle = 'rgba(255,225,140,.85)'; ctx.lineWidth = 0.09; ctx.beginPath(); ctx.moveTo(s.x - s.vx / 140 * l, s.y - s.vy / 140 * l); ctx.lineTo(s.x, s.y); ctx.stroke(); }
 }
 function drawPedGun() {                   // the weapon in the walker's hands
-  const k = prog.armSel; if (!k || player.mode !== 'foot' || ped.down > 0 || prog.arms?.[k] == null) return;
+  const k = prog.armSel; if (!k || prog.holster || player.mode !== 'foot' || ped.down > 0 || prog.arms?.[k] == null) return;
   const L = {pistol: 0.45, shotgun: 1.0, smg: 0.7, grenade: 0.95}[k], W = {pistol: 0.12, shotgun: 0.14, smg: 0.16, grenade: 0.24}[k];
   ctx.save(); ctx.translate(ped.x, ped.y); ctx.rotate(ped.h);
   ctx.fillStyle = '#1a1a1c'; ctx.fillRect(0.35, -W / 2 + 0.05, L, W);
@@ -2588,8 +2608,10 @@ function drawPedGun() {                   // the weapon in the walker's hands
 function updateWeapHud() {
   const el = $('weap'), k = prog.armSel, a = k && ARM(k);
   const show = !!a && player.mode === 'foot' && prog.arms?.[k] != null;
-  el.hidden = !show; if (show) el.textContent = a.name + ' · ' + prog.arms[k];
-  document.body.classList.toggle('armed', !!a && prog.arms?.[k] != null);
+  el.hidden = !show; if (show) el.textContent = prog.holster ? 'Broń schowana (L)' : a.name + ' · ' + prog.arms[k];
+  document.body.classList.toggle('armed', !!a && prog.arms?.[k] != null && !prog.holster);
+  document.body.classList.toggle('hasarms', ARMS.some(q => prog.arms?.[q.k] != null));
+  if (player.mode !== 'foot') closeArmPick();
 }
 
 // ================================================================ 0.16: stats, settings, big map, packages, rampages, tougher police, villagers
@@ -4056,6 +4078,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Escape' && dealer.open) closeDealer();
   if ((e.code === 'ControlLeft' || e.code === 'ControlRight' || e.code === 'KeyX') && running) { pressShot(); e.preventDefault(); }
   if (e.code === 'KeyQ') cycleArm();
+  if (e.code === 'KeyL') toggleHolster();
   if (e.code === 'KeyR') respawn();
   if (e.code === 'KeyM') openBig();
   if (e.code === 'KeyO') menuOpen ? closeMenu() : openMenu();
@@ -4066,7 +4089,7 @@ addEventListener('keyup', e => { if (KEYMAP[e.code]) keys[KEYMAP[e.code]] = 0; i
 addEventListener('blur', () => { for (const k in keys) keys[k] = 0; shotKey = 0; });
 $('tF').addEventListener('pointerdown', e => { e.preventDefault(); pressShot(); try { $('tF').setPointerCapture(e.pointerId); } catch (_) {} });
 for (const ev of ['pointerup', 'pointercancel']) $('tF').addEventListener(ev, () => { shotKey = 0; });
-$('tW').addEventListener('pointerdown', e => { e.preventDefault(); cycleArm(); });
+$('tW').addEventListener('pointerdown', e => { e.preventDefault(); openArmPick(); });
 for (const el of document.querySelectorAll('.tb[data-k]')) {
   const k = el.dataset.k;
   const on = e => { e.preventDefault(); keys[k] = 1; el.classList.add('on'); try { el.setPointerCapture(e.pointerId); } catch (_) {} };
