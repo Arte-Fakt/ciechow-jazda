@@ -168,6 +168,8 @@ const KINDS = {
   tank:    {L: 6.8, W: 3.4, top: 13, acc: 6, offroad: 1, mass: 30, crush: true, smash: true, armor: 0.08, gun: 'cannon', pivot: true, bonus: true, name: 'Czołg', desc: 'burzy budynki, strzela'},
   arty:    {L: 7.2, W: 2.8, top: 10, acc: 4, offroad: 1, mass: 12, armor: 0.25, gun: 'howitzer', pivot: true, bonus: true, name: 'Artyleria', desc: 'strzela daleko przed siebie'},
   tractor: {L: 4.0, W: 2.1, top: 9, acc: 4.5, offroad: 1, mass: 3, name: 'Traktor', desc: 'wolny, ale po polu jedzie jak po asfalcie'},
+  racer:   {L: 4.6, W: 2.0, top: 66, acc: 14, grip: 1.25, offPenalty: true, name: 'Wyścigówka', desc: 'najszybsza na asfalcie'},
+  moto:    {L: 2.2, W: 0.8, top: 60, acc: 15, grip: 0.95, offroad: 0.5, mass: 0.4, name: 'Motor', desc: 'zrywny i zwinny'},
   heli:    {L: 9.6, W: 2.6, top: 34, fly: true, armor: 0.3, gun: 'rocket', bonus: true, name: 'Śmigłowiec', desc: 'lata nad wszystkim, odpala rakiety'},
 };
 for (const k of Object.values(KINDS)) {
@@ -175,7 +177,7 @@ for (const k of Object.values(KINDS)) {
   if (k === KINDS.car) { k.R = 0.95; k.offs = [-1.4, 0, 1.4]; k.probe = [-1.45, 0, 1.45]; k.side = 0.45; continue; }
   const n = Math.max(3, Math.ceil(2 * half / k.R) + 1); k.offs = Array.from({length: n}, (_, i) => -half + 2 * half * i / (n - 1));
   const ph = k.L / 2 - 0.6, pn = Math.max(3, Math.ceil(2 * ph / 1.4) + 1); k.probe = Array.from({length: pn}, (_, i) => -ph + 2 * ph * i / (pn - 1));
-  k.side = k.W / 2 - 0.6;
+  k.side = Math.max(0.1, k.W / 2 - 0.6);
 }
 const K = c => KINDS[c.kind || 'car'];
 function spriteFor(c) { return !c.kind || c.kind === 'car' ? makeCarSprite(c.color, c.tune) : makeKindSprite(c.kind, c.color, c.tune); }
@@ -192,7 +194,21 @@ function makeKindSprite(kind, ci, t) {
   const lights = (fx, w0, h0) => { g.fillStyle = '#fff6c8'; rr(fx, 0.18, w0, h0, 0.06); g.fill(); rr(fx, Wd - 0.18 - h0, w0, h0, 0.06); g.fill();
     g.fillStyle = '#6d0d0a'; rr(0.05, 0.2, 0.15, h0, 0.05); g.fill(); rr(0.05, Wd - 0.2 - h0, 0.15, h0, 0.05); g.fill(); };
   const wheel = (x, y, w, h) => { g.fillStyle = '#111'; rr(x, y, w, h, Math.min(w, h) * 0.3); g.fill(); };
-  if (kind === 'tractor') {
+  if (kind === 'moto') {
+    g.fillStyle = '#111'; rr(0.05, 0.25, 0.55, 0.3, 0.12); g.fill(); rr(1.6, 0.27, 0.55, 0.26, 0.12); g.fill();
+    body(0.45, 0.18, 1.35, 0.44, 0.2); g.fillStyle = '#1a1a1a'; rr(0.6, 0.26, 0.55, 0.28, 0.1); g.fill();
+    g.strokeStyle = '#333'; g.lineWidth = 0.07; g.beginPath(); g.moveTo(1.6, 0.02); g.lineTo(1.6, 0.78); g.stroke();
+    g.fillStyle = '#2a2b2e'; g.beginPath(); g.ellipse(1.0, 0.4, 0.32, 0.27, 0, 0, 7); g.fill();                 // rider's back
+    g.fillStyle = mid; g.beginPath(); g.arc(1.3, 0.4, 0.17, 0, 7); g.fill(); g.fillStyle = '#26333d'; g.fillRect(1.36, 0.3, 0.08, 0.2);   // helmet
+    g.fillStyle = '#fff6c8'; g.beginPath(); g.arc(2.12, 0.4, 0.07, 0, 7); g.fill();
+  } else if (kind === 'racer') {
+    for (const [x, y] of [[0.55, -0.02], [0.55, 1.7], [3.3, 0], [3.3, 1.7]]) wheel(x, y, 0.85, 0.34);
+    body(0.05, 0.12, 4.5, 1.76, 0.75); g.fillStyle = 'rgba(0,0,0,.35)'; rr(3.5, 0.32, 1.0, 0.18, 0.06); g.fill(); rr(3.5, 1.5, 1.0, 0.18, 0.06); g.fill();
+    g.fillStyle = ci % 9 === 2 || ci % 9 === 3 ? '#161616' : '#f4f4f0'; g.fillRect(0.1, 0.86, 4.4, 0.1); g.fillRect(0.1, 1.04, 4.4, 0.1);
+    glass(2.35, 0.42, 0.85, 1.16, 0.4); g.fillStyle = roof; rr(1.5, 0.45, 0.9, 1.1, 0.3); g.fill(); glass(1.1, 0.5, 0.42, 1.0, 0.2);
+    g.fillStyle = '#121212'; rr(-0.02, 0.0, 0.45, 2.0, 0.08); g.fill(); g.fillStyle = mid; rr(0.02, 0.05, 0.35, 1.9, 0.06); g.fill();
+    lights(4.35, 0.2, 0.3);
+  } else if (kind === 'tractor') {
     g.fillStyle = '#151515'; rr(0.15, -0.05, 1.45, 0.5, 0.12); g.fill(); rr(0.15, Wd - 0.45, 1.45, 0.5, 0.12); g.fill();      // big rear wheels
     rr(2.85, 0.05, 0.85, 0.32, 0.1); g.fill(); rr(2.85, Wd - 0.37, 0.85, 0.32, 0.1); g.fill();
     g.fillStyle = '#333'; for (let x = 0.25; x < 1.55; x += 0.22) { g.fillRect(x, -0.04, 0.08, 0.48); g.fillRect(x, Wd - 0.44, 0.08, 0.48); }
@@ -497,7 +513,7 @@ function step(dt) {
   for (const n of npcs) stepNpc(n, dt);
   stepLocals(dt); stepRiders(dt);
   if (player.mode === 'foot') stepPed(dt);
-  if (running) { stepMissions(dt); stepPolice(dt); stepShop(); stepPickups(dt); stepDayNight(dt); stepBonus(dt); stepHaunt(dt); stepGunShop(); }
+  if (running) { stepMissions(dt); stepPolice(dt); stepShop(); stepPickups(dt); stepDayNight(dt); stepBonus(dt); stepHaunt(dt); stepGunShop(); stepDealer(dt); }
   stepArms(dt);
   if (running) { stepStats(dt); stepPackages(); stepRamps(dt); stepBlocks(dt); stepVillagers(dt); stepPin(); }
 }
@@ -898,7 +914,7 @@ function placeProps() {
 // ---------------------------------------------------------------- enter / exit
 function nearestEnterable() {
   let best = null, bd = ENTER_DIST;
-  for (const c of cars) { if (c.dead) continue; const d = Math.hypot(c.x - ped.x, c.y - ped.y) - Math.max(0, K(c).L / 2 - 2.2); if (d < bd) { bd = d; best = c; } }
+  for (const c of cars) { if (c.dead || c.forSale) continue; const d = Math.hypot(c.x - ped.x, c.y - ped.y) - Math.max(0, K(c).L / 2 - 2.2); if (d < bd) { bd = d; best = c; } }
   return best;
 }
 function hint(msg, t = 2.2) { hintMsg = msg; hintTimer = t; }
@@ -913,6 +929,7 @@ function doorSpot(c) {
 function toggleVehicle() {
   if (!running) return;
   if (player.mode === 'foot' && nearGunShop()) { gunShop.open ? closeGunShop() : openGunShop(); return; }
+  if (player.mode === 'foot' && nearDealer()) { dealer.open ? closeDealer() : openDealer(); return; }
   if (player.mode === 'car') {
     const c = player.car;
     if (Math.hypot(c.vx, c.vy) > EXIT_MAX_SPEED) { hint('Zwolnij, żeby wysiąść'); return; }
@@ -922,7 +939,7 @@ function toggleVehicle() {
   } else {
     if (ped.down > 0) return;
     const c = nearestEnterable();
-    if (!c) { hint('Podejdź bliżej do auta'); return; }
+    if (!c) { hint(cars.some(q => q.forSale && Math.hypot(q.x - ped.x, q.y - ped.y) < 4) ? 'To auto jest na sprzedaż – kup je w budce komisu (E)' : 'Podejdź bliżej do auta'); return; }
     if (c.ai) {                                   // the driver jumps out and runs away
       const spot = doorSpot(c), n = npcs.find(q => !inView(q.x, q.y, 0)) || null;
       if (spot && n) { Object.assign(n, {x: spot[0], y: spot[1], vx: 0, vy: 0, down: 0, panic: 4, fleeH: Math.atan2(spot[1] - c.y, spot[0] - c.x)}); }
@@ -2444,7 +2461,6 @@ function buyArm(k) {
 }
 function stepGunShop() {
   if (!gunShop.door) return;
-  const near = nearGunShop(); if (near !== gunShop.wasNear) { gunShop.wasNear = near; $('tE').textContent = near ? 'WEJDŹ' : player.mode === 'foot' ? 'WSIĄDŹ' : 'WYSIĄDŹ'; }
   if (gunShop.open) { if (!nearGunShop()) closeGunShop(); return; }
   if (nearGunShop() && hintTimer <= 0) hint(isTouch ? 'Sklep z bronią – naciśnij WEJDŹ' : 'E – wejdź do sklepu z bronią', 0.5);
 }
@@ -2622,7 +2638,7 @@ const big = $('big'), bctx = big.getContext('2d');
 const bv = {cx: 0, cy: 0, z: 1}, bptr = new Map(); let bdrag = null, bpinch = null, bsel = null;
 const BIG_FILL = {farmland: '#d9d29a', forest: '#3f6b35', residential: '#a9c47f', industrial: '#b4b0a6', water: '#5b95cf', grass: '#8fb86a', meadow: '#a7c77c', cemetery: '#7fa36a', park: '#86b866'};
 const KIND_DESC = {church: 'kościół – tu kręci się ksiądz', school: 'szkoła – pani dyrektor i dzieci; tu się nie strzela', kindergarten: 'przedszkole – tu się nie strzela', shop: 'sklep – pani kierowniczka, wieczorem pijaczki, w okolicy pani zombi',
-  community: 'świetlica – pan sołtys', workshop: 'warsztat – naprawa, lakier i tuning za punkty', gunshop: 'sklep z bronią – wejdź pieszo i wciśnij E', haunt: 'nawiedzony dom – czasem wychodzą potwory', pitch: 'boisko', industrial: 'zakład'};
+  community: 'świetlica – pan sołtys', workshop: 'warsztat – naprawa, lakier i tuning za punkty', gunshop: 'sklep z bronią – wejdź pieszo i wciśnij E', dealer: 'komis – kradzione wypasione auta i motory za punkty; podejdź pieszo do budki i wciśnij E', haunt: 'nawiedzony dom – czasem wychodzą potwory', pitch: 'boisko', industrial: 'zakład'};
 function openBig() {
   if (bigOn) return closeBig();
   bigOn = true; big.hidden = false; $('bigui').hidden = false; bsel = null; $('biginfo').hidden = true;
@@ -2674,7 +2690,7 @@ function drawBig() {
       g.save(); g.translate(sx, sy); g.rotate(L.a); g.fillText(L.n, 0, 0); g.restore(); } }
   const feats = bigFeatures();
   for (const f of feats) { const [sx, sy] = bigS(f.x, f.y); if (sx < -40 || sy < -40 || sx > w + 40 || sy > h + 40) continue;
-    if (f.label) { const ic = MINI_ICON[f.label.k] || (f.label.k === 'gunshop' ? 'B' : f.label.k === 'haunt' ? 'N' : null);
+    if (f.label) { const ic = MINI_ICON[f.label.k] || (f.label.k === 'gunshop' ? 'B' : f.label.k === 'haunt' ? 'N' : f.label.k === 'dealer' ? 'A' : null);
       g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.lineWidth = 2; g.beginPath(); g.arc(sx, sy, 9, 0, 7); g.fill(); g.stroke();
       g.font = 'bold 11px sans-serif'; g.fillStyle = f.label.color === '#fff' ? '#000' : shadeHex(f.label.color, 0.6); g.fillText(ic || '•', sx, sy + 0.5);
       if (z > 0.6) { g.font = '700 13px Barlow, sans-serif'; g.lineWidth = 3.5; g.strokeStyle = 'rgba(0,0,0,.85)'; g.textAlign = 'left'; g.strokeText(f.t, sx + 13, sy); g.fillStyle = '#fff'; g.fillText(f.t, sx + 13, sy); g.textAlign = 'center'; }
@@ -2925,6 +2941,129 @@ function drawNames(visP) {        // names above the villagers once you're close
     ctx.fillStyle = 'rgba(14,16,14,.75)'; ctx.beginPath(); ctx.roundRect(-w / 2, -14, w, 28, 8); ctx.fill(); ctx.fillStyle = '#ffe08a'; ctx.fillText(txt, 0, 1); ctx.restore();
     if (n.whistle && n.blowT > 0) { ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 0.08; for (let i = 1; i <= 2; i++) { ctx.beginPath(); ctx.arc(n.x + 0.4, n.y - 0.4, 0.3 * i, -1, 0.2); ctx.stroke(); } }
   }
+}
+
+// ---------------------------------------------------------------- the car dealer on Leśna: fancy stolen motors for points
+const dealer = {spots: [], office: null, sign: null, open: false, sellT: 60};
+const DEAL = [
+  {kind: 'racer', price: 120000, name: 'Wyścigówka'},
+  {kind: 'racer', price: 140000, name: 'Wyścigówka GT', tune: {eng: 3, tyre: 2, stripes: 1, spoiler: 1}},
+  {kind: 'sport', price: 60000, name: 'Sportowe'},
+  {kind: 'sport', price: 85000, name: 'Sportowe po tuningu', tune: {eng: 2, tyre: 1, spoiler: 1, tint: 1}},
+  {kind: 'suv', price: 45000, name: 'Terenówka'},
+  {kind: 'suv', price: 65000, name: 'Terenówka na wyprawy', tune: {eng: 2, armor: 2}},
+  {kind: 'moto', price: 35000, name: 'Motor'},
+  {kind: 'moto', price: 55000, name: 'Ścigacz', tune: {eng: 3}},
+];
+function setupDealer() {
+  let best = null, bd = 1e9;
+  for (const b of buildings) { const d = Math.hypot(b.roof.cx[0] - 246, b.roof.cx[1] - 489); if (d < bd) { bd = d; best = b; } }
+  if (!best || bd > 15) return;
+  best.dealer = true;
+  const [hx, hy] = best.roof.cx, rp = nearestRoadPoint(hx, hy), ux = Math.cos(rp.h), uy = Math.sin(rp.h);
+  let nx = -uy, ny = ux; if ((hx - rp.x) * nx + (hy - rp.y) * ny < 0) { nx = -nx; ny = -ny; }
+  const off = rp.s.r.w / 2 + 3.4;
+  for (const t of [-15, -9, -3, 3, 9, 15]) {
+    const x = rp.x + ux * t + nx * off, y = rp.y + uy * t + ny * off;
+    if (collideCircle(x, y, 2.3)) continue;
+    for (const q of posts) if (!q.hauntSign && Math.hypot(q.x - x, q.y - y) < 3.5) q.gone = q.broken = true;   // clear fences and trees off the lot
+    dealer.spots.push({x, y, h: rp.h, car: null, wait: 0});
+  }
+  dealer.lot = {x: rp.x + nx * off, y: rp.y + ny * off, h: rp.h, len: 36};
+  dealer.office = {x: rp.x + nx * (off + 4.2) - ux * 20, y: rp.y + ny * (off + 4.2) - uy * 20};
+  if (collideCircle(dealer.office.x, dealer.office.y, 0.6)) dealer.office = {x: rp.x + nx * (off + 0.5) - ux * 20, y: rp.y + ny * (off + 0.5) - uy * 20};
+  dealer.sign = {x: rp.x + nx * (rp.s.r.w / 2 + 1.2) - ux * 20, y: rp.y + ny * (rp.s.r.w / 2 + 1.2) - uy * 20};
+  addPost({x: dealer.sign.x, y: dealer.sign.y, r: 0.22, hauntSign: true});
+  labels.push({x: dealer.office.x, y: dealer.office.y, text: 'Komis – Leśna', k: 'dealer', color: '#5fd3ff'});
+  for (const s of dealer.spots) stockSpot(s);
+}
+function stockSpot(s) {
+  const used = dealer.spots.map(q => q.car?.offer);
+  const pool = DEAL.filter(o => !used.includes(o)), o = pool[Math.floor(Math.random() * pool.length)] || DEAL[0];
+  const c = makeCar(s.x, s.y, s.h, Math.floor(Math.random() * 9), o.kind); c.tune = o.tune ? {...o.tune} : null; refreshSprite(c);
+  c.forSale = o.price; c.offer = o; cars.push(c); s.car = c;
+}
+const nearDealer = () => dealer.office && player.mode === 'foot' && !(ped.down > 0) && Math.hypot(ped.x - dealer.office.x, ped.y - dealer.office.y) < 3;
+function openDealer() { dealer.open = true; renderDealer(); $('shop').hidden = false; beep(660, 0.1); beep(990, 0.12, 'square', 0.05, 0.1); }
+function closeDealer() { dealer.open = false; $('shop').hidden = true; }
+function renderDealer() {
+  const el = $('shop'); el.innerHTML = '';
+  const h = document.createElement('div'); h.className = 'shead';
+  h.innerHTML = '<b style="color:#5fd3ff">KOMIS · LEŚNA</b><span></span><button class="sx" aria-label="Wyjdź z komisu">Wyjdź ✕</button>';
+  h.querySelector('span').textContent = 'Masz ' + fmt(prog.score) + ' pkt'; h.querySelector('.sx').onclick = closeDealer; el.append(h);
+  const n = document.createElement('div'); n.className = 'srow'; n.innerHTML = '<small>Towar „z pewnego źródła”. Kupione auto od razu jest twoje i zostaje w zapisie gry. Co jakiś czas ktoś coś kupuje, a na plac przyjeżdża nowy towar.</small>'; el.append(n);
+  const list = dealer.spots.filter(s => s.car && s.car.forSale && !s.car.dead);
+  if (!list.length) { const r = document.createElement('div'); r.className = 'srow'; r.innerHTML = '<small>Plac pusty – nowe auta zaraz przyjadą.</small>'; el.append(r); }
+  for (const s of list) { const c = s.car, k = KINDS[c.kind], r = document.createElement('div'); r.className = 'srow';
+    const l = document.createElement('div'); l.innerHTML = '<b></b><small></small>'; l.querySelector('b').textContent = c.offer.name + ' · ' + COLOR_LABEL[c.color % 9];
+    l.querySelector('small').textContent = (k.desc || k.name) + ' · do ' + Math.round(k.top * 3.6 * (1 + 0.09 * (c.tune?.eng | 0))) + ' km/h';
+    const bt = document.createElement('button'); bt.textContent = 'Kup · ' + fmt(c.forSale); bt.disabled = prog.score < c.forSale; bt.onclick = () => buyCar(s);
+    r.append(l, bt); el.append(r); }
+}
+function buyCar(s) {
+  const c = s.car; if (!c || !c.forSale || prog.score < c.forSale) return;
+  if (!spend(c.forSale)) return;
+  c.forSale = 0; s.car = null; s.wait = 30 + Math.random() * 30;
+  prog.myCar = {color: c.color, tune: c.tune || {}, kind: c.kind}; saveProgress();
+  closeDealer();
+  Object.assign(player, {car: c, last: c, mode: 'car'}); setMode();
+  banner('KUPIONE!', `${c.offer.name} jest twoje. Tylko nie pytaj, skąd się wzięło.`, 3.5, '#5fd3ff');
+}
+function stepDealer(dt) {
+  if (!dealer.office) return;
+  if (dealer.open && !nearDealer()) closeDealer();
+  if (!dealer.open && nearDealer() && hintTimer <= 0) hint(isTouch ? 'Komis – naciśnij WEJDŹ' : 'E – wejdź do komisu', 0.5);
+  const near = nearDealer() || nearGunShop(); if (near !== gunShop.wasNear) { gunShop.wasNear = near; $('tE').textContent = near ? 'WEJDŹ' : player.mode === 'foot' ? 'WSIĄDŹ' : 'WYSIĄDŹ'; }
+  for (const s of dealer.spots) {
+    if (s.car && (s.car.dead || (!s.car.forSale && Math.hypot(s.car.x - s.x, s.car.y - s.y) > 4))) { if (s.car.forSale) s.car.forSale = 0; s.car = null; s.wait = 30; }
+    if (!s.car && (s.wait -= dt) <= 0 && !inView(s.x, s.y, 6) && !cars.some(c => Math.hypot(c.x - s.x, c.y - s.y) < 4)) stockSpot(s);
+  }
+  if ((dealer.sellT -= dt) <= 0) {               // somebody buys a car and drives off
+    dealer.sellT = 50 + Math.random() * 50;
+    const s = dealer.spots.filter(q => q.car?.forSale && !q.car.dead)[Math.floor(Math.random() * 6)];
+    if (s && !dealer.open) { const c = s.car; c.forSale = 0; snapToGraph(c); c.recycle = true; c.sold = 2; s.car = null; s.wait = 35 + Math.random() * 30;
+      if (Math.hypot(c.x - actor().x, c.y - actor().y) < 80) hint('Ktoś kupił ' + c.offer.name.toLowerCase() + ' w komisie i odjeżdża', 2.2); }
+  }
+}
+function drawDealerGround(vis) {
+  const L = dealer.lot; if (!L || !vis([L.x - 25, L.y - 25, L.x + 25, L.y + 25])) return;
+  ctx.save(); ctx.translate(L.x, L.y); ctx.rotate(L.h);
+  ctx.fillStyle = '#8f8a80'; ctx.fillRect(-L.len / 2 - 5, -3.2, L.len + 10, 6.4);
+  ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 0.12;
+  for (let t = -18; t <= 18; t += 6) { ctx.beginPath(); ctx.moveTo(t, -3); ctx.lineTo(t, 3); ctx.stroke(); }
+  // bunting with little flags along the back of the lot
+  const now = performance.now() / 1000, cols = ['#ff3b30', '#ffcf1a', '#2f6fd6', '#2fbf4a'];
+  ctx.strokeStyle = '#333'; ctx.lineWidth = 0.05; ctx.beginPath(); ctx.moveTo(-L.len / 2 - 5, 3.3); ctx.lineTo(L.len / 2 + 5, 3.3); ctx.stroke();
+  for (let i = 0, t = -L.len / 2 - 4.5; t < L.len / 2 + 5; t += 1.2, i++) { ctx.fillStyle = cols[i % 4]; const w = Math.sin(now * 3 + i) * 0.08;
+    ctx.beginPath(); ctx.moveTo(t, 3.3); ctx.lineTo(t + 0.7, 3.3); ctx.lineTo(t + 0.35 + w, 3.9); ctx.closePath(); ctx.fill(); }
+  ctx.restore();
+  const o = dealer.office;            // the little office cabin
+  ctx.save(); ctx.translate(o.x, o.y); ctx.rotate(L.h);
+  ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fillRect(-1.3, -0.9, 3, 2.1);
+  ctx.fillStyle = '#e8e4da'; ctx.strokeStyle = '#333'; ctx.lineWidth = 0.08; ctx.fillRect(-1.6, -1.1, 3, 2.1); ctx.strokeRect(-1.6, -1.1, 3, 2.1);
+  ctx.fillStyle = '#5fd3ff'; ctx.fillRect(-1.6, -1.1, 3, 0.35); ctx.restore();
+  if (player.mode === 'foot') { ctx.strokeStyle = 'rgba(95,211,255,.95)'; ctx.lineWidth = 0.18; ctx.setLineDash([0.6, 0.45]); ctx.lineDashOffset = -now;
+    ctx.beginPath(); ctx.arc(o.x, o.y, 2.2 + Math.sin(now * 4) * 0.1, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
+}
+let dealerSignImg = null;
+document.fonts?.ready.then(() => { dealerSignImg = null; });
+function drawDealerTop(visP) {
+  const s = dealer.sign;
+  if (s && visP(s.x, s.y)) {
+    if (!dealerSignImg) { const c = document.createElement('canvas'), S = 40; c.width = 4.6 * S; c.height = 1.3 * S; const g = c.getContext('2d'); g.scale(S, S);
+      g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(0.15, 0.2, 4.4, 1.05); g.fillStyle = '#10232c'; g.beginPath(); g.roundRect(0.05, 0.05, 4.4, 1.05, 0.12); g.fill();
+      g.strokeStyle = '#5fd3ff'; g.lineWidth = 0.07; g.beginPath(); g.roundRect(0.13, 0.13, 4.24, 0.89, 0.08); g.stroke();
+      g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '0.5px "Russo One", sans-serif'; g.fillStyle = '#5fd3ff'; g.fillText('KOMIS', 2.25, 0.44);
+      g.font = '700 0.24px Barlow, sans-serif'; g.fillStyle = '#e8e4da'; g.fillText('AUTA · MOTORY · OKAZJE', 2.25, 0.82); dealerSignImg = c; }
+    ctx.fillStyle = '#2a2d31'; ctx.beginPath(); ctx.arc(s.x, s.y, 0.2, 0, 7); ctx.fill();
+    ctx.save(); ctx.translate(s.x, s.y - 0.4); ctx.rotate(-0.05); ctx.drawImage(dealerSignImg, -2.3, -0.65, 4.6, 1.3); ctx.restore();
+  }
+  if (cam.z < 5) return;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (const sp of dealer.spots) { const c = sp.car; if (!c?.forSale || !visP(c.x, c.y)) continue;
+    const txt = fmt(c.forSale) + ' pkt'; ctx.save(); ctx.translate(c.x, c.y - 1.4); ctx.scale(0.026, 0.026); ctx.font = '22px "Russo One", sans-serif';
+    const w = ctx.measureText(txt).width + 14; ctx.fillStyle = '#ffcf1a'; ctx.strokeStyle = '#000'; ctx.lineWidth = 3; ctx.beginPath(); ctx.roundRect(-w / 2, -15, w, 30, 6); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#000'; ctx.fillText(txt, 0, 1); ctx.restore(); }
 }
 
 // ---------------------------------------------------------------- helicopter
@@ -3617,7 +3756,7 @@ function draw() {
   ctx.fillStyle = 'rgba(0,0,0,.32)';
   for (const c of vc) { const k = K(c); if (k.fly) continue; ctx.save(); ctx.translate(c.x + 0.55, c.y + 0.7); ctx.rotate(c.h); ctx.beginPath(); ctx.roundRect(-k.L / 2, -k.W / 2, k.L, k.W, 0.5); ctx.fill(); ctx.restore(); }
   const vb = buildings.filter(b => vis(b.bb));
-  drawDecals(vis);
+  drawDecals(vis); drawDealerGround(vis);
   ctx.fillStyle = 'rgba(0,0,0,.3)'; for (const b of vb) if (!b.destroyed) ctx.fill(b.shadow);
   ctx.fillStyle = 'rgba(0,0,0,.24)';                                             // tree shadows
   for (const p of vp) if (p.tree) { ctx.beginPath(); ctx.arc(p.x + p.R * 0.45, p.y + p.R * 0.55, p.R * 0.95, 0, 7); ctx.fill(); }
@@ -3647,7 +3786,7 @@ function draw() {
     ctx.fillStyle = TREE_LIGHT[i]; ctx.beginPath(); ctx.arc(p.x - p.R * 0.22, p.y - p.R * 0.25, p.R * 0.62, 0, 7); ctx.fill();
     ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.beginPath(); ctx.arc(p.x - p.R * 0.35, p.y - p.R * 0.38, p.R * 0.28, 0, 7); ctx.fill();
   }
-  drawHaunt(visP); drawGunShop(visP);
+  drawHaunt(visP); drawGunShop(visP); drawDealerTop(visP);
   drawShellsFx(visP); drawArms(visP);
   for (const c of vc) if (K(c).fly && c.alt > 0.3) drawHeli(c);
   drawAir(visP);
@@ -3754,7 +3893,7 @@ function setMode() {
   joy.on = false; joy.x = joy.y = 0; $('knob').style.transform = '';
   for (const el of document.querySelectorAll('.tb.on')) el.classList.remove('on');
   streetTimer = 0; hintTimer = Math.min(hintTimer, 0.01); shotKey = 0;
-  if (!foot && gunShop.open) closeGunShop(); updateWeapHud();
+  if (!foot && gunShop.open) closeGunShop(); if (!foot && dealer?.open) closeDealer(); updateWeapHud();
 }
 
 // ---------------------------------------------------------------- loop
@@ -3796,6 +3935,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyE' || e.code === 'KeyF' || e.code === 'Enter') toggleVehicle();
   if (e.code === 'Escape' && shopOpen) closeShop();
   if (e.code === 'Escape' && gunShop.open) closeGunShop();
+  if (e.code === 'Escape' && dealer.open) closeDealer();
   if ((e.code === 'ControlLeft' || e.code === 'ControlRight' || e.code === 'KeyX') && running) { pressShot(); e.preventDefault(); }
   if (e.code === 'KeyQ') cycleArm();
   if (e.code === 'KeyR') respawn();
@@ -3868,7 +4008,7 @@ function boot(saved) {
     const p = startPoint();
     cars.push(makeCar(p.x, p.y, p.h, 0));
     placeParkedCars(10, p.x, p.y);
-    placeProps(); placeFurniture(); clearPostsUnderCars(); placePickups(); setupLocals(); setupHaunt(); setupGunShop(); setupStreetLabels();
+    placeProps(); placeFurniture(); clearPostsUnderCars(); placePickups(); setupLocals(); setupHaunt(); setupGunShop(); setupDealer(); setupStreetLabels();
     player.car = player.last = cars[0];
     if (prog.myCar) { const m = prog.myCar, c0 = cars[0]; if (KINDS[m.kind] && !KINDS[m.kind].bonus) c0.kind = m.kind; c0.color = m.color | 0; c0.tune = {...(m.tune || {})}; refreshSprite(c0); }
     if (prog.pos && !(saved?.v === 3)) { const q = prog.pos; [cars[0].x, cars[0].y, cars[0].h] = q.car; [ped.x, ped.y, ped.h] = q.ped; player.mode = q.mode === 'foot' ? 'foot' : 'car'; }
@@ -3887,5 +4027,5 @@ function boot(saved) {
   }).catch(e => { console.error(e); $('go').textContent = 'Nie udało się wczytać mapy'; });
 }
 hot?.ready ? hot.ready(d => boot(d)) : boot(hot?.data ?? {});
-window.__game = {pkgs, RAMPS, ramp, blocks, copShots, NAMED, SET, openBig, openMenu, get pin() { return pin; }, set pin(v) { pin = v; }, get bigOn() { return bigOn; }, get menuOpen() { return menuOpen; }, onCarKill, startRamp, set wanted(v) { wanted = v; }, gunShop, buyArm, shootArm, bullets, cycleArm, get shotKey() { return shotKey; }, set shotKey(v) { shotKey = v; }, shopAction, riders, streetLabels: () => streetLabels, haunt, monsters, awaken, KINDS, spawnBonus, explode, get bonusVeh() { return bonusVeh; }, get jets() { return jets; }, makeCar, joy, drunks, get clock() { return clock; }, set clock(v) { clock = v; }, isNight, locals, balls, get zombie() { return zombie; }, cars, npcs, posts, pickups, police, addWanted, get wanted() { return wanted; }, damage, booths, prog, get mission() { return mission; }, startMission, PLACE, wrecks, get yard() { return yard; }, ped, player, keys, cam, respawn, toggleVehicle, G, get __labels() { return labels; }};
+window.__game = {dealer, buyCar, get buildings() { return buildings; }, streetOf, pkgs, RAMPS, ramp, blocks, copShots, NAMED, SET, openBig, openMenu, get pin() { return pin; }, set pin(v) { pin = v; }, get bigOn() { return bigOn; }, get menuOpen() { return menuOpen; }, onCarKill, startRamp, set wanted(v) { wanted = v; }, gunShop, buyArm, shootArm, bullets, cycleArm, get shotKey() { return shotKey; }, set shotKey(v) { shotKey = v; }, shopAction, riders, streetLabels: () => streetLabels, haunt, monsters, awaken, KINDS, spawnBonus, explode, get bonusVeh() { return bonusVeh; }, get jets() { return jets; }, makeCar, joy, drunks, get clock() { return clock; }, set clock(v) { clock = v; }, isNight, locals, balls, get zombie() { return zombie; }, cars, npcs, posts, pickups, police, addWanted, get wanted() { return wanted; }, damage, booths, prog, get mission() { return mission; }, startMission, PLACE, wrecks, get yard() { return yard; }, ped, player, keys, cam, respawn, toggleVehicle, G, get __labels() { return labels; }};
 }

@@ -225,4 +225,11 @@ Każdy push na gałąź `main` automatycznie publikuje katalog `game/` na GitHub
 ## Licencje
 
 - Dane mapy: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), licencja
-  [ODbL 1.0](https://opendatacommons.org/licenses/odbl/). Dotyczy plików w `data/`, `map/` i `game/map.json`.
+  [ODbL 1.0](https://opendatacommons.org/licenses/odbl/). Dotyczy plików w `data/`, `map/` i `game/map.json`.## 0.18 – komis na Leśnej
+
+- Obok domu przy Leśnej (nr 365) działa komis kradzionych aut: wyścigówki, sportowe, terenówki i motory.
+- Do aut na placu nie wsiądziesz – podejdź pieszo do budki komisu, wciśnij E i kup z listy (ceny w punktach).
+- Co jakiś czas ktoś kupuje auto i odjeżdża, a na plac przyjeżdża nowy towar.
+- Nowe pojazdy: Wyścigówka i Motor.
+
+
