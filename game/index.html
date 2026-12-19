@@ -62,6 +62,14 @@ body.touch #mbox{top:calc(max(12px,env(safe-area-inset-top)) + 96px)}
 #mtext{font:700 15px/1.25 Barlow,sans-serif;color:#fff;margin-top:2px}
 #mtime{font:26px "Russo One",sans-serif;color:#fff;margin-top:2px}
 #mtime.low{color:#ff5a4a}
+#wanted{display:block;margin-top:6px;font-size:20px;letter-spacing:2px}
+#wanted i{font-style:normal;color:rgba(255,255,255,.22)}
+#wanted i.on{color:#ffcf1a;animation:blink .5s steps(2) infinite}
+@keyframes blink{50%{color:#3d7bff}}
+#lives{display:block;margin-top:4px;font:15px "Russo One",sans-serif;color:#ff5a6a}
+#hpb{display:block;margin:5px 0 0 auto;width:84px;height:7px;border:2px solid #000;border-radius:4px;background:#333;overflow:hidden}
+#hpb b{display:block;height:100%;width:100%;background:#5fd38a}
+body.touch #hpb{margin-left:0}
 #banner{position:fixed;left:50%;top:17%;transform:translateX(-50%);width:min(560px,92vw);text-align:center;background:rgba(10,12,10,.82);border:3px solid #000;border-radius:14px;padding:12px 18px 14px;pointer-events:none;box-shadow:0 10px 30px rgba(0,0,0,.5);z-index:3}
 #banner[hidden]{display:none}
 body.touch #banner{top:54%}
@@ -74,10 +82,10 @@ body.touch #banner{top:54%}
 <div class="hud" id="street">Ciechów<small>&nbsp;</small></div>
 <canvas id="mini"></canvas>
 <div id="btns"><button id="bMap" title="Minimapa (M)" aria-label="Pokaż lub ukryj minimapę">M</button><button id="bSnd" title="Dźwięk (N)" aria-label="Włącz lub wyłącz dźwięk">♪</button><button id="bRes" title="Wróć na drogę (R)" aria-label="Wróć na drogę">R</button></div>
-<div class="hud" id="speed">0<span>km/h</span></div>
+<div class="hud" id="speed">0<span>km/h</span><i id="hpb"><b></b></i></div>
 <div class="hud" id="help">↑↓←→ / WASD jazda i chodzenie · E wsiądź / wysiądź · Shift bieg · Spacja ręczny (pieszo: bieg) · R powrót na drogę · M mapa · N dźwięk</div>
 <div class="hud" id="hint" hidden></div>
-<div class="hud" id="score"><span id="pts">0</span><span id="mult">×1</span><small id="goal">cel 100 000</small></div>
+<div class="hud" id="score"><span id="pts">0</span><span id="mult">×1</span><small id="goal">cel 100 000</small><span id="wanted"></span><small id="lives">♥ 5</small></div>
 <div id="mbox" hidden><div id="mtitle"></div><div id="mtext"></div><div id="mtime"></div></div>
 <div id="banner" hidden></div>
 <div id="attr">© OpenStreetMap contributors</div>
@@ -106,6 +114,6 @@ body.touch #banner{top:54%}
     <p class="note">Na telefonie te same przyciski w aucie i pieszo; pieszo RĘCZNY zmienia się w BIEG. Dane mapy: © OpenStreetMap contributors (ODbL).</p>
   </div>
 </div>
-<script src="game.js?v=0.6"></script>
+<script src="game.js?v=0.7"></script>
 </body>
 </html>

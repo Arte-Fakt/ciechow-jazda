@@ -8,7 +8,18 @@ wygenerowana automatycznie z danych [OpenStreetMap](https://www.openstreetmap.or
 
 ![Podgląd mapy z zaznaczonym obszarem grywalnym](map/ciechow_preview.png)
 
-## Co jest w wersji 0.6 – misje jak w pierwszych GTA
+## Co jest w wersji 0.7 – policja
+
+- **nowość:** poziom poszukiwania (gwiazdki pod punktami). Gwiazdkę dostajesz za przejęcie auta z kierowcą,
+  potrącenie przechodnia, wjechanie w radiowóz, a pół za przewróconą latarnię lub mocną stłuczkę; kradzież radiowozu to +2.
+- **nowość:** radiowozy (tyle, ile gwiazdek, maks. 4) ścigają cię po drogach, z kogutem i syreną.
+  Gdy przez 15 s żaden cię nie widzi, tracisz jedną gwiazdkę.
+- **nowość:** ZŁAPANY – gdy stoisz, a radiowóz jest tuż obok: tracisz życie, mnożnik spada o połowę, misja przepada.
+- **nowość:** 5 żyć (♥). Życie tracisz też, gdy pieszo wpadniesz pod rozpędzone auto. Po stracie wszystkich:
+  punkty i mnożnik od zera, odblokowane budki zostają.
+- **nowość:** uszkodzenia aut – pasek stanu pod licznikiem, dym przy słabym aucie, a rozbite auto już nie pojedzie.
+
+## Wersja 0.6 – misje jak w pierwszych GTA
 
 - **nowość:** punkty, mnożnik ×1–×5 (każda wykonana misja podnosi go o 1) i kolejne cele punktowe: 100 000, 300 000, 750 000…
 - **nowość:** dzwoniące budki telefoniczne – podejdź pieszo, żeby odebrać zlecenie:
@@ -74,8 +85,7 @@ wygenerowana automatycznie z danych [OpenStreetMap](https://www.openstreetmap.or
 
 ## Plany
 
-- policja i poziom poszukiwania, życia,
-- przemalowanie auta i tuning w warsztacie Grzechu Serwis,
+- naprawa, przemalowanie (gubi policję) i tuning w warsztacie Grzechu Serwis,
 - znajdźki: bonusy punktów, dodatkowe życie, mnożnik,
 - płoty, ławki i inne drobne obiekty,
 - noc i światła latarni,
