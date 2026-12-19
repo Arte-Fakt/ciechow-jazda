@@ -8,7 +8,17 @@ wygenerowana automatycznie z danych [OpenStreetMap](https://www.openstreetmap.or
 
 ![Podgląd mapy z zaznaczonym obszarem grywalnym](map/ciechow_preview.png)
 
-## Co jest w wersji 0.3
+## Co jest w wersji 0.4
+
+- **nowość:** ładniejsze dachy – dachówka, blachodachówka, blacha na rąbek, eternit i papa, z kalenicą i cieniowaniem połaci,
+  kominy, okna dachowe, panele fotowoltaiczne, klimatyzatory na płaskich dachach, świetliki na halach,
+- **nowość:** wyróżnione budynki z OpenStreetMap: kościół z wieżą i krzyżem, kaplica, szkoła, przedszkole, sklep Dino,
+  świetlica, wiata, zakłady porcelany, paczkomat – z podpisami na mapie i ikonkami na minimapie,
+- **nowość:** linie i bramki na boiskach, nagrobki na cmentarzu, figura św. Jana Nepomucena,
+- **nowość:** przybliżanie i oddalanie – kółko myszy, klawisze + i −, na telefonie dwa palce; gdy ruszysz, widok wraca do domyślnego,
+- **nowość:** pod nazwą ulicy widać, przy jakim miejscu jesteś (np. „przy: Kościół”).
+
+## Wcześniej (0.1–0.3)
 
 - **nowość:** ruch uliczny – 10 aut jeździ po wsi prawym pasem, zwalnia na zakrętach i hamuje przed przeszkodami,
 - **nowość:** przechodnie spacerują poboczami, uskakują przed pędzącym autem, a potrąceni przewracają się i uciekają,
@@ -38,6 +48,7 @@ wygenerowana automatycznie z danych [OpenStreetMap](https://www.openstreetmap.or
 | Powrót na najbliższą drogę | R | R |
 | Minimapa | M | M |
 | Dźwięk | N | ♪ |
+| Przybliż / oddal | kółko myszy, + / − | dwa palce |
 
 ## Plany
 
