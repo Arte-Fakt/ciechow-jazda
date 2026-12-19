@@ -979,7 +979,7 @@ function toggleVehicle() {
     if (c.ai) {                                   // the driver jumps out and runs away
       const spot = doorSpot(c), n = npcs.find(q => !inView(q.x, q.y, 0)) || null;
       if (spot && n) { Object.assign(n, {x: spot[0], y: spot[1], vx: 0, vy: 0, down: 0, panic: 4, fleeH: Math.atan2(spot[1] - c.y, spot[0] - c.x)}); }
-      c.ai = null; c.inp = {up: 0, down: 0, left: 0, right: 0, hand: 0}; addWanted(1);
+      c.ai = null; c.inp = {up: 0, down: 0, left: 0, right: 0, hand: 0}; addWanted(1); playSfx('uciekinier', c.x, c.y);
       player.mode = 'car'; player.car = c; player.last = c; c.lw = null; setMode(); hint('Kierowca uciekł!', 1.8); return;
     }
     if (c.police) { dropPolice(c); addWanted(2); hint('Ukradłeś radiowóz!', 1.8); }
@@ -994,7 +994,7 @@ function takeRide(r) {
   const c = makeCar(r.x, r.y, r.h, ci, kind); cars.push(c); r.gone = true;
   const n = npcs.find(q => !inView(q.x, q.y, 0));
   if (n) Object.assign(n, {x: r.x + Math.cos(r.h + 1.6) * 1.2, y: r.y + Math.sin(r.h + 1.6) * 1.2, vx: 0, vy: 0, down: 0, panic: 4, fleeH: r.h + 1.6, shirt: r.shirt, pants: r.pants, hair: r.hair});
-  scream(n || r); addWanted(0.3); stat('rides');
+  if (!playSfx('uciekinier', r.x, r.y)) scream(n || r); addWanted(0.3); stat('rides');
   player.mode = 'car'; player.car = c; player.last = c; c.lw = null; setMode();
   hint(kind === 'bike' ? 'Zabrałeś rower!' : 'Zabrałeś hulajnogę!', 1.8);
 }
@@ -2167,10 +2167,23 @@ function recycleWorld() {
 
 // ---------------------------------------------------------------- audio
 let ac = null, osc, osc2, gain, filt;
+// ---- recorded sounds from game/sounds/: name1.mp3, name2.mp3… per group; synth stays as the fallback
+const SFX_GROUPS = {krzyk: 2, uciekinier: 2, pijaczek: 2}, sfx = {};
+function loadSfx() {
+  for (const [g, n] of Object.entries(SFX_GROUPS)) for (let i = 1; i <= n; i++)
+    fetch('sounds/' + g + i + '.mp3').then(r => r.ok ? r.arrayBuffer() : null).then(b => b && ac.decodeAudioData(b)).then(buf => { if (buf) (sfx[g] ||= []).push(buf); }).catch(() => {});
+}
+function playSfx(g, x, y, vol = 1) {
+  const L = sfx[g]; if (!ac || !sound || !L?.length) return false;
+  const d = x == null ? 0 : Math.hypot(x - cam.x, y - cam.y); if (d > 80) return true;
+  const src = ac.createBufferSource(), gn = ac.createGain(); src.buffer = L[Math.floor(Math.random() * L.length)];
+  src.playbackRate.value = 0.94 + Math.random() * 0.12; gn.gain.value = vol * Math.max(0.12, 1 - d / 80);
+  src.connect(gn); gn.connect(master); src.start(); return true;
+}
 function startAudio() {
   try {
     ac = new (window.AudioContext || window.webkitAudioContext)();
-    master = ac.createGain(); master.gain.value = SET.vol; master.connect(ac.destination);
+    master = ac.createGain(); master.gain.value = SET.vol; master.connect(ac.destination); loadSfx();
     osc = ac.createOscillator(); osc.type = 'sawtooth'; osc2 = ac.createOscillator(); osc2.type = 'square';
     filt = ac.createBiquadFilter(); filt.type = 'lowpass'; filt.frequency.value = 420;
     gain = ac.createGain(); gain.gain.value = 0;
@@ -2306,6 +2319,7 @@ function scream(n) {
   if (!ac || !sound || n.screamAt > performance.now() - 1500 || screams > 2) return;
   const d = Math.hypot(n.x - cam.x, n.y - cam.y); if (d > 70) return;
   n.screamAt = performance.now();
+  if (!n.kid && !n.zombie && playSfx(n.drunk ? 'pijaczek' : 'krzyk', n.x, n.y, 0.9)) return;
   const t = ac.currentTime, vol = 0.16 * Math.max(0.15, 1 - d / 70);
   let f0 = n.kid ? 520 + Math.random() * 120 : n.zombie ? 95 : n.cross ? 130 : n.drunk ? 150 + Math.random() * 40 : (n.voice ??= Math.random() < 0.5 ? 170 + Math.random() * 50 : 290 + Math.random() * 80);
   const dur = n.drunk ? 0.9 : n.zombie ? 1.1 : 0.55 + Math.random() * 0.25;
@@ -3384,7 +3398,9 @@ function setupMiniGames() {
   }
 }
 const nearMG = () => player.mode === 'foot' && !(ped.down > 0) && mg.spots.find(s => Math.hypot(s.x - ped.x, s.y - ped.y) < 2.4);
+let drunkT = 6;
 function stepMGWorld() {
+  if ((drunkT -= 1 / 120) <= 0) { drunkT = 9 + Math.random() * 10; const a = actor(), d = drunks.find(d => !d.gone && Math.hypot(d.x - a.x, d.y - a.y) < 30); if (d) playSfx('pijaczek', d.x, d.y, 0.7); }
   if (player.mode === 'foot' && hintTimer <= 0 && !(ped.down > 0)) { const r = riders.find(r => !r.gone && !r.flee && Math.hypot(r.x - ped.x, r.y - ped.y) < 2.6); if (r) hint((isTouch ? 'WSIĄDŹ' : 'E') + (r.kind === 'scooter' ? ' – zabierz hulajnogę' : ' – zabierz rower'), 0.4); }
   const s = nearMG(); if (s && hintTimer <= 0) { const cd = mgCool(s.k);
     hint(cd > 0 ? `${MGAMES[s.k].name} – zagrasz za ${Math.ceil(cd)} s` : `${isTouch ? 'WEJDŹ' : 'E'} – mini gra: ${MGAMES[s.k].name} (wpisowe ${fmt(MG_FEE)})`, 0.5); }
@@ -4460,5 +4476,5 @@ function boot(saved) {
   }).catch(e => { console.error(e); $('go').textContent = 'Nie udało się wczytać mapy'; });
 }
 hot?.ready ? hot.ready(d => boot(d)) : boot(hot?.data ?? {});
-window.__game = {mg, openMG, MGAMES, mgInp, call, offerCall, answerCall, dealer, buyCar, homeSpots, superC, sellHot, get buildings() { return buildings; }, streetOf, pkgs, RAMPS, ramp, blocks, copShots, NAMED, SET, openBig, openMenu, get pin() { return pin; }, set pin(v) { pin = v; }, get bigOn() { return bigOn; }, get menuOpen() { return menuOpen; }, onCarKill, startRamp, set wanted(v) { wanted = v; }, gunShop, buyArm, shootArm, bullets, cycleArm, get shotKey() { return shotKey; }, set shotKey(v) { shotKey = v; }, shopAction, riders, streetLabels: () => streetLabels, haunt, monsters, awaken, KINDS, spawnBonus, explode, get bonusVeh() { return bonusVeh; }, get jets() { return jets; }, makeCar, joy, drunks, get clock() { return clock; }, set clock(v) { clock = v; }, isNight, locals, balls, get zombie() { return zombie; }, cars, npcs, posts, pickups, police, addWanted, get wanted() { return wanted; }, damage, booths, prog, get mission() { return mission; }, startMission, PLACE, wrecks, get yard() { return yard; }, ped, player, keys, cam, respawn, toggleVehicle, G, get __labels() { return labels; }};
+window.__game = {sfx, playSfx, mg, openMG, MGAMES, mgInp, call, offerCall, answerCall, dealer, buyCar, homeSpots, superC, sellHot, get buildings() { return buildings; }, streetOf, pkgs, RAMPS, ramp, blocks, copShots, NAMED, SET, openBig, openMenu, get pin() { return pin; }, set pin(v) { pin = v; }, get bigOn() { return bigOn; }, get menuOpen() { return menuOpen; }, onCarKill, startRamp, set wanted(v) { wanted = v; }, gunShop, buyArm, shootArm, bullets, cycleArm, get shotKey() { return shotKey; }, set shotKey(v) { shotKey = v; }, shopAction, riders, streetLabels: () => streetLabels, haunt, monsters, awaken, KINDS, spawnBonus, explode, get bonusVeh() { return bonusVeh; }, get jets() { return jets; }, makeCar, joy, drunks, get clock() { return clock; }, set clock(v) { clock = v; }, isNight, locals, balls, get zombie() { return zombie; }, cars, npcs, posts, pickups, police, addWanted, get wanted() { return wanted; }, damage, booths, prog, get mission() { return mission; }, startMission, PLACE, wrecks, get yard() { return yard; }, ped, player, keys, cam, respawn, toggleVehicle, G, get __labels() { return labels; }};
 }

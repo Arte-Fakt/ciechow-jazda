@@ -232,6 +232,10 @@ Każdy push na gałąź `main` automatycznie publikuje katalog `game/` na GitHub
 - Co jakiś czas ktoś kupuje auto i odjeżdża, a na plac przyjeżdża nowy towar.
 - Nowe pojazdy: Wyścigówka i Motor.
 
+## 0.28 – nagrane dźwięki
+
+- Gra wczytuje własne nagrania z `game/sounds/`: `krzyk1-2` (potrącenie, trafienie), `uciekinier1-2` (ktoś traci auto albo rower), `pijaczek1-2` (pijaczki nocą). Losuje wersję, lekko zmienia ton, ścisza z odległością. Brak pliku = stary dźwięk syntetyczny.
+
 ## 0.27 – zabieranie rowerów i hulajnóg
 
 - Pieszo przy rowerzyście albo kimś na hulajnodze wciśnij E: właściciel ucieka pieszo, a ty jedziesz (rower ok. 35 km/h, hulajnoga ok. 45 km/h). Lekko podnosi poziom pościgu.
