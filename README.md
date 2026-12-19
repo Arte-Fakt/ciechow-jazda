@@ -232,6 +232,10 @@ Każdy push na gałąź `main` automatycznie publikuje katalog `game/` na GitHub
 - Co jakiś czas ktoś kupuje auto i odjeżdża, a na plac przyjeżdża nowy towar.
 - Nowe pojazdy: Wyścigówka i Motor.
 
+## 0.22 – Kukirin u Franka
+
+- W komisie u Franka zawsze stoi elektryczna hulajnoga Kukirin (12 000 pkt), jedzie około 67 km/h.
+
 ## 0.21 – telefony z misjami
 
 - Co 1–3 minuty dzwoni telefon z losową misją: kto dzwoni, o co chodzi, nagroda i czas. Wybierasz „Wchodzę w to” (1) albo „Rezygnuję” (2); po 15 s połączenie przepada. Budki nadal działają.

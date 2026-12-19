@@ -169,6 +169,7 @@ const KINDS = {
   arty:    {L: 7.2, W: 2.8, top: 10, acc: 4, offroad: 1, mass: 12, armor: 0.25, gun: 'howitzer', pivot: true, bonus: true, name: 'Artyleria', desc: 'strzela daleko przed siebie'},
   tractor: {L: 4.0, W: 2.1, top: 9, acc: 4.5, offroad: 1, mass: 3, name: 'Traktor', desc: 'wolny, ale po polu jedzie jak po asfalcie'},
   racer:   {L: 4.6, W: 2.0, top: 66, acc: 14, grip: 1.25, offPenalty: true, name: 'Wyścigówka', desc: 'najszybsza na asfalcie'},
+  kukirin: {L: 1.3, W: 0.6, top: 24, kmh: 67, acc: 13, grip: 0.9, offroad: 0.6, mass: 0.2, name: 'Kukirin', desc: 'hulajnoga elektryczna'},
   moto:    {L: 2.2, W: 0.8, top: 60, acc: 15, grip: 0.95, offroad: 0.5, mass: 0.4, name: 'Motor', desc: 'zrywny i zwinny'},
   heli:    {L: 9.6, W: 2.6, top: 34, fly: true, armor: 0.3, gun: 'rocket', bonus: true, name: 'Śmigłowiec', desc: 'lata nad wszystkim, odpala rakiety'},
 };
@@ -194,7 +195,14 @@ function makeKindSprite(kind, ci, t) {
   const lights = (fx, w0, h0) => { g.fillStyle = '#fff6c8'; rr(fx, 0.18, w0, h0, 0.06); g.fill(); rr(fx, Wd - 0.18 - h0, w0, h0, 0.06); g.fill();
     g.fillStyle = '#6d0d0a'; rr(0.05, 0.2, 0.15, h0, 0.05); g.fill(); rr(0.05, Wd - 0.2 - h0, 0.15, h0, 0.05); g.fill(); };
   const wheel = (x, y, w, h) => { g.fillStyle = '#111'; rr(x, y, w, h, Math.min(w, h) * 0.3); g.fill(); };
-  if (kind === 'moto') {
+  if (kind === 'kukirin') {
+    g.fillStyle = '#111'; rr(0.02, 0.22, 0.3, 0.16, 0.07); g.fill(); rr(1.0, 0.22, 0.3, 0.16, 0.07); g.fill();
+    g.fillStyle = '#2a2b2e'; rr(0.12, 0.17, 1.0, 0.26, 0.08); g.fill(); g.fillStyle = mid; rr(0.18, 0.2, 0.85, 0.2, 0.06); g.fill();
+    g.strokeStyle = '#333'; g.lineWidth = 0.06; g.beginPath(); g.moveTo(1.12, 0.0); g.lineTo(1.12, 0.6); g.stroke();
+    g.fillStyle = '#3a3f46'; g.beginPath(); g.ellipse(0.62, 0.3, 0.2, 0.26, 0, 0, 7); g.fill();
+    g.fillStyle = '#7a5a3a'; g.beginPath(); g.arc(0.68, 0.3, 0.13, 0, 7); g.fill();
+    g.fillStyle = '#fff6c8'; g.beginPath(); g.arc(1.2, 0.3, 0.05, 0, 7); g.fill();
+  } else if (kind === 'moto') {
     g.fillStyle = '#111'; rr(0.05, 0.25, 0.55, 0.3, 0.12); g.fill(); rr(1.6, 0.27, 0.55, 0.26, 0.12); g.fill();
     body(0.45, 0.18, 1.35, 0.44, 0.2); g.fillStyle = '#1a1a1a'; rr(0.6, 0.26, 0.55, 0.28, 0.1); g.fill();
     g.strokeStyle = '#333'; g.lineWidth = 0.07; g.beginPath(); g.moveTo(1.6, 0.02); g.lineTo(1.6, 0.78); g.stroke();
@@ -2979,6 +2987,7 @@ const DEAL = [
   {kind: 'suv', price: 45000, name: 'Terenówka'},
   {kind: 'suv', price: 65000, name: 'Terenówka na wyprawy', tune: {eng: 2, armor: 2}},
   {kind: 'moto', price: 35000, name: 'Motor'},
+  {kind: 'kukirin', price: 12000, name: 'Kukirin'},
   {kind: 'moto', price: 55000, name: 'Ścigacz', tune: {eng: 3}},
 ];
 function setupDealer() {
@@ -3005,7 +3014,7 @@ function setupDealer() {
 }
 function stockSpot(s) {
   const used = dealer.spots.map(q => q.car?.offer);
-  const pool = DEAL.filter(o => !used.includes(o)), o = pool[Math.floor(Math.random() * pool.length)] || DEAL[0];
+  const pool = DEAL.filter(o => !used.includes(o)), kuk = DEAL.find(d => d.kind === 'kukirin'), o = !used.includes(kuk) ? kuk : pool[Math.floor(Math.random() * pool.length)] || DEAL[0];
   const c = makeCar(s.x, s.y, s.h, Math.floor(Math.random() * 9), o.kind); c.tune = o.tune ? {...o.tune} : null; refreshSprite(c);
   c.forSale = o.price; c.offer = o; cars.push(c); s.car = c;
 }
@@ -3026,7 +3035,7 @@ function renderDealer() {
   if (!list.length) { const r = document.createElement('div'); r.className = 'srow'; r.innerHTML = '<small>Plac pusty – nowe auta zaraz przyjadą.</small>'; el.append(r); }
   for (const s of list) { const c = s.car, k = KINDS[c.kind], r = document.createElement('div'); r.className = 'srow';
     const l = document.createElement('div'); l.innerHTML = '<b></b><small></small>'; l.querySelector('b').textContent = c.offer.name + ' · ' + COLOR_LABEL[c.color % 9];
-    l.querySelector('small').textContent = (k.desc || k.name) + ' · do ' + Math.round(k.top * 3.6 * (1 + 0.09 * (c.tune?.eng | 0))) + ' km/h';
+    l.querySelector('small').textContent = (k.desc || k.name) + ' · do ' + (k.kmh || Math.round(k.top * 3.6 * (1 + 0.09 * (c.tune?.eng | 0)))) + ' km/h';
     const bt = document.createElement('button'); bt.textContent = 'Kup · ' + fmt(c.forSale); bt.disabled = prog.score < c.forSale; bt.onclick = () => buyCar(s);
     r.append(l, bt); el.append(r); }
 }
