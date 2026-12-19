@@ -8,7 +8,14 @@ wygenerowana automatycznie z danych [OpenStreetMap](https://www.openstreetmap.or
 
 ![Podgląd mapy z zaznaczonym obszarem grywalnym](map/ciechow_preview.png)
 
-## Co jest w wersji 0.12 – pojazdy, bonusy i wojsko
+## Co jest w wersji 0.13 – Nawiedzarka
+- Przy samotnym domu na wschód od skrzyżowania (ul. Leśna) stoi wbita tablica **NAWIEDZARKA**, a na mapie jest podpis.
+- Kiedy podjedziesz, mniej więcej **raz na 5 odwiedzin** dom się budzi: świeci na fioletowo i wyłazi z niego 14 potworów. Są wśród nich zombiaki czołgające się po ziemi, dwugłowe węże, zielone gluty i wielkie pająki. Wszystkie pełzną w twoją stronę. Przy innych odwiedzinach jest cisza, czasem coś skrzypnie albo w oknie mignie cień.
+- Potwory zabijasz, rozjeżdżając je albo ostrzeliwując z pojazdów bonusowych. Za każdego są punkty (1500–2500 × mnożnik).
+- Gdy dopadną cię pieszo, przewracasz się, a przy kolejnym razie tracisz życie. Stojące auto podgryzają.
+- Kiedy wybijesz wszystkie albo odjedziesz daleko na dłużej, dom znowu cichnie. Zburzyć go nie można.
+
+## Wersja 0.12 – pojazdy, bonusy i wojsko
 - **Rodzaje aut:**
   - osobówka;
   - **sportowe**: najszybsze, ale tylko na asfalcie, poza nim mocno zwalnia;

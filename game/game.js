@@ -339,7 +339,7 @@ function carVsBuildings(c) {
     const dx = cx - p.x, dy = cy - p.y, d = Math.hypot(dx, dy), R = k.R + p.r;
     if (d >= R || d < 1e-6) continue;
     const nx = dx / d, ny = dy / d, vn = c.vx * nx + c.vy * ny, sp = Math.hypot(c.vx, c.vy);
-    if (k.smash && !p.booth && !p.statue && sp > 0.3) { p.broken = true; if (p.lamp) p.fall = Math.atan2(c.vy, c.vx); else p.gone = true; continue; }
+    if (k.smash && !p.booth && !p.statue && !p.hauntSign && sp > 0.3) { p.broken = true; if (p.lamp) p.fall = Math.atan2(c.vy, c.vx); else p.gone = true; continue; }
     if (k.crush && p.lamp && sp > 2) { p.broken = true; p.fall = Math.atan2(c.vy, c.vx); continue; }
     if (p.lamp && sp > 5) { p.broken = true; p.fall = Math.atan2(c.vy, c.vx); if (isMine(c)) { addScore(100 * prog.mult, p.x, p.y, 'Latarnia'); addWanted(0.5); } c.vx *= 0.8; c.vy *= 0.8; hitFx(c, sp * 0.4); continue; }
     c.x += nx * (R - d); c.y += ny * (R - d);
@@ -484,7 +484,7 @@ function step(dt) {
   for (const n of npcs) stepNpc(n, dt);
   stepLocals(dt);
   if (player.mode === 'foot') stepPed(dt);
-  if (running) { stepMissions(dt); stepPolice(dt); stepShop(); stepPickups(dt); stepDayNight(dt); stepBonus(dt); }
+  if (running) { stepMissions(dt); stepPolice(dt); stepShop(); stepPickups(dt); stepDayNight(dt); stepBonus(dt); stepHaunt(dt); }
 }
 
 // ---------------------------------------------------------------- road graph + traffic AI
@@ -1912,7 +1912,7 @@ function scream(n) {
 // ---------------------------------------------------------------- destruction: buildings, explosions, shells
 const PROTECTED_LB = new Set(['Szkoła Podstawowa', 'Przedszkole', 'Kościół', 'Kaplica', 'Grzechu Serwis']);
 const PROTECTED_K = new Set(['school', 'kindergarten', 'church', 'chapel', 'workshop']);
-const isProtected = b => b.wreck || PROTECTED_LB.has(b.lb) || PROTECTED_K.has(b.k);
+const isProtected = b => b.wreck || b.haunted || PROTECTED_LB.has(b.lb) || PROTECTED_K.has(b.k);
 const shells = [], fx = [], decals = [];
 let lastSmash = -1e9;
 function buildingHit(x, y, r) {          // first building (not rubble) touched by this circle
@@ -1973,6 +1973,7 @@ function explode(x, y, R, owner, byPlayer) {
     const wasDead = c.dead; damage(c, 60 + 260 * Math.max(0, 1 - d / (R + 1)));
     const ux = (c.x - x) / (d || 1), uy = (c.y - y) / (d || 1), push = 12 * Math.max(0, 1 - d / R) / (K(c).mass || 1); c.vx += ux * push; c.vy += uy * push;
     if (c.dead && !wasDead && byPlayer && c !== player.car) addScore(300 * prog.mult, c.x, c.y, 'Auto'); }
+  explodeMonsters(x, y, R, byPlayer);
   // people: knocked over (children always get away)
   const knock = n => { if (n.gone) return; const d = Math.hypot(n.x - x, n.y - y); if (d > R * 0.85) return;
     const ux = (n.x - x) / (d || 1), uy = (n.y - y) / (d || 1);
@@ -1980,7 +1981,7 @@ function explode(x, y, R, owner, byPlayer) {
     if (!(n.down > 0)) scream(n); n.down = 4.5; n.vx = ux * 9; n.vy = uy * 9; };
   for (const n of npcs) knock(n); for (const n of locals) knock(n);
   if (player.mode === 'foot' && Math.hypot(ped.x - x, ped.y - y) < R * 0.85) { const d = Math.hypot(ped.x - x, ped.y - y) || 1; scream(ped); ped.down = 2.5; ped.vx = (ped.x - x) / d * 8; ped.vy = (ped.y - y) / d * 8; }
-  for (const p of postsNear(x, y)) if (!p.booth && !p.statue && Math.hypot(p.x - x, p.y - y) < R * 0.6) { if (p.lamp && !p.broken) { p.broken = true; p.fall = Math.atan2(p.y - y, p.x - x); } else if (p.tree) { p.broken = p.gone = true; } }
+  for (const p of postsNear(x, y)) if (!p.booth && !p.statue && !p.hauntSign && Math.hypot(p.x - x, p.y - y) < R * 0.6) { if (p.lamp && !p.broken) { p.broken = true; p.fall = Math.atan2(p.y - y, p.x - x); } else if (p.tree) { p.broken = p.gone = true; } }
 }
 const GUNS = {
   cannon:   {speed: 75, range: 95, R: 6.5, reload: 1.1, muzzle: 3.0},
@@ -2027,7 +2028,7 @@ function stepShells(dt) {
 }
 function drawDecals(vis) {
   for (const d of decals) { if (!vis([d.x - d.r, d.y - d.r, d.x + d.r, d.y + d.r])) continue;
-    ctx.fillStyle = 'rgba(25,22,18,.55)'; ctx.beginPath(); ctx.ellipse(d.x, d.y, d.r, d.r * 0.8, d.a, 0, 7); ctx.fill();
+    ctx.fillStyle = d.slime ? 'rgba(90,170,40,.6)' : 'rgba(25,22,18,.55)'; ctx.beginPath(); ctx.ellipse(d.x, d.y, d.r, d.r * 0.8, d.a, 0, 7); ctx.fill();
     ctx.fillStyle = 'rgba(25,22,18,.18)'; ctx.beginPath(); ctx.ellipse(d.x, d.y, d.r * 1.5, d.r * 1.2, d.a, 0, 7); ctx.fill(); }
 }
 function drawShellsFx(visP) {
@@ -2186,6 +2187,182 @@ function updateArmyHud() {
   const c = bonusVeh, on = c && !c.dead && c.armyT !== null && c.armyT > 0;
   const txt = on ? '✈ Wojsko za ' + Math.ceil(c.armyT) + ' s' : '';
   if (txt !== armyShown) { armyShown = txt; const el = $('army'); el.textContent = txt; el.hidden = !on; el.classList.toggle('low', on && c.armyT < 10); }
+}
+
+// ---------------------------------------------------------------- the haunted house ("Nawiedzarka")
+// about one visit in five, monsters crawl out of the house and come for you
+const haunt = {b: null, sign: null, near: false, active: false, visits: 0, away: 0, ewwT: 0, biteT: 0};
+const monsters = [];
+const MONSTER = {
+  crawler: {sp: 0.75, R: 0.55, pts: 1500, name: 'zombiak'},
+  snake:   {sp: 1.5, R: 0.5, pts: 2000, name: 'wąż'},
+  blob:    {sp: 0.55, R: 0.75, pts: 1500, name: 'glut'},
+  spider:  {sp: 2.1, R: 0.9, pts: 2500, name: 'pająk'},
+};
+function setupHaunt() {
+  let best = null, bd = 1e9;
+  for (const b of buildings) { const [x, y] = b.roof.cx, d = Math.hypot(x - 337, y - 625); if (d < bd) { bd = d; best = b; } }
+  if (!best || bd > 15) return;
+  haunt.b = best; best.haunted = true;
+  const [hx, hy] = best.roof.cx, rp = nearestRoadPoint(hx, hy), dx = hx - rp.x, dy = hy - rp.y, d = Math.hypot(dx, dy) || 1;
+  const off = rp.s.r.w / 2 + 1.6, sx = rp.x + dx / d * off, sy = rp.y + dy / d * off;
+  haunt.sign = {x: sx, y: sy, a: Math.atan2(rp.s.y2 - rp.s.y1, rp.s.x2 - rp.s.x1)};
+  if (Math.cos(haunt.sign.a) < 0) haunt.sign.a += Math.PI;
+  addPost({x: sx, y: sy, r: 0.22, hauntSign: true});
+  labels.push({x: hx, y: hy, text: 'Nawiedzarka', k: 'haunt', color: '#9b5cff'});
+}
+let hauntSignImg = null;
+document.fonts?.ready.then(() => { hauntSignImg = null; });
+function makeHauntSign() {
+  const c = document.createElement('canvas'), S = 40; c.width = 4.6 * S; c.height = 1.4 * S;
+  const g = c.getContext('2d'); g.scale(S, S);
+  g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(0.18, 0.22, 4.3, 1.05);
+  const gr = g.createLinearGradient(0, 0, 0, 1.1); gr.addColorStop(0, '#5a3b22'); gr.addColorStop(1, '#3a2414'); g.fillStyle = gr;
+  g.beginPath(); g.moveTo(0.05, 0.1); g.lineTo(4.4, 0.02); g.lineTo(4.35, 1.1); g.lineTo(0.1, 1.15); g.closePath(); g.fill();
+  g.strokeStyle = '#24160b'; g.lineWidth = 0.05; for (const y of [0.4, 0.75]) { g.beginPath(); g.moveTo(0.1, y); g.lineTo(4.35, y - 0.03); g.stroke(); }
+  g.fillStyle = '#c8b9a0'; for (const [x, y] of [[0.25, 0.25], [4.15, 0.2], [0.25, 0.95], [4.15, 0.9]]) { g.beginPath(); g.arc(x, y, 0.05, 0, 7); g.fill(); }
+  g.font = '0.62px "Russo One", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.save(); g.translate(2.22, 0.62); g.rotate(-0.03);
+  g.fillStyle = '#7a0d0d'; g.fillText('NAWIEDZARKA', 0.04, 0.04); g.fillStyle = '#e0262a'; g.fillText('NAWIEDZARKA', 0, 0);
+  g.fillStyle = '#b3161a'; for (const [x, l] of [[-1.55, 0.3], [-0.6, 0.45], [0.35, 0.22], [1.3, 0.38]]) g.fillRect(x, 0.2, 0.05, l);
+  g.restore();
+  return c;
+}
+function awaken() {
+  const b = haunt.b; haunt.active = true;
+  const p = b.p, per = [];
+  for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) per.push([p[j], p[j + 1], p[i], p[i + 1]]);
+  const [cx, cy] = b.roof.cx, kinds = ['crawler', 'crawler', 'crawler', 'crawler', 'snake', 'snake', 'snake', 'blob', 'blob', 'spider', 'spider', 'crawler', 'snake', 'blob'];
+  for (let n = 0; n < kinds.length; n++) {
+    let x, y; for (let t = 0; t < 40; t++) { const e = per[Math.floor(Math.random() * per.length)], f = Math.random();
+      x = e[0] + (e[2] - e[0]) * f; y = e[1] + (e[3] - e[1]) * f; const dx = x - cx, dy = y - cy, d = Math.hypot(dx, dy) || 1; x += dx / d * 1.5; y += dy / d * 1.5;
+      if (!collideCircle(x, y, 0.5)) break; }
+    const k = kinds[n];
+    monsters.push({k, x, y, vx: 0, vy: 0, h: Math.random() * 6.28, t: Math.random() * 10, wait: n * 0.35, hp: 1, col: k === 'snake' ? ['#5b2a7a', '#2f6b2a', '#7a1f2a'][n % 3] : null});
+  }
+  banner('NAWIEDZARKA SIĘ OBUDZIŁA!', 'Z domu pełzną potwory. Rozjedź je albo ostrzelaj – za każdego są punkty!', 5, '#b07cff');
+  for (let i = 0; i < 5; i++) setTimeout(() => scream({x: cx, y: cy, zombie: true, screamAt: 0}), i * 450);
+}
+function killMonster(m, byPlayer) {
+  if (m.dead) return; m.dead = true;
+  decals.push({x: m.x, y: m.y, r: 0.9 + Math.random() * 0.5, a: Math.random() * 6.28, slime: true}); if (decals.length > 90) decals.shift();
+  for (let i = 0; i < 8; i++) { const a = Math.random() * 6.28, s = 2 + Math.random() * 4;
+    fx.push({x: m.x, y: m.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, t: 0, T: 0.6 + Math.random() * 0.4, r0: 0.25, r1: 0.6, col: m.k === 'blob' ? '120,220,60' : '150,90,200', a: 0.8}); }
+  if (byPlayer) addScore(MONSTER[m.k].pts * prog.mult, m.x, m.y, MONSTER[m.k].name[0].toUpperCase() + MONSTER[m.k].name.slice(1));
+  scream({x: m.x, y: m.y, zombie: true, screamAt: 0});
+}
+function stepHaunt(dt) {
+  if (!haunt.b) return;
+  const a = actor(), [hx, hy] = haunt.b.roof.cx, d = Math.hypot(a.x - hx, a.y - hy);
+  if (!haunt.near && d < 38) {
+    haunt.near = true; haunt.visits++;
+    if (!haunt.active && monsters.length === 0) {
+      if (Math.random() < 0.2) awaken();
+      else hint(['Cisza… Dom wygląda na pusty.', 'Coś skrzypnęło w środku…', 'W oknie mignął cień… i zniknął.', 'Nic. Może następnym razem…'][Math.floor(Math.random() * 4)], 2.5);
+    }
+  } else if (haunt.near && d > 90) haunt.near = false;
+  haunt.biteT -= dt;
+  for (const m of monsters) {
+    if (m.dead) continue;
+    m.t += dt; if (m.wait > 0) { m.wait -= dt; continue; }
+    const M = MONSTER[m.k], hunt = Math.hypot(a.x - hx, a.y - hy) < 160;
+    const tx = hunt ? a.x : hx, ty = hunt ? a.y : hy, dx = tx - m.x, dy = ty - m.y, dd = Math.hypot(dx, dy) || 1;
+    let want = Math.atan2(dy, dx);
+    if (m.k === 'snake') want += Math.sin(m.t * 3) * 0.6;
+    if (m.k === 'spider') want += Math.sin(m.t * 1.3 + m.x) * 0.5;
+    m.h += angDiff(want, m.h) * Math.min(1, dt * (m.k === 'spider' ? 6 : 2.5));
+    let sp = M.sp;
+    if (m.k === 'crawler') sp *= 0.55 + 0.45 * Math.max(0, Math.sin(m.t * 2.6));     // pulls itself forward with its arms
+    if (m.k === 'blob') sp *= 0.4 + 0.6 * Math.abs(Math.sin(m.t * 2));
+    if (m.k === 'spider' && Math.sin(m.t * 0.9 + m.y) > 0.6) sp *= 0.15;                // stops, then scuttles on
+    if (!hunt && dd < 4) sp = 0;
+    const k = Math.min(1, dt * 5); m.vx += (Math.cos(m.h) * sp - m.vx) * k; m.vy += (Math.sin(m.h) * sp - m.vy) * k;
+    m.x += m.vx * dt; m.y += m.vy * dt;
+    pedVsStatic(m, M.R); clampToMap(m, 1);
+    // cars run them over
+    for (const c of cars) { const kc = K(c); if (kc.fly && c.alt > 0.3) continue; if (Math.abs(c.x - m.x) > kc.L / 2 + 2 || Math.abs(c.y - m.y) > kc.L / 2 + 2) continue;
+      for (const [cx, cy] of carCircles(c)) if (Math.hypot(cx - m.x, cy - m.y) < kc.R + M.R) {
+        if (Math.hypot(c.vx, c.vy) > 2.5) { killMonster(m, isMine(c)); if (isMine(c)) bump(5); }
+        else { const ex = m.x - cx, ey = m.y - cy, e = Math.hypot(ex, ey) || 1; m.x = cx + ex / e * (kc.R + M.R); m.y = cy + ey / e * (kc.R + M.R);
+          if (isMine(c)) { damage(c, dt * 4); if (haunt.biteT < 0) { haunt.biteT = 2.5; hint('Potwory gryzą auto! Ruszaj!', 1.5); } } }
+        break; } }
+    if (m.dead) continue;
+    // on foot: they get you
+    if (player.mode === 'foot' && !(ped.down > 0) && Math.hypot(ped.x - m.x, ped.y - m.y) < M.R + PED_R) {
+      ped.down = 2; ped.vx = Math.cos(m.h) * 4; ped.vy = Math.sin(m.h) * 4; scream(ped);
+      if (haunt.biteT < -3) { haunt.biteT = 6; loseLife('POŻARTY!', 'Potwory z Nawiedzarki cię dopadły.'); }
+      else hint('Uciekaj do auta!', 1.5);
+    }
+  }
+  for (let i = 0; i < monsters.length; i++) { const p = monsters[i]; if (p.dead) continue;
+    for (let j = i + 1; j < monsters.length; j++) { const q = monsters[j]; if (q.dead) continue; const dx = p.x - q.x, dy = p.y - q.y, dd = Math.hypot(dx, dy), R = MONSTER[p.k].R + MONSTER[q.k].R;
+      if (dd < R && dd > 1e-6) { const f = (R - dd) / dd / 2; p.x += dx * f; p.y += dy * f; q.x -= dx * f; q.y -= dy * f; } } }
+  // all gone, or you left them alone long enough: the house goes quiet again
+  if (haunt.active) {
+    const alive = monsters.filter(m => !m.dead);
+    if (!alive.length) { haunt.active = false; monsters.length = 0; banner('CISZA', 'Wszystkie potwory z Nawiedzarki rozjechane. Na razie…', 3.5, '#b07cff'); }
+    else if (d > 200) { if ((haunt.away += dt) > 30) { haunt.active = false; monsters.length = 0; haunt.away = 0; } } else haunt.away = 0;
+  }
+}
+function explodeMonsters(x, y, R, byPlayer) { for (const m of monsters) if (!m.dead && Math.hypot(m.x - x, m.y - y) < R) killMonster(m, byPlayer); }
+function drawHaunt(visP) {
+  const s = haunt.sign;
+  if (s && visP(s.x, s.y)) {
+    hauntSignImg ??= makeHauntSign();
+    ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.arc(s.x + 0.15, s.y + 0.2, 0.25, 0, 7); ctx.fill();
+    ctx.fillStyle = '#3a2414'; ctx.beginPath(); ctx.arc(s.x, s.y, 0.2, 0, 7); ctx.fill();
+    ctx.save(); ctx.translate(s.x, s.y - 0.4); ctx.rotate(s.a + Math.sin(performance.now() / 900) * 0.02); ctx.drawImage(hauntSignImg, -2.3, -0.7, 4.6, 1.4); ctx.restore();
+  }
+  if (haunt.active && haunt.b) { const [hx, hy] = haunt.b.roof.cx, t = performance.now() / 1000;
+    if (visP(hx, hy) || visP(hx + 20, hy + 20)) { const g = ctx.createRadialGradient(hx, hy, 2, hx, hy, 22); g.addColorStop(0, `rgba(150,60,255,${0.22 + Math.sin(t * 3) * 0.06})`); g.addColorStop(1, 'rgba(150,60,255,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(hx, hy, 22, 0, 7); ctx.fill(); } }
+  for (const m of monsters) if (!m.dead && m.wait <= 0 && visP(m.x, m.y)) drawMonster(m);
+}
+function drawMonster(m) {
+  const t = m.t; ctx.save(); ctx.translate(m.x, m.y);
+  ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(0.12, 0.15, MONSTER[m.k].R * 1.3, MONSTER[m.k].R, m.h, 0, 7); ctx.fill();
+  ctx.rotate(m.h);
+  if (m.k === 'crawler') {                    // zombie dragging itself along the ground
+    const pull = Math.sin(t * 2.6), S = 1.7; ctx.scale(S, S);
+    ctx.fillStyle = '#4a3f38'; ctx.beginPath(); ctx.roundRect(-0.72, -0.13, 0.38, 0.11, 0.04); ctx.fill(); ctx.beginPath(); ctx.roundRect(-0.7, 0.03, 0.36, 0.11, 0.04); ctx.fill();
+    ctx.fillStyle = '#5d6b4a'; ctx.beginPath(); ctx.roundRect(-0.38, -0.17, 0.5, 0.34, 0.1); ctx.fill();
+    ctx.fillStyle = '#3c4430'; ctx.fillRect(-0.3, -0.06, 0.12, 0.08); ctx.fillRect(-0.1, 0.05, 0.1, 0.06);
+    ctx.strokeStyle = '#8fae6a'; ctx.lineWidth = 0.08; ctx.lineCap = 'round';
+    for (const sd of [-1, 1]) { const r = 0.25 + 0.17 * (sd > 0 ? pull : -pull); ctx.beginPath(); ctx.moveTo(0.05, sd * 0.15); ctx.lineTo(0.12 + r, sd * 0.24); ctx.stroke(); }
+    ctx.fillStyle = '#8fae6a'; ctx.beginPath(); ctx.arc(0.2, 0, 0.12, 0, 7); ctx.fill();
+    ctx.fillStyle = '#4a4a3a'; ctx.beginPath(); ctx.arc(0.17, 0, 0.1, 1.2, 5.1); ctx.fill();
+    ctx.fillStyle = '#ff3020'; ctx.beginPath(); ctx.arc(0.29, -0.04, 0.02, 0, 7); ctx.arc(0.29, 0.04, 0.02, 0, 7); ctx.fill();
+  } else if (m.k === 'snake') {               // two-headed snake
+    const n = 12, seg = 0.28, col = m.col; ctx.lineCap = 'round';
+    const pts = []; for (let i = 0; i < n; i++) pts.push([-i * seg, Math.sin(t * 6 - i * 0.7) * 0.28 * Math.min(1, i / 3)]);
+    ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.lineWidth = 0.42; ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke();
+    ctx.strokeStyle = col; ctx.lineWidth = 0.34; ctx.stroke();
+    ctx.strokeStyle = '#e8d24a'; ctx.lineWidth = 0.07; ctx.setLineDash([0.12, 0.2]); ctx.stroke(); ctx.setLineDash([]);
+    for (const sd of [-1, 1]) { const ang = sd * (0.5 + Math.sin(t * 4 + sd) * 0.2), hx = Math.cos(ang) * 0.55, hy = Math.sin(ang) * 0.55;
+      ctx.strokeStyle = col; ctx.lineWidth = 0.26; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(hx, hy); ctx.stroke();
+      ctx.save(); ctx.translate(hx, hy); ctx.rotate(ang);
+      ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(0.1, 0, 0.24, 0.17, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = '#ffde2a'; ctx.beginPath(); ctx.arc(0.18, -0.08, 0.04, 0, 7); ctx.arc(0.18, 0.08, 0.04, 0, 7); ctx.fill();
+      if (Math.sin(t * 9 + sd * 2) > 0) { ctx.strokeStyle = '#ff2a4a'; ctx.lineWidth = 0.03; ctx.beginPath(); ctx.moveTo(0.33, 0); ctx.lineTo(0.5, 0); ctx.lineTo(0.56, -0.05); ctx.moveTo(0.5, 0); ctx.lineTo(0.56, 0.05); ctx.stroke(); }
+      ctx.restore(); }
+  } else if (m.k === 'blob') {                // green slime blob with eyes
+    const w = 1 + Math.sin(t * 4) * 0.12, h = 1 - Math.sin(t * 4) * 0.1;
+    ctx.fillStyle = 'rgba(110,210,60,.85)'; ctx.beginPath();
+    for (let i = 0; i <= 16; i++) { const a = i / 16 * 6.28, r = 0.75 * (1 + Math.sin(a * 3 + t * 3) * 0.08); const x = Math.cos(a) * r * w, y = Math.sin(a) * r * h; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+    ctx.fill(); ctx.fillStyle = 'rgba(200,255,150,.5)'; ctx.beginPath(); ctx.arc(-0.2, -0.2, 0.22, 0, 7); ctx.fill();
+    for (const [x, y, r] of [[0.3, -0.2, 0.13], [0.35, 0.18, 0.1], [0.05, 0.02, 0.08]]) { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(x + r * 0.35, y, r * 0.5, 0, 7); ctx.fill(); }
+  } else if (m.k === 'spider') {              // big hairy spider
+    ctx.scale(1.5, 1.5);
+    ctx.strokeStyle = '#1a1a1a'; ctx.lineWidth = 0.09; ctx.lineCap = 'round';
+    for (let i = 0; i < 4; i++) for (const sd of [-1, 1]) { const ph = Math.sin(t * 14 + i * 1.6 + (sd > 0 ? 0 : 3.1)) * 0.25, a0 = (0.9 - i * 0.55) * sd;
+      const kx = Math.cos(a0 + ph * sd) * 0.6, ky = Math.sin(a0 + ph * sd) * 0.6 * 1.3;
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(kx, ky); ctx.lineTo(kx * 1.5 + (i < 2 ? 0.25 : -0.25), ky * 1.55); ctx.stroke(); }
+    ctx.fillStyle = '#231a14'; ctx.beginPath(); ctx.ellipse(-0.35, 0, 0.45, 0.36, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#b0201a'; ctx.beginPath(); ctx.moveTo(-0.55, 0); ctx.lineTo(-0.35, -0.12); ctx.lineTo(-0.15, 0); ctx.lineTo(-0.35, 0.12); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#2e241b'; ctx.beginPath(); ctx.arc(0.15, 0, 0.24, 0, 7); ctx.fill();
+    ctx.fillStyle = '#ff2a2a'; for (const [x, y] of [[0.3, -0.08], [0.3, 0.08], [0.34, -0.02], [0.34, 0.02]]) { ctx.beginPath(); ctx.arc(x, y, 0.035, 0, 7); ctx.fill(); }
+  }
+  ctx.restore();
 }
 
 
@@ -2582,6 +2759,7 @@ function draw() {
     ctx.fillStyle = TREE_LIGHT[i]; ctx.beginPath(); ctx.arc(p.x - p.R * 0.22, p.y - p.R * 0.25, p.R * 0.62, 0, 7); ctx.fill();
     ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.beginPath(); ctx.arc(p.x - p.R * 0.35, p.y - p.R * 0.38, p.R * 0.28, 0, 7); ctx.fill();
   }
+  drawHaunt(visP);
   drawShellsFx(visP);
   for (const c of vc) if (K(c).fly && c.alt > 0.3) drawHeli(c);
   drawAir(visP);
@@ -2779,12 +2957,12 @@ const hot = window.claude?.hot;
 hot?.snapshot?.(() => ({v: 3, mode: player.mode, car: [player.car.x, player.car.y, player.car.h], ped: [ped.x, ped.y, ped.h]}));
 function boot(saved) {
   resize(); makePatterns();
-  fetch('map.json?v=0.12').then(r => r.json()).then(m => {
+  fetch('map.json?v=0.13').then(r => r.json()).then(m => {
     prepare(m); buildGraph(); prepWalkRoads(); buildWorkshop(); setupMissions();
     const p = nearestRoadPoint(150, -520);
     cars.push(makeCar(p.x, p.y, p.h, 0));
     placeParkedCars(10, p.x, p.y);
-    placeProps(); clearPostsUnderCars(); placePickups(); setupLocals();
+    placeProps(); clearPostsUnderCars(); placePickups(); setupLocals(); setupHaunt();
     player.car = player.last = cars[0];
     if (saved?.v === 3) { [cars[0].x, cars[0].y, cars[0].h] = saved.car; [ped.x, ped.y, ped.h] = saved.ped; player.mode = saved.mode === 'foot' ? 'foot' : 'car'; }
     const a = actor(); cam.x = a.x; cam.y = a.y; cam.z = baseZoom(); W = innerWidth; H = innerHeight;
@@ -2797,5 +2975,5 @@ function boot(saved) {
   }).catch(e => { console.error(e); $('go').textContent = 'Nie udało się wczytać mapy'; });
 }
 hot?.ready ? hot.ready(d => boot(d)) : boot(hot?.data ?? {});
-window.__game = {KINDS, spawnBonus, explode, get bonusVeh() { return bonusVeh; }, get jets() { return jets; }, makeCar, joy, drunks, get clock() { return clock; }, set clock(v) { clock = v; }, isNight, locals, balls, get zombie() { return zombie; }, cars, npcs, posts, pickups, police, addWanted, get wanted() { return wanted; }, damage, booths, prog, get mission() { return mission; }, startMission, PLACE, wrecks, get yard() { return yard; }, ped, player, keys, cam, respawn, toggleVehicle, G, get __labels() { return labels; }};
+window.__game = {haunt, monsters, awaken, KINDS, spawnBonus, explode, get bonusVeh() { return bonusVeh; }, get jets() { return jets; }, makeCar, joy, drunks, get clock() { return clock; }, set clock(v) { clock = v; }, isNight, locals, balls, get zombie() { return zombie; }, cars, npcs, posts, pickups, police, addWanted, get wanted() { return wanted; }, damage, booths, prog, get mission() { return mission; }, startMission, PLACE, wrecks, get yard() { return yard; }, ped, player, keys, cam, respawn, toggleVehicle, G, get __labels() { return labels; }};
 }
