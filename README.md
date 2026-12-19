@@ -232,6 +232,10 @@ Każdy push na gałąź `main` automatycznie publikuje katalog `game/` na GitHub
 - Co jakiś czas ktoś kupuje auto i odjeżdża, a na plac przyjeżdża nowy towar.
 - Nowe pojazdy: Wyścigówka i Motor.
 
+## 0.29 – cztery mini gry w Dino
+
+- Kasjerka usunięta. Przy Dino stoją 4 znaczki 🎮: Układanie na półkach (produkt → właściwy dział, 1–4), Łap promocje (koszyk łapie produkty z metką PROMOCJA, omija zgniłe jajka i przeterminowany jogurt), Wydaj resztę (monety i banknoty, 1–8, WYDAJ/COFNIJ), Kolejka do kasy (kierowanie klientów do 3 kas, 1–3).
+
 ## 0.28 – nagrane dźwięki
 
 - Gra wczytuje własne nagrania z `game/sounds/` (losuje wersję, lekko zmienia ton, ścisza z odległością; brak pliku = stary dźwięk syntetyczny):
