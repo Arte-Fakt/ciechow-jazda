@@ -8,7 +8,14 @@ wygenerowana automatycznie z danych [OpenStreetMap](https://www.openstreetmap.or
 
 ![Podgląd mapy z zaznaczonym obszarem grywalnym](map/ciechow_preview.png)
 
-## Co jest w wersji 0.10 – mieszkańcy
+## Co jest w wersji 0.11 – noc
+- **Dzień i noc:** po ok. 7 minutach dnia zapada zmrok, a potem przez **5 minut** jest noc. Godzinę widać pod życiami.
+- Nocą świecą latarnie i reflektory aut, a przy hamowaniu tylne światła. Oświetlone są też okolice Dino, kościoła, świetlicy, szkoły i warsztatu.
+- **Pijaczki:** nocą spod Dino wychodzi 9 pijaczków. Zataczają się, przystają i przewracają, część trzyma butelkę. Za potrącenie pijaczka jest **1000 × mnożnik** punktów, najwyżej 3 razy za jednego na noc. Nie dostajesz za to gwiazdek policji. O świcie pijaczki się rozchodzą.
+- **Krzyki:** potrącony przechodzień krzyczy. Dzieci krzyczą wysoko, ksiądz nisko, pijaczek bełkocze, a pani zombi charczy.
+- **Silnik:** gdy auto stoi, silnika nie słychać. Odzywa się dopiero, gdy ruszasz.
+
+## Wersja 0.10 – mieszkańcy
 - **Ksiądz** – gruby, w czarnej sutannie, z krzyżem w rękach, przechadza się powoli wokół kościoła.
 - **Dzieci na boisku** pod szkołą grają w piłkę, na dwóch boiskach, w dwóch drużynach. Piłkę można kopnąć, podchodząc do niej, albo potrącić autem.
 - **Szkoła Podstawowa** – po placu wokół szkoły chodzą dzieci z tornistrami i nauczyciele z teczkami.

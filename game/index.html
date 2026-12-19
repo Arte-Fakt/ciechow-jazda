@@ -66,6 +66,7 @@ body.touch #mbox{top:calc(max(12px,env(safe-area-inset-top)) + 96px)}
 #wanted i{font-style:normal;color:rgba(255,255,255,.22)}
 #wanted i.on{color:#ffcf1a;animation:blink .5s steps(2) infinite}
 @keyframes blink{50%{color:#3d7bff}}
+#clock{display:block;margin-top:2px;font:700 13px Barlow,sans-serif;color:#cfe0ff;opacity:.9}
 #lives{display:block;margin-top:4px;font:15px "Russo One",sans-serif;color:#ff5a6a}
 #hpb{display:block;margin:5px 0 0 auto;width:84px;height:7px;border:2px solid #000;border-radius:4px;background:#333;overflow:hidden}
 #hpb b{display:block;height:100%;width:100%;background:#5fd38a}
@@ -103,7 +104,7 @@ body.touch #banner{top:54%}
 <div class="hud" id="speed">0<span>km/h</span><i id="hpb"><b></b></i></div>
 <div class="hud" id="help">↑↓←→ / WASD jazda i chodzenie · E wsiądź / wysiądź · Shift bieg · Spacja ręczny (pieszo: bieg) · R powrót na drogę · M mapa · N dźwięk</div>
 <div class="hud" id="hint" hidden></div>
-<div class="hud" id="score"><span id="pts">0</span><span id="mult">×1</span><small id="goal">cel 100 000</small><span id="wanted"></span><small id="lives">♥ 5</small></div>
+<div class="hud" id="score"><span id="pts">0</span><span id="mult">×1</span><small id="goal">cel 100 000</small><span id="wanted"></span><small id="lives">♥ 5</small><small id="clock">☀ 7:00</small></div>
 <div id="mbox" hidden><div id="mtitle"></div><div id="mtext"></div><div id="mtime"></div></div>
 <div id="banner" hidden></div>
 <div id="shop" hidden></div>
@@ -133,6 +134,6 @@ body.touch #banner{top:54%}
     <p class="note">Na telefonie te same przyciski w aucie i pieszo; pieszo RĘCZNY zmienia się w BIEG. Dane mapy: © OpenStreetMap contributors (ODbL).</p>
   </div>
 </div>
-<script src="game.js?v=0.10"></script>
+<script src="game.js?v=0.11"></script>
 </body>
 </html>
