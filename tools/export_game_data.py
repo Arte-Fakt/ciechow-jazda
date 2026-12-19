@@ -108,6 +108,12 @@ for k, name, zp, _ in zones:
     if inz:
         big = max(inz, key=lambda b: area(b["poly"]))
         big["label"] = "Szkoła Podstawowa" if k == "school" else "Zakłady Porcelany"
+# game fiction (not from OSM): the car workshop "Grzechu Serwis" by the Dojazd road, chosen by the author
+WORKSHOP = (396346024, 396346057)
+for b in src["buildings"]:
+    if b["id"] in WORKSHOP:
+        kinds[b["kind"]] -= 1; b["kind"] = "workshop"; kinds["workshop"] = kinds.get("workshop", 0) + 1
+        if b["id"] == WORKSHOP[0]: b["label"] = "Grzechu Serwis"
 print("building kinds:", kinds)
 
 landmarks, pitches = [], []

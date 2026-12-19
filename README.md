@@ -8,15 +8,24 @@ wygenerowana automatycznie z danych [OpenStreetMap](https://www.openstreetmap.or
 
 ![Podgląd mapy z zaznaczonym obszarem grywalnym](map/ciechow_preview.png)
 
-## Co jest w wersji 0.4
+## Co jest w wersji 0.5
 
-- **nowość:** ładniejsze dachy – dachówka, blachodachówka, blacha na rąbek, eternit i papa, z kalenicą i cieniowaniem połaci,
+- **nowość:** warsztat samochodowy **„Grzechu Serwis”** przy drodze dojazdowej (podpis na mapie, ikonka „W” na minimapie,
+  szyld nad bramą). Dookoła plac pełen złomu: 9 rozbebeszonych wraków na bloczkach, bez kół, z otwartymi maskami,
+  bez drzwi i z rozbitymi szybami, stosy opon, bloki silników, beczki, a na ziemi felgi, drzwi, maski, zderzaki,
+  tłumiki, kanistry, akumulatory i plamy oleju. Wraki i ciężki złom są przeszkodami.
+  Plac warsztatu jest jedynym fikcyjnym miejscem na mapie; budynek pochodzi z OpenStreetMap.
+- W planach: tuning aut w warsztacie.
+
+## Wersja 0.4
+
+- ładniejsze dachy – dachówka, blachodachówka, blacha na rąbek, eternit i papa, z kalenicą i cieniowaniem połaci,
   kominy, okna dachowe, panele fotowoltaiczne, klimatyzatory na płaskich dachach, świetliki na halach,
-- **nowość:** wyróżnione budynki z OpenStreetMap: kościół z wieżą i krzyżem, kaplica, szkoła, przedszkole, sklep Dino,
+- wyróżnione budynki z OpenStreetMap: kościół z wieżą i krzyżem, kaplica, szkoła, przedszkole, sklep Dino,
   świetlica, wiata, zakłady porcelany, paczkomat – z podpisami na mapie i ikonkami na minimapie,
-- **nowość:** linie i bramki na boiskach, nagrobki na cmentarzu, figura św. Jana Nepomucena,
-- **nowość:** przybliżanie i oddalanie – kółko myszy, klawisze + i −, na telefonie dwa palce; gdy ruszysz, widok wraca do domyślnego,
-- **nowość:** pod nazwą ulicy widać, przy jakim miejscu jesteś (np. „przy: Kościół”).
+- linie i bramki na boiskach, nagrobki na cmentarzu, figura św. Jana Nepomucena,
+- przybliżanie i oddalanie – kółko myszy, klawisze + i −, na telefonie dwa palce; gdy ruszysz, widok wraca do domyślnego,
+- pod nazwą ulicy widać, przy jakim miejscu jesteś (np. „przy: Kościół”).
 
 ## Wcześniej (0.1–0.3)
 
@@ -52,6 +61,7 @@ wygenerowana automatycznie z danych [OpenStreetMap](https://www.openstreetmap.or
 
 ## Plany
 
+- tuning aut w warsztacie Grzechu Serwis,
 - płoty, ławki i inne drobne obiekty,
 - noc i światła latarni,
 - misje.
