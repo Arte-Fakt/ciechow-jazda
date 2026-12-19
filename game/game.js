@@ -1643,6 +1643,10 @@ function spawnPolice(a) {
     cars.push(c); police.push(c); return;
   }
 }
+function giveUp(c) {
+  dropPolice(c); snapToGraph(c); c.recycle = true;
+  if (wanted >= 1) { policeT = Math.max(policeT, 12); if (hintTimer <= 0) hint('Radiowóz cię zgubił i odpuścił', 1.6); }
+}
 function dropPolice(c) { const i = police.indexOf(c); if (i >= 0) police.splice(i, 1); c.police = null; }
 function policeDrive(c, dt) {
   const S = c.police, inp = c.inp, a = actor(), sp = spd(c), fx = Math.cos(c.h), fy = Math.sin(c.h), vf = c.vx * fx + c.vy * fy;
@@ -1689,12 +1693,14 @@ function stepPolice(dt) {
   const a = actor();
   // seen by any police car? stars drop when nobody sees you for a while
   let seen = false, near = false;
-  for (const c of police) { const d = Math.hypot(c.x - a.x, c.y - a.y);
-    if (d < 55 && los(c.x, c.y, a.x, a.y)) seen = true;
+  for (const c of police) { const d = Math.hypot(c.x - a.x, c.y - a.y), sees = d < 55 && los(c.x, c.y, a.x, a.y);
+    if (sees) { seen = true; c.police.saw = true; } c.police.lost = sees ? 0 : (c.police.lost || 0) + dt;
     if (d < (player.mode === 'car' ? 5.8 : 4.2) && spd(c) < 3) near = true; }
   if (wanted >= 1) {
     if (seen) unseen = 0; else if ((unseen += dt) > 15) { unseen = 0; wanted = Math.floor(wanted) - 1 + 0.001; hint(wanted < 1 ? 'Policja dała ci spokój' : 'Zgubiłeś jeden radiowóz', 1.8); if (wanted < 1) wanted = 0; }
   } else if (wanted > 0) wanted = Math.max(0, wanted - dt * 0.01);
+  // a car that lost you (behind a building, round a corner) for a while gives up and drives off
+  for (const c of [...police]) if (wanted < 1 || (c.police.saw && c.police.lost > 9) || c.police.lost > 45) giveUp(c);
   const still = player.mode === 'foot' || spd(player.car) < 1.2 || player.car.dead;
   if (wanted >= 1 && near && still && !(player.mode === 'car' && K(player.car).bonus)) { if ((bustT += dt) > 1.6) busted(); } else bustT = Math.max(0, bustT - dt);
   if ((policeT -= dt) <= 0) { policeT = 1;
@@ -2185,11 +2191,11 @@ function drawNight(vp, vc, visP) {
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
   const warm = glowSprite('warm'), red = glowSprite('red'), blue = glowSprite('blue');
   ctx.globalAlpha = 0.28 * k; for (const p of lamps) { const x = p.x + Math.cos(p.ang) * 1.5, y = p.y + Math.sin(p.ang) * 1.5; ctx.drawImage(warm, x - 6, y - 6, 12, 12); }
-  for (const c of vc) { if (c.dead || (!c.ai && !c.police && !isMine(c))) continue;
+  for (const c of vc) { if (c.dead || (!c.ai && !c.police && !c.block && !isMine(c))) continue;
     const fx = Math.cos(c.h), fy = Math.sin(c.h);
     ctx.globalAlpha = (c.braking ? 0.7 : 0.35) * k;
     for (const s of [-0.6, 0.6]) ctx.drawImage(red, c.x - fx * 2.3 - fy * s - 0.9, c.y - fy * 2.3 + fx * s - 0.9, 1.8, 1.8);
-    if (c.cop && c.police && wanted >= 1) { const f = Math.floor(performance.now() / 160) % 2; ctx.globalAlpha = 0.6 * k;
+    if (c.cop && ((c.police && wanted >= 1) || c.block)) { const f = Math.floor(performance.now() / 160) % 2; ctx.globalAlpha = 0.6 * k;
       ctx.drawImage(f ? red : blue, c.x - 5, c.y - 5, 10, 10); } }
   ctx.restore();
 }
@@ -3440,7 +3446,7 @@ function drawCar(c) {
     ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 8;
     ctx.fillRect(-L / 2 + 0.05, -Wd / 2 + 0.23, 0.18, 0.36); ctx.fillRect(-L / 2 + 0.05, Wd / 2 - 0.59, 0.18, 0.36); ctx.shadowBlur = 0; }
   if (c.ai || c.police) { ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.arc(L / 2 - 1.65, -Wd / 2 + 0.57, 0.22, 0, 7); ctx.fill(); }   // driver's head
-  if (c.cop) { const on = c.police && wanted >= 1, f = Math.floor(performance.now() / 160) % 2;
+  if (c.cop) { const on = (c.police && wanted >= 1) || (c.block && !c.dead), f = Math.floor(performance.now() / 160) % 2;
     ctx.fillStyle = on && f ? '#3d7bff' : '#1a2a55'; ctx.fillRect(-0.45, -0.62, 0.3, 0.6); ctx.fillStyle = on && !f ? '#ff2a2a' : '#5a1a1a'; ctx.fillRect(-0.45, 0.02, 0.3, 0.6);
     if (on) { ctx.fillStyle = f ? 'rgba(61,123,255,.18)' : 'rgba(255,42,42,.18)'; ctx.beginPath(); ctx.arc(-0.3, 0, 3.2, 0, 7); ctx.fill(); } }
   if (c.dead) { ctx.fillStyle = 'rgba(20,15,10,.55)'; ctx.beginPath(); ctx.roundRect(-L / 2 + 0.05, -Wd / 2 + 0.1, L - 0.1, Wd - 0.2, 0.45); ctx.fill(); }
