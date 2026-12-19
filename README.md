@@ -8,7 +8,17 @@ wygenerowana automatycznie z danych [OpenStreetMap](https://www.openstreetmap.or
 
 ![Podgląd mapy z zaznaczonym obszarem grywalnym](map/ciechow_preview.png)
 
-## Co jest w wersji 0.8 – warsztat Grzechu działa
+## Co jest w wersji 0.9 – znajdźki
+
+- **nowość:** po wsi leży 49 świecących skrzynek – wystarczy przez nie przejechać albo przejść:
+  - zielona **+** – bonus 5 000 pkt × mnożnik (26 sztuk, część schowana poza drogami),
+  - pomarańczowa z kluczem – naprawa auta (8),
+  - niebieska **★** – łapówka: jedna gwiazdka policji mniej (8),
+  - żółta **×** – mnożnik +1 (4, jednorazowe),
+  - czerwona **♥** – dodatkowe życie (3, jednorazowe).
+- Bonusy, naprawy i łapówki odnawiają się po 1,5–2 minutach; mnożniki i życia znikają na stałe (zapisane w przeglądarce).
+
+## Wersja 0.8 – warsztat Grzechu działa
 
 - **nowość:** podjedź autem pod bramę Grzechu Serwis (pomarańczowe kółka) i stań – otwiera się warsztat. Płacisz punktami:
   - naprawa – 1 000 pkt,
@@ -95,10 +105,9 @@ wygenerowana automatycznie z danych [OpenStreetMap](https://www.openstreetmap.or
 
 ## Plany
 
-- znajdźki: bonusy punktów, dodatkowe życie, mnożnik,
 - płoty, ławki i inne drobne obiekty,
 - noc i światła latarni,
-- misje.
+- więcej misji i kolejne „rozdziały” po osiągnięciu celów punktowych.
 
 ## Struktura repozytorium
 
