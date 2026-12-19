@@ -424,7 +424,8 @@ function carVsCar(a, b) {
       if (kb.crush && !ka.crush && Math.hypot(b.vx, b.vy) > 2.5) crushCar(a, b);
       const me = isMine(a) ? a : isMine(b) ? b : null, ot = me === a ? b : a;
       if (me && ot.cop && ot.police && Math.hypot(me.vx, me.vy) > 6 && Math.hypot(me.vx, me.vy) > Math.hypot(ot.vx, ot.vy) + 2) addWanted(1); else if ((isMine(a) || isMine(b)) && -vrel > 8) addWanted(0.34);
-      for (const c of [a, b]) if (c.ai && -vrel > 3) c.ai.angry = 3; }
+      for (const c of [a, b]) if (c.ai && -vrel > 3) c.ai.angry = 3;
+      if (me && ot.ai && !ot.police && -vrel > 3 && performance.now() - sfxAngryT > 5000) { sfxAngryT = performance.now(); playSfx('kierowca', ot.x, ot.y); } }
   }
 }
 function crushCar(v, by) {
@@ -979,7 +980,7 @@ function toggleVehicle() {
     if (c.ai) {                                   // the driver jumps out and runs away
       const spot = doorSpot(c), n = npcs.find(q => !inView(q.x, q.y, 0)) || null;
       if (spot && n) { Object.assign(n, {x: spot[0], y: spot[1], vx: 0, vy: 0, down: 0, panic: 4, fleeH: Math.atan2(spot[1] - c.y, spot[0] - c.x)}); }
-      c.ai = null; c.inp = {up: 0, down: 0, left: 0, right: 0, hand: 0}; addWanted(1); playSfx('uciekinier', c.x, c.y);
+      c.ai = null; c.inp = {up: 0, down: 0, left: 0, right: 0, hand: 0}; addWanted(1); playSfx('kierowca', c.x, c.y);
       player.mode = 'car'; player.car = c; player.last = c; c.lw = null; setMode(); hint('Kierowca uciekł!', 1.8); return;
     }
     if (c.police) { dropPolice(c); addWanted(2); hint('Ukradłeś radiowóz!', 1.8); }
@@ -994,7 +995,7 @@ function takeRide(r) {
   const c = makeCar(r.x, r.y, r.h, ci, kind); cars.push(c); r.gone = true;
   const n = npcs.find(q => !inView(q.x, q.y, 0));
   if (n) Object.assign(n, {x: r.x + Math.cos(r.h + 1.6) * 1.2, y: r.y + Math.sin(r.h + 1.6) * 1.2, vx: 0, vy: 0, down: 0, panic: 4, fleeH: r.h + 1.6, shirt: r.shirt, pants: r.pants, hair: r.hair});
-  if (!playSfx('uciekinier', r.x, r.y)) scream(n || r); addWanted(0.3); stat('rides');
+  if (!playSfx(kind === 'bike' ? 'rower' : 'kukirin', r.x, r.y)) scream(n || r); addWanted(0.3); stat('rides');
   player.mode = 'car'; player.car = c; player.last = c; c.lw = null; setMode();
   hint(kind === 'bike' ? 'Zabrałeś rower!' : 'Zabrałeś hulajnogę!', 1.8);
 }
@@ -2166,9 +2167,10 @@ function recycleWorld() {
 }
 
 // ---------------------------------------------------------------- audio
+let sfxAngryT = 0;
 let ac = null, osc, osc2, gain, filt;
 // ---- recorded sounds from game/sounds/: name1.mp3, name2.mp3… per group; synth stays as the fallback
-const SFX_GROUPS = {krzyk: 2, uciekinier: 2, pijaczek: 2}, sfx = {};
+const SFX_GROUPS = {krzyk: 1, kierowca: 2, rower: 1, kukirin: 1, zul: 1}, sfx = {};
 function loadSfx() {
   for (const [g, n] of Object.entries(SFX_GROUPS)) for (let i = 1; i <= n; i++)
     fetch('sounds/' + g + i + '.mp3').then(r => r.ok ? r.arrayBuffer() : null).then(b => b && ac.decodeAudioData(b)).then(buf => { if (buf) (sfx[g] ||= []).push(buf); }).catch(() => {});
@@ -2319,7 +2321,7 @@ function scream(n) {
   if (!ac || !sound || n.screamAt > performance.now() - 1500 || screams > 2) return;
   const d = Math.hypot(n.x - cam.x, n.y - cam.y); if (d > 70) return;
   n.screamAt = performance.now();
-  if (!n.kid && !n.zombie && playSfx(n.drunk ? 'pijaczek' : 'krzyk', n.x, n.y, 0.9)) return;
+  if (!n.kid && !n.zombie && playSfx('krzyk', n.x, n.y, 0.9)) return;
   const t = ac.currentTime, vol = 0.16 * Math.max(0.15, 1 - d / 70);
   let f0 = n.kid ? 520 + Math.random() * 120 : n.zombie ? 95 : n.cross ? 130 : n.drunk ? 150 + Math.random() * 40 : (n.voice ??= Math.random() < 0.5 ? 170 + Math.random() * 50 : 290 + Math.random() * 80);
   const dur = n.drunk ? 0.9 : n.zombie ? 1.1 : 0.55 + Math.random() * 0.25;
@@ -3400,7 +3402,7 @@ function setupMiniGames() {
 const nearMG = () => player.mode === 'foot' && !(ped.down > 0) && mg.spots.find(s => Math.hypot(s.x - ped.x, s.y - ped.y) < 2.4);
 let drunkT = 6;
 function stepMGWorld() {
-  if ((drunkT -= 1 / 120) <= 0) { drunkT = 9 + Math.random() * 10; const a = actor(), d = drunks.find(d => !d.gone && Math.hypot(d.x - a.x, d.y - a.y) < 30); if (d) playSfx('pijaczek', d.x, d.y, 0.7); }
+  if ((drunkT -= 1 / 120) <= 0) { drunkT = 9 + Math.random() * 10; const a = actor(), d = drunks.find(d => !d.gone && Math.hypot(d.x - a.x, d.y - a.y) < 30); if (d) playSfx('zul', d.x, d.y, 0.8); }
   if (player.mode === 'foot' && hintTimer <= 0 && !(ped.down > 0)) { const r = riders.find(r => !r.gone && !r.flee && Math.hypot(r.x - ped.x, r.y - ped.y) < 2.6); if (r) hint((isTouch ? 'WSIĄDŹ' : 'E') + (r.kind === 'scooter' ? ' – zabierz hulajnogę' : ' – zabierz rower'), 0.4); }
   const s = nearMG(); if (s && hintTimer <= 0) { const cd = mgCool(s.k);
     hint(cd > 0 ? `${MGAMES[s.k].name} – zagrasz za ${Math.ceil(cd)} s` : `${isTouch ? 'WEJDŹ' : 'E'} – mini gra: ${MGAMES[s.k].name} (wpisowe ${fmt(MG_FEE)})`, 0.5); }

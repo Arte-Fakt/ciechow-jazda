@@ -234,7 +234,12 @@ Każdy push na gałąź `main` automatycznie publikuje katalog `game/` na GitHub
 
 ## 0.28 – nagrane dźwięki
 
-- Gra wczytuje własne nagrania z `game/sounds/`: `krzyk1-2` (potrącenie, trafienie), `uciekinier1-2` (ktoś traci auto albo rower), `pijaczek1-2` (pijaczki nocą). Losuje wersję, lekko zmienia ton, ścisza z odległością. Brak pliku = stary dźwięk syntetyczny.
+- Gra wczytuje własne nagrania z `game/sounds/` (losuje wersję, lekko zmienia ton, ścisza z odległością; brak pliku = stary dźwięk syntetyczny):
+  - `kierowca1-2` – „Jak jeździsz, baranie!” / „Jak jeździsz, wariacie!”, gdy uderzysz w auto innego kierowcy albo mu je zabierzesz,
+  - `rower1` – „Zostaw mój rower!”, gdy zabierzesz rower,
+  - `kukirin1` – „To mój kukirin, zostaw go!”, gdy zabierzesz hulajnogę,
+  - `zul1` – żul pod sklepem: „Kierowniku, daj 5 zł”, nocą przy pijaczkach,
+  - `krzyk1` – krzyk potrąconego lub trafionego przechodnia.
 
 ## 0.27 – zabieranie rowerów i hulajnóg
 
