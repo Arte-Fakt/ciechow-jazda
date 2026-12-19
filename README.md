@@ -8,6 +8,16 @@ wygenerowana automatycznie z danych [OpenStreetMap](https://www.openstreetmap.or
 
 ![Podgląd mapy z zaznaczonym obszarem grywalnym](map/ciechow_preview.png)
 
+## Co jest w wersji 0.16 – rozdział 3, szał, paczki i mieszkańcy
+
+- **Rozdział 3** po drugim celu (300 000 pkt): pizza na zebranie dla sołtysa, piłki na orlik dla pana Roberta, wyścig polnymi drogami i gorący towar z Leśnej 33 (trzy gwiazdki od razu – zgub policję, potem jedź do Grzechu).
+- **Szał**: 4 czerwone żetony „!” przy drogach. Podejdź pieszo: przez 60 s masz broń z nieskończoną amunicją i trzeba zniszczyć 6–10 aut. Za wygraną 25 000 pkt × mnożnik.
+- **Mocniejsza policja**: od 3 gwiazdek blokady radiowozów na drodze przed tobą, przy 4 gwiazdkach strzelają w opony. Przebita opona = gorsza przyczepność i prędkość, naprawa u Grzechu albo kluczem.
+- **15 ukrytych paczek** (za stodołami, w lesie, przy rowach, w polu). Każda daje stały bonus: życie, tańszą amunicję albo punkty; za komplet 200 000 pkt.
+- **Mieszkańcy z imionami**: pani kierowniczka przy Dino, pani dyrektor przy szkole, pan Robert (WF) z gwizdkiem na orliku, pan sołtys przy świetlicy, listonosz na rowerze i rolnik na traktorze. Podejdź – zagadają.
+- **Duża mapa (M)**: kliknij, żeby postawić pinezkę; strzałka poprowadzi. Gra stoi, kiedy mapa jest otwarta. Minimapa też ją otwiera.
+- **Statystyki i ustawienia (⚙ albo O)**: rekordy (prędkość, poślizg, dystans, zniszczone auta…) oraz głośność, czułość gałki, krzyki i minimapa.
+
 ## Co jest w wersji 0.15 – logo i sklep z bronią
 
 ![Logo gry](game/logo.png)

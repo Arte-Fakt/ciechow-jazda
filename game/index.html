@@ -32,7 +32,8 @@ body.touch #help{display:none}
 #tL{left:16px}#tR{left:102px}
 #tG{right:16px;bottom:calc(max(18px,env(safe-area-inset-bottom)) + 92px)}#tB{right:102px}#tH{right:16px;width:74px;height:56px;border-radius:14px;font-size:14px}
 body.touch #speed{bottom:auto;top:calc(max(12px,env(safe-area-inset-top)) + 54px);left:14px;right:auto;text-align:left;font-size:30px}
-#start{position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(ellipse at center,rgba(10,14,8,.55),rgba(10,14,8,.88));z-index:5;padding:16px}
+#start{position:fixed;inset:0;display:grid;place-items:start center;background:radial-gradient(ellipse at center,rgba(10,14,8,.55),rgba(10,14,8,.88));z-index:5;padding:16px;overflow-y:auto;touch-action:pan-y}
+#start #card{margin:auto}
 #card{max-width:460px;width:100%;background:#151a12;border:3px solid #000;border-radius:16px;padding:26px 24px 22px;box-shadow:0 16px 50px rgba(0,0,0,.6),inset 0 0 0 2px #2c3524}
 #card h1{font:clamp(34px,8vw,48px)/1.05 "Russo One",Impact,sans-serif;margin:0;color:var(--acc);text-shadow:0 3px 0 #000}
 .logo{display:grid;justify-items:center;margin:-4px 0 6px!important;transform:rotate(-3deg)}
@@ -42,6 +43,21 @@ body.touch #speed{bottom:auto;top:calc(max(12px,env(safe-area-inset-top)) + 54px
 .logo .lf{position:relative;text-shadow:none;background:linear-gradient(180deg,#fff6b8 0%,#ffd21f 42%,#ff9a1a 78%,#e8601a 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
 .logo .l2{margin-top:6px;font:clamp(15px,4vw,20px)/1 "Russo One",sans-serif;letter-spacing:.28em;color:#fff;background:#d8231b;border:3px solid #000;padding:6px 12px 6px 16px;transform:rotate(2deg) skewX(-10deg);box-shadow:0 4px 0 #000}
 .logo .l3{font:16px/1 "Russo One",sans-serif;letter-spacing:.2em;color:#ffcf1a;text-shadow:0 2px 0 #000;margin-bottom:4px}
+#big{position:fixed;inset:0;z-index:30;cursor:crosshair}
+#bigx{position:fixed;z-index:31;top:max(12px,env(safe-area-inset-top));right:12px;width:48px;height:48px;border-radius:12px;border:2px solid #000;background:#ffcf1a;color:#000;font:22px "Russo One",sans-serif;cursor:pointer}
+#bigx[hidden],#big[hidden]{display:none}
+#menu{position:fixed;z-index:25;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,94vw);max-height:86vh;overflow:auto;background:rgba(16,18,15,.96);border:3px solid #000;border-top:6px solid #ffcf1a;border-radius:14px;padding:12px 16px 16px;box-shadow:0 14px 40px rgba(0,0,0,.6)}
+#menu[hidden]{display:none}
+.mhead{display:flex;gap:8px;align-items:center;margin-bottom:8px}.mhead span{flex:1}
+.mhead button{font:15px "Russo One",sans-serif;border:2px solid #000;border-radius:9px;background:#2b3324;color:#fff;padding:7px 11px;cursor:pointer;min-height:40px}
+.mhead button.on{background:#ffcf1a;color:#000}
+.stats div{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-top:1px solid #2c3524;font:600 15px Barlow,sans-serif;color:#d7dccf}.stats b{color:#fff;font-family:"Russo One",sans-serif;font-weight:400}
+.setr{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-top:1px solid #2c3524;font:600 15px Barlow,sans-serif;color:#fff}
+.setr input[type=range]{width:46%;accent-color:#ffcf1a}.setr input[type=checkbox]{width:24px;height:24px;accent-color:#ffcf1a}
+.setn{font:600 13px Barlow,sans-serif;color:#9aa38f;margin:10px 0 0}
+#ramp{top:calc(max(12px,env(safe-area-inset-top)) + 46px);left:50%;transform:translateX(-50%);font-size:clamp(20px,4vw,30px);color:#ff3b30}
+#ramp[hidden]{display:none}
+#mini{cursor:pointer}
 #card p{margin:10px 0 16px;color:#d7dccf}
 #card ul{list-style:none;margin:0 0 20px;padding:0;display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:15px}
 #card kbd{font:13px "Russo One",sans-serif;background:#2b3324;border:1px solid #000;border-bottom-width:3px;border-radius:6px;padding:2px 7px;color:#fff;white-space:nowrap}
@@ -118,9 +134,12 @@ body.touch #banner{top:54%}
 <canvas id="cv"></canvas>
 <div class="hud" id="street">Ciechów<small>&nbsp;</small></div>
 <canvas id="mini"></canvas>
-<div id="btns"><button id="bMap" title="Minimapa (M)" aria-label="Pokaż lub ukryj minimapę">M</button><button id="bSnd" title="Dźwięk (N)" aria-label="Włącz lub wyłącz dźwięk">♪</button><button id="bRes" title="Wróć na drogę (R)" aria-label="Wróć na drogę">R</button></div>
+<div id="btns"><button id="bMap" title="Duża mapa (M)" aria-label="Otwórz dużą mapę">M</button><button id="bSnd" title="Dźwięk (N)" aria-label="Włącz lub wyłącz dźwięk">♪</button><button id="bRes" title="Wróć na drogę (R)" aria-label="Wróć na drogę">R</button><button id="bOpt" title="Statystyki i ustawienia (O)" aria-label="Statystyki i ustawienia">⚙</button></div>
+<canvas id="big" hidden></canvas><button id="bigx" hidden aria-label="Zamknij mapę">✕</button>
+<div id="menu" hidden></div>
+<div class="hud" id="ramp" hidden></div>
 <div class="hud" id="speed">0<span>km/h</span><i id="hpb"><b></b></i></div>
-<div class="hud" id="help">↑↓←→ / WASD jazda i chodzenie · E wsiądź / wysiądź · Shift bieg · Spacja ręczny (pieszo: bieg) · R powrót na drogę · M mapa · N dźwięk</div>
+<div class="hud" id="help">↑↓←→ / WASD jazda i chodzenie · E wsiądź / wysiądź · Shift bieg · Spacja ręczny (pieszo: bieg) · R powrót na drogę · M mapa · O statystyki i ustawienia · N dźwięk</div>
 <div class="hud" id="hint" hidden></div>
 <div class="hud" id="score"><span id="pts">0</span><span id="mult">×1</span><small id="goal">cel 100 000</small><span id="wanted"></span><small id="lives">♥ 5</small><small id="clock">☀ 7:00</small><small id="army" hidden></small><small id="weap" hidden></small></div>
 <div id="mbox" hidden><div id="mtitle"></div><div id="mtext"></div><div id="mtime"></div></div>
@@ -158,6 +177,6 @@ body.touch #banner{top:54%}
     <p class="note">Na telefonie te same przyciski w aucie i pieszo; pieszo RĘCZNY zmienia się w BIEG. Dane mapy: © OpenStreetMap contributors (ODbL).</p>
   </div>
 </div>
-<script src="game.js?v=0.15"></script>
+<script src="game.js?v=0.16"></script>
 </body>
 </html>
