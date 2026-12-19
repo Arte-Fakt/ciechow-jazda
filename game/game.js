@@ -513,7 +513,7 @@ function step(dt) {
   for (const n of npcs) stepNpc(n, dt);
   stepLocals(dt); stepRiders(dt);
   if (player.mode === 'foot') stepPed(dt);
-  if (running) { stepMissions(dt); stepPolice(dt); stepShop(); stepPickups(dt); stepDayNight(dt); stepBonus(dt); stepHaunt(dt); stepGunShop(); stepDealer(dt); }
+  if (running) { stepMissions(dt); stepPolice(dt); stepShop(); stepPickups(dt); stepDayNight(dt); stepBonus(dt); stepHaunt(dt); stepGunShop(); stepDealer(dt); stepHomes(dt); }
   stepArms(dt);
   if (running) { stepStats(dt); stepPackages(); stepRamps(dt); stepBlocks(dt); stepVillagers(dt); stepPin(); }
 }
@@ -2992,6 +2992,10 @@ function renderDealer() {
   h.innerHTML = '<b style="color:#5fd3ff">KOMIS · LEŚNA</b><span></span><button class="sx" aria-label="Wyjdź z komisu">Wyjdź ✕</button>';
   h.querySelector('span').textContent = 'Masz ' + fmt(prog.score) + ' pkt'; h.querySelector('.sx').onclick = closeDealer; el.append(h);
   const n = document.createElement('div'); n.className = 'srow'; n.innerHTML = '<small>Towar „z pewnego źródła”. Kupione auto od razu jest twoje i zostaje w zapisie gry. Co jakiś czas ktoś coś kupuje, a na plac przyjeżdża nowy towar.</small>'; el.append(n);
+  if (hotAtDealer()) { const r = document.createElement('div'); r.className = 'srow';
+    r.innerHTML = '<div><b style="color:#ffcf1a"></b><small>Auto, które „znalazłeś” we wsi. Komis odkupi je od ręki.</small></div>'; r.querySelector('b').textContent = 'Sprzedaj: ' + superC.car.offer.name;
+    const bt = document.createElement('button'); bt.textContent = 'Sprzedaj · +' + fmt(HOT_PRICE); bt.onclick = sellHot; r.append(bt); el.append(r); }
+  else if (superC.car?.taken) { const r = document.createElement('div'); r.className = 'srow'; r.innerHTML = '<small>Masz „znalezione” super auto? Zaparkuj je przy komisie, a odkupimy je.</small>'; el.append(r); }
   const list = dealer.spots.filter(s => s.car && s.car.forSale && !s.car.dead);
   if (!list.length) { const r = document.createElement('div'); r.className = 'srow'; r.innerHTML = '<small>Plac pusty – nowe auta zaraz przyjadą.</small>'; el.append(r); }
   for (const s of list) { const c = s.car, k = KINDS[c.kind], r = document.createElement('div'); r.className = 'srow';
@@ -3064,6 +3068,82 @@ function drawDealerTop(visP) {
     const txt = fmt(c.forSale) + ' pkt'; ctx.save(); ctx.translate(c.x, c.y - 1.4); ctx.scale(0.026, 0.026); ctx.font = '22px "Russo One", sans-serif';
     const w = ctx.measureText(txt).width + 14; ctx.fillStyle = '#ffcf1a'; ctx.strokeStyle = '#000'; ctx.lineWidth = 3; ctx.beginPath(); ctx.roundRect(-w / 2, -15, w, 30, 6); ctx.fill(); ctx.stroke();
     ctx.fillStyle = '#000'; ctx.fillText(txt, 0, 1); ctx.restore(); }
+}
+
+// ---------------------------------------------------------------- cars parked at family houses: they come and go; plus one free super car to steal
+const homeSpots = [], HOME_KINDS = ['car', 'car', 'car', 'car', 'suv', 'suv', 'sport'];
+const superC = {car: null, t: 0, told: false};
+function setupHomeParking() {
+  for (const b of buildings) {
+    if (!['house', 'detached', 'yes', 'semidetached_house'].includes(b.t) || b.dealer || b.gunshop || b.haunt) continue;
+    const area = (b.bb[2] - b.bb[0]) * (b.bb[3] - b.bb[1]); if (area < 70 || area > 420) continue;
+    const [hx, hy] = b.roof.cx, rp = nearestRoadPoint(hx, hy); if (!rp || !['residential', 'living_street', 'tertiary', 'unclassified', 'service'].includes(rp.s.r.c)) continue;
+    const dd = Math.hypot(hx - rp.x, hy - rp.y); if (dd > 32 || dd < 6) continue;
+    const nx = (hx - rp.x) / dd, ny = (hy - rp.y) / dd, ux = -ny, uy = nx;
+    let spot = null;
+    for (const side of [5, -5, 0, 8, -8]) for (const o of [rp.s.r.w / 2 + 3.2, rp.s.r.w / 2 + 4.5]) {     // driveway beside the house, nose to the road
+      if (spot || o > dd - 2 && side === 0) continue;
+      const x = rp.x + nx * o + ux * side, y = rp.y + ny * o + uy * side, h = Math.atan2(-ny, -nx) + (Math.random() < 0.3 ? Math.PI : 0);
+      const c = makeCar(x, y, h, 0, 'car');
+      if (carCircles(c).some(([cx, cy]) => collideCircle(cx, cy, 1.2)) || surfaceAt(x, y) === 'paved' || surfaceAt(x, y) === 'water') continue;
+      if (cars.some(q => Math.hypot(q.x - x, q.y - y) < 6) || homeSpots.some(q => Math.hypot(q.x - x, q.y - y) < 7)) continue;
+      if (dealer.lot && Math.hypot(x - dealer.lot.x, y - dealer.lot.y) < 30) continue;
+      spot = {x, y, h, car: null, t: 0};
+    }
+    if (spot) homeSpots.push(spot);
+  }
+  for (const s of homeSpots) if (Math.random() < 0.45) parkAt(s);
+  for (const s of homeSpots) s.t = 20 + Math.random() * 200;
+  placeHotCar();
+}
+function parkAt(s) {
+  const c = makeCar(s.x, s.y, s.h + (Math.random() < 0.5 ? 0 : Math.PI), Math.floor(Math.random() * 9), HOME_KINDS[Math.floor(Math.random() * HOME_KINDS.length)]);
+  for (const p of postsNear(s.x, s.y)) if (!p.booth && Math.hypot(p.x - s.x, p.y - s.y) < 2.6) p.broken = p.tree ? (p.gone = true) : true;
+  c.home = s; s.car = c; cars.push(c); return c;
+}
+function stepHomes(dt) {
+  for (const s of homeSpots) {
+    const c = s.car;
+    if (c && (c.dead || c === player.car || c === player.last || Math.hypot(c.x - s.x, c.y - s.y) > 3)) { if (c !== superC.car) c.home = null; s.car = null; s.t = 40 + Math.random() * 160; continue; }
+    if ((s.t -= dt) > 0) continue;
+    if (c) {                                // the owner drives off somewhere
+      if (c === superC.car) { s.t = 30; continue; }
+      snapToGraph(c); c.recycle = true; c.home = null; s.car = null; s.t = 30 + Math.random() * 240;
+    } else if (!inView(s.x, s.y, 10) && !cars.some(q => Math.hypot(q.x - s.x, q.y - s.y) < 5)) { parkAt(s); s.t = 60 + Math.random() * 300; }
+    else s.t = 5;
+  }
+  // the free super car: when it is gone (sold or wrecked), a new one turns up somewhere else later
+  if (superC.car && superC.car.dead && superC.car !== player.car) { superC.car = null; superC.t = 90; }
+  if (!superC.car && (superC.t -= dt) <= 0) placeHotCar();
+  const h = superC.car;
+  if (h && !h.taken && player.mode === 'foot' && Math.hypot(h.x - ped.x, h.y - ped.y) < 12 && !superC.told) { superC.told = true; hint('Kluczyki w stacyjce! Bierz to auto – w komisie dadzą za nie ' + fmt(HOT_PRICE) + ' pkt', 4); }
+  if (h && player.car === h && !h.taken) { h.taken = true; banner('SUPER AUTO!', 'Masz je za darmo. Zostaw je przy komisie na Leśnej i sprzedaj (E przy budce) albo jeździj, ile chcesz.', 5, '#5fd3ff'); }
+}
+const HOT_PRICE = 70000, HOT_OFFERS = [{kind: 'racer', name: 'Wyścigówka GT', tune: {eng: 3, tyre: 2, stripes: 1, spoiler: 1}}, {kind: 'sport', name: 'Sportowe po tuningu', tune: {eng: 3, tyre: 2, spoiler: 1, tint: 1}}, {kind: 'suv', name: 'Terenówka wyprawowa', tune: {eng: 3, armor: 2}}];
+function placeHotCar() {
+  const free = homeSpots.filter(s => !s.car && !inView(s.x, s.y, 20));
+  const s = free[Math.floor(Math.random() * free.length)]; if (!s) { superC.t = 20; return; }
+  const o = HOT_OFFERS[Math.floor(Math.random() * HOT_OFFERS.length)];
+  const c = makeCar(s.x, s.y, s.h, Math.floor(Math.random() * 9), o.kind); c.tune = {...o.tune}; refreshSprite(c);
+  c.superC = true; c.offer = {name: o.name}; c.home = s; s.car = c; cars.push(c); superC.car = c; superC.told = false;
+}
+function sellHot() {
+  const c = superC.car; if (!c || !hotAtDealer()) return;
+  const i = cars.indexOf(c); if (i >= 0) cars.splice(i, 1);
+  if (player.last === c) player.last = null; if (c.home) c.home.car = null;
+  superC.car = null; superC.t = 120 + Math.random() * 120;
+  if (prog.myCar && c.kind === prog.myCar.kind) prog.myCar = null;
+  addScore(HOT_PRICE, dealer.office.x, dealer.office.y, 'Sprzedane'); saveProgress(); renderDealer();
+  banner('SPRZEDANE!', 'Komis wziął auto bez pytań. Gdzieś we wsi zaraz pojawi się następne…', 4, '#5fd3ff');
+}
+const hotAtDealer = () => superC.car && !superC.car.dead && superC.car.taken && Math.hypot(superC.car.x - dealer.office.x, superC.car.y - dealer.office.y) < 30;
+function drawHotGlint(visP) {
+  const c = superC.car; if (!c || c.taken || !visP(c.x, c.y)) return;
+  const t = performance.now() / 1000, a = 0.5 + 0.5 * Math.sin(t * 5);
+  ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = '#fff6b0';
+  for (const [dx, dy, r] of [[1.2, -0.5, 0.35], [-1.0, 0.4, 0.25]]) { const x = c.x + dx * Math.cos(c.h) - dy * Math.sin(c.h), y = c.y + dx * Math.sin(c.h) + dy * Math.cos(c.h);
+    ctx.beginPath(); for (let k = 0; k < 8; k++) { const rr = k % 2 ? r * 0.3 : r, an = k * Math.PI / 4 + t; ctx.lineTo(x + Math.cos(an) * rr, y + Math.sin(an) * rr); } ctx.fill(); }
+  ctx.restore();
 }
 
 // ---------------------------------------------------------------- helicopter
@@ -3786,7 +3866,7 @@ function draw() {
     ctx.fillStyle = TREE_LIGHT[i]; ctx.beginPath(); ctx.arc(p.x - p.R * 0.22, p.y - p.R * 0.25, p.R * 0.62, 0, 7); ctx.fill();
     ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.beginPath(); ctx.arc(p.x - p.R * 0.35, p.y - p.R * 0.38, p.R * 0.28, 0, 7); ctx.fill();
   }
-  drawHaunt(visP); drawGunShop(visP); drawDealerTop(visP);
+  drawHaunt(visP); drawGunShop(visP); drawDealerTop(visP); drawHotGlint(visP);
   drawShellsFx(visP); drawArms(visP);
   for (const c of vc) if (K(c).fly && c.alt > 0.3) drawHeli(c);
   drawAir(visP);
@@ -4022,7 +4102,7 @@ function boot(saved) {
     seed = 4242;
     for (let i = 0; i < N_TRAFFIC; i++) { const c = makeCar(0, 0, 0, 2 + (i * 3) % 8, ['bus', 'truck', 'sport', 'suv', 'car', 'car', 'sport', 'car', 'suv', 'car'][i % 10]); if (spawnTraffic(c, a, 40, 400)) cars.push(c); }
     for (let i = 0; i < N_NPC; i++) { const n = makeNpc(); if (spawnNpc(n, a, 15, 220)) npcs.push(n); }
-    setupRiders(); setupVillagers(); placePackages(); placeRamps();
+    setupHomeParking(); setupRiders(); setupVillagers(); placePackages(); placeRamps();
     { const t = makeCar(0, 0, 0, 1, 'tractor'); t.farmer = true; if (spawnTraffic(t, a, 60, 400)) cars.push(t); }
     if (!miniOn) mini.style.display = 'none';
     setMode();
@@ -4031,5 +4111,5 @@ function boot(saved) {
   }).catch(e => { console.error(e); $('go').textContent = 'Nie udało się wczytać mapy'; });
 }
 hot?.ready ? hot.ready(d => boot(d)) : boot(hot?.data ?? {});
-window.__game = {dealer, buyCar, get buildings() { return buildings; }, streetOf, pkgs, RAMPS, ramp, blocks, copShots, NAMED, SET, openBig, openMenu, get pin() { return pin; }, set pin(v) { pin = v; }, get bigOn() { return bigOn; }, get menuOpen() { return menuOpen; }, onCarKill, startRamp, set wanted(v) { wanted = v; }, gunShop, buyArm, shootArm, bullets, cycleArm, get shotKey() { return shotKey; }, set shotKey(v) { shotKey = v; }, shopAction, riders, streetLabels: () => streetLabels, haunt, monsters, awaken, KINDS, spawnBonus, explode, get bonusVeh() { return bonusVeh; }, get jets() { return jets; }, makeCar, joy, drunks, get clock() { return clock; }, set clock(v) { clock = v; }, isNight, locals, balls, get zombie() { return zombie; }, cars, npcs, posts, pickups, police, addWanted, get wanted() { return wanted; }, damage, booths, prog, get mission() { return mission; }, startMission, PLACE, wrecks, get yard() { return yard; }, ped, player, keys, cam, respawn, toggleVehicle, G, get __labels() { return labels; }};
+window.__game = {dealer, buyCar, homeSpots, superC, sellHot, get buildings() { return buildings; }, streetOf, pkgs, RAMPS, ramp, blocks, copShots, NAMED, SET, openBig, openMenu, get pin() { return pin; }, set pin(v) { pin = v; }, get bigOn() { return bigOn; }, get menuOpen() { return menuOpen; }, onCarKill, startRamp, set wanted(v) { wanted = v; }, gunShop, buyArm, shootArm, bullets, cycleArm, get shotKey() { return shotKey; }, set shotKey(v) { shotKey = v; }, shopAction, riders, streetLabels: () => streetLabels, haunt, monsters, awaken, KINDS, spawnBonus, explode, get bonusVeh() { return bonusVeh; }, get jets() { return jets; }, makeCar, joy, drunks, get clock() { return clock; }, set clock(v) { clock = v; }, isNight, locals, balls, get zombie() { return zombie; }, cars, npcs, posts, pickups, police, addWanted, get wanted() { return wanted; }, damage, booths, prog, get mission() { return mission; }, startMission, PLACE, wrecks, get yard() { return yard; }, ped, player, keys, cam, respawn, toggleVehicle, G, get __labels() { return labels; }};
 }
