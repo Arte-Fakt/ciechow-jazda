@@ -8,8 +8,10 @@ wygenerowana automatycznie z danych [OpenStreetMap](https://www.openstreetmap.or
 
 ![Podgląd mapy z zaznaczonym obszarem grywalnym](map/ciechow_preview.png)
 
-## Co jest w wersji 0.1
+## Co jest w wersji 0.2
 
+- **nowość:** wysiadanie z auta, chodzenie i bieganie ludzikiem, wsiadanie do innych aut,
+- **nowość:** 11 zaparkowanych aut w różnych kolorach rozstawionych po wsi (zaznaczone na minimapie),
 - jazda autem po całej wsi (obszar grywalny ok. 1,7 × 2,4 km, razem z Buczkami),
 - różna przyczepność na asfalcie, drodze polnej, trawie, polu i w lesie,
 - poślizg i hamulec ręczny, ślady opon,
@@ -26,13 +28,15 @@ wygenerowana automatycznie z danych [OpenStreetMap](https://www.openstreetmap.or
 | Hamulec i wsteczny | ↓ / S | ▼ |
 | Skręt | ← → / A D | ◀ ▶ |
 | Hamulec ręczny | Spacja | RĘCZNY |
+| Wsiądź / wysiądź | E | WSIĄDŹ / WYSIĄDŹ |
+| Chodzenie | ↑↓←→ / WASD | gałka |
+| Bieg (pieszo) | Shift | gałka wychylona do końca |
 | Powrót na najbliższą drogę | R | R |
 | Minimapa | M | M |
 | Dźwięk | N | ♪ |
 
 ## Plany
 
-- wsiadanie i wysiadanie z auta, chodzenie ludzikiem,
 - przechodnie i ruch uliczny,
 - misje.
 
