@@ -8,6 +8,13 @@ wygenerowana automatycznie z danych [OpenStreetMap](https://www.openstreetmap.or
 
 ![Podgląd mapy z zaznaczonym obszarem grywalnym](map/ciechow_preview.png)
 
+## Co jest w wersji 0.17 – nowa duża mapa i losowy start
+
+- **Duża mapa (M)** na cały ekran, ostra: przeciąganie, kółko/szczypanie, przyciski + − ◎. Dotknięcie punktu pokazuje co to jest (budynek, ulica, budka, szał, radiowóz…) i odległość; stąd też stawiasz pinezkę.
+- Przesuwanie widoku w grze sięga teraz do granic całej mapy.
+- **Losowy start**: nowa gra zaczyna się w losowym miejscu wsi, w aucie albo pieszo obok auta. Pozycja zapisuje się – po odświeżeniu jesteś tam, gdzie skończyłeś.
+- Policja: blokady mają włączone koguty, a radiowóz, który cię zgubi na ~9 s, odpuszcza i odjeżdża.
+
 ## Co jest w wersji 0.16 – rozdział 3, szał, paczki i mieszkańcy
 
 - **Rozdział 3** po drugim celu (300 000 pkt): pizza na zebranie dla sołtysa, piłki na orlik dla pana Roberta, wyścig polnymi drogami i gorący towar z Leśnej 33 (trzy gwiazdki od razu – zgub policję, potem jedź do Grzechu).

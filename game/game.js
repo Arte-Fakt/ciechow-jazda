@@ -2566,8 +2566,18 @@ const ST = () => (prog.stats ??= {});
 function stat(k, n = 1) { const s = ST(); s[k] = (s[k] || 0) + n; }
 function record(k, v) { const s = ST(); if (v > (s[k] || 0)) { s[k] = v; return true; } return false; }
 let driftLen = 0, statSaveT = 5;
+function startPoint() {          // a new game starts somewhere random in the village, in the car or next to it
+  if (prog.pos) return nearestRoadPoint(prog.pos.car[0], prog.pos.car[1]) || nearestRoadPoint(150, -520);
+  const pool = segs.filter(s => s.r.d && TRAFFIC.has(s.r.c) && Math.hypot(s.x2 - s.x1, s.y2 - s.y1) > 10);
+  for (let k = 0; k < 300; k++) { const s = pool[Math.floor(Math.random() * pool.length)], t = 0.2 + Math.random() * 0.6, x = s.x1 + (s.x2 - s.x1) * t, y = s.y1 + (s.y2 - s.y1) * t;
+    if (x < P.minX + 60 || x > P.maxX - 60 || y < P.minY + 60 || y > P.maxY - 60 || !builtUp(x, y)) continue;
+    const h = Math.atan2(s.y2 - s.y1, s.x2 - s.x1) + (Math.random() < 0.5 ? Math.PI : 0), nx = -Math.sin(h), ny = Math.cos(h), o = s.r.w / 4;
+    return {x: x + nx * o, y: y + ny * o, h, foot: Math.random() < 0.5}; }
+  return nearestRoadPoint(150, -520);
+}
 function stepStats(dt) {
   const s = ST();
+  { const c = player.mode === 'car' ? player.car : player.last; if (c && !K(c).bonus && !c.dead) prog.pos = {car: [c.x, c.y, c.h], ped: [ped.x, ped.y, ped.h], mode: player.mode === 'car' && c === player.car ? 'car' : 'foot'}; }
   if (player.mode === 'car' && !player.car.dead) {
     const c = player.car, v = spd(c); s.dist = (s.dist || 0) + v * dt; record('top', v * 3.6);
     const fx = Math.cos(c.h), fy = Math.sin(c.h), lat = Math.abs(-c.vx * fy + c.vy * fx);
@@ -2609,40 +2619,111 @@ function renderMenu() {
 // ---- big map: look around and drop your own pin; the arrow then leads to it
 let bigOn = false, pin = null, bigView = null;
 const big = $('big'), bctx = big.getContext('2d');
-function openBig() { if (bigOn) return closeBig(); bigOn = true; big.hidden = false; $('bigx').hidden = false; drawBig(); }
-function closeBig() { bigOn = false; big.hidden = true; $('bigx').hidden = true; }
+const bv = {cx: 0, cy: 0, z: 1}, bptr = new Map(); let bdrag = null, bpinch = null, bsel = null;
+const BIG_FILL = {farmland: '#d9d29a', forest: '#3f6b35', residential: '#a9c47f', industrial: '#b4b0a6', water: '#5b95cf', grass: '#8fb86a', meadow: '#a7c77c', cemetery: '#7fa36a', park: '#86b866'};
+const KIND_DESC = {church: 'kościół – tu kręci się ksiądz', school: 'szkoła – pani dyrektor i dzieci; tu się nie strzela', kindergarten: 'przedszkole – tu się nie strzela', shop: 'sklep – pani kierowniczka, wieczorem pijaczki, w okolicy pani zombi',
+  community: 'świetlica – pan sołtys', workshop: 'warsztat – naprawa, lakier i tuning za punkty', gunshop: 'sklep z bronią – wejdź pieszo i wciśnij E', haunt: 'nawiedzony dom – czasem wychodzą potwory', pitch: 'boisko', industrial: 'zakład'};
+function openBig() {
+  if (bigOn) return closeBig();
+  bigOn = true; big.hidden = false; $('bigui').hidden = false; bsel = null; $('biginfo').hidden = true;
+  const a = actor(), fit = Math.min(innerWidth / (P.maxX - P.minX), innerHeight / (P.maxY - P.minY));
+  bv.cx = a.x; bv.cy = a.y; bv.z = Math.max(fit, isTouch ? 0.9 : 1.1); drawBig();
+}
+function closeBig() { bigOn = false; big.hidden = true; $('bigui').hidden = true; }
+function clampBig() {
+  const fit = Math.min(innerWidth / (P.maxX - P.minX), innerHeight / (P.maxY - P.minY)) * 0.9;
+  bv.z = Math.max(fit, Math.min(8, bv.z));
+  bv.cx = Math.max(P.minX, Math.min(P.maxX, bv.cx)); bv.cy = Math.max(P.minY, Math.min(P.maxY, bv.cy));
+}
+const bigS = (x, y) => [(x - bv.cx) * bv.z + innerWidth / 2, (y - bv.cy) * bv.z + innerHeight / 2];
+const bigW = (sx, sy) => [(sx - innerWidth / 2) / bv.z + bv.cx, (sy - innerHeight / 2) / bv.z + bv.cy];
+function bigFeatures() {               // everything you can tap on, in world coordinates
+  const f = [];
+  const a = actor(); f.push({x: a.x, y: a.y, t: 'Ty', d: player.mode === 'car' ? 'w aucie' : 'pieszo', r: 9});
+  const t = missionTarget(); if (t && mission) f.push({x: t[0], y: t[1], t: 'Cel misji', d: mission.title + ' – ' + ((mission.steps[mission.i].alt && mission.steps[mission.i].alt()) || mission.steps[mission.i].text), col: '#ffcf1a', r: 9});
+  for (const b of booths) f.push({x: b.x, y: b.y, t: 'Budka telefoniczna (' + DIFF[b.k].name + ')', d: unlocked(b.k) ? (ringing(b) ? 'dzwoni – podejdź pieszo, dostaniesz misję' : 'czeka na następny telefon') : (b.k === 'y' ? 'milczy – zrób najpierw zieloną misję' : 'milczy – zrób najpierw dwie żółte misje'), col: unlocked(b.k) ? DIFF[b.k].col : '#888', r: 7, sq: true});
+  for (const r of RAMPS) if (!prog.ramp?.includes(r.id) && !(ramp.on && ramp.r === r)) f.push({x: r.x, y: r.y, t: 'Szał', d: `podejdź pieszo: ${ARM(r.arm).name.toLowerCase()}, zniszcz ${r.need} aut w 60 s`, col: '#ff3b30', r: 7});
+  if (bonusVeh && !bonusVeh.dead && player.car !== bonusVeh) f.push({x: bonusVeh.x, y: bonusVeh.y, t: KINDS[bonusVeh.kind].name, d: 'bonusowy pojazd czeka – wsiadaj', col: '#ffcf1a', r: 8});
+  for (const c of police) f.push({x: c.x, y: c.y, t: 'Radiowóz', d: 'szuka cię', col: '#3d7bff', r: 6});
+  if (pin) f.push({x: pin.x, y: pin.y, t: 'Twoja pinezka', d: (streetOf(pin.x, pin.y) ? 'ul. ' + streetOf(pin.x, pin.y) + ' · ' : '') + 'dotknij „Usuń”, żeby zdjąć', col: '#ff3b5a', r: 10, pin: true});
+  for (const l of labels) f.push({x: l.x, y: l.y, t: l.text, d: KIND_DESC[l.k] || (streetOf(l.x, l.y) ? 'ul. ' + streetOf(l.x, l.y) : ''), r: 8, label: l});
+  return f;
+}
 function drawBig() {
   if (!bigOn) return;
-  const w = innerWidth, h = innerHeight; big.width = Math.round(w * DPR); big.height = Math.round(h * DPR); big.style.width = w + 'px'; big.style.height = h + 'px';
-  const mw = P.maxX - P.minX, mh = P.maxY - P.minY, k = Math.min((w - 40) / mw, (h - 90) / mh), ox = (w - mw * k) / 2, oy = 60 + (h - 80 - mh * k) / 2;
-  bigView = {k, ox, oy};
-  const g = bctx; g.setTransform(DPR, 0, 0, DPR, 0, 0);
-  g.fillStyle = 'rgba(10,12,9,.92)'; g.fillRect(0, 0, w, h);
-  if (miniImg) g.drawImage(miniImg, ox, oy, mw * k, mh * k);
-  g.strokeStyle = '#000'; g.lineWidth = 3; g.strokeRect(ox, oy, mw * k, mh * k);
-  const X = x => ox + (x - P.minX) * k, Y = y => oy + (y - P.minY) * k;
-  const dot = (x, y, r, col, txt) => { g.fillStyle = col; g.strokeStyle = '#000'; g.lineWidth = 2; g.beginPath(); g.arc(X(x), Y(y), r, 0, 7); g.fill(); g.stroke();
-    if (txt) { g.font = '700 13px Barlow, sans-serif'; g.textAlign = 'left'; g.lineWidth = 3; g.strokeText(txt, X(x) + r + 3, Y(y) + 4); g.fillStyle = '#fff'; g.fillText(txt, X(x) + r + 3, Y(y) + 4); } };
-  for (const b of booths) dot(b.x, b.y, 6, unlocked(b.k) ? DIFF[b.k].col : '#777', 'telefon');
-  if (gunShop.door) dot(gunShop.door.x, gunShop.door.y, 6, '#ff8a3a', 'Broń');
-  if (PLACE.grzechu) dot(PLACE.grzechu.x, PLACE.grzechu.y, 6, '#ffb020', 'Grzechu');
-  for (const r of RAMPS) if (!prog.ramp?.includes(r.id) && !(ramp.on && ramp.r === r)) dot(r.x, r.y, 5, '#ff3b30', 'szał');
-  for (const c of police) dot(c.x, c.y, 4, '#3d7bff');
-  const t = missionTarget(); if (t) dot(t[0], t[1], 7, '#ffcf1a', 'cel misji');
-  if (pin) { const px = X(pin.x), py = Y(pin.y); g.fillStyle = '#ff3b5a'; g.strokeStyle = '#000'; g.lineWidth = 2;
-    g.beginPath(); g.moveTo(px, py); g.arc(px, py - 18, 9, Math.PI * 0.75, Math.PI * 2.25); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.beginPath(); g.arc(px, py - 18, 3.5, 0, 7); g.fill(); }
-  const a = actor(); g.save(); g.translate(X(a.x), Y(a.y)); g.rotate(player.mode === 'car' ? player.car.h : ped.h);
-  g.fillStyle = '#ffcf1a'; g.strokeStyle = '#000'; g.lineWidth = 2; g.beginPath(); g.moveTo(11, 0); g.lineTo(-7, -7); g.lineTo(-3, 0); g.lineTo(-7, 7); g.closePath(); g.fill(); g.stroke(); g.restore();
-  g.font = '20px "Russo One", sans-serif'; g.textAlign = 'center'; g.fillStyle = '#ffcf1a'; g.fillText('MAPA CIECHOWA', w / 2, 34);
-  g.font = '600 14px Barlow, sans-serif'; g.fillStyle = '#d7dccf'; g.fillText((isTouch ? 'Dotknij' : 'Kliknij') + ' mapę, żeby postawić pinezkę; ponownie przy pinezce – usuń. Gra stoi.', w / 2, 54);
+  const w = innerWidth, h = innerHeight; if (big.width !== Math.round(w * DPR) || big.height !== Math.round(h * DPR)) { big.width = Math.round(w * DPR); big.height = Math.round(h * DPR); }
+  big.style.width = w + 'px'; big.style.height = h + 'px';
+  clampBig();
+  const g = bctx, z = bv.z;
+  g.setTransform(DPR, 0, 0, DPR, 0, 0); g.fillStyle = '#20261b'; g.fillRect(0, 0, w, h);
+  g.setTransform(DPR * z, 0, 0, DPR * z, DPR * (w / 2 - bv.cx * z), DPR * (h / 2 - bv.cy * z));
+  g.fillStyle = '#9cc072'; g.fillRect(P.minX, P.minY, P.maxX - P.minX, P.maxY - P.minY);
+  for (const a of areas) { const c = BIG_FILL[a.k]; if (c) { g.fillStyle = c; g.fill(a.path); } }
+  g.lineCap = g.lineJoin = 'round';
+  for (const wt of water) { g.strokeStyle = '#3f7fbf'; g.lineWidth = Math.max(wt.w + 1, 2.5 / z); g.stroke(wt.path); }
+  for (const r of roads) { if (!r.d) continue; g.strokeStyle = '#1e1e1e'; g.lineWidth = Math.max(r.c === 'track' ? 2.6 : r.w + 1.6, (r.c === 'track' ? 2.5 : 4.5) / z); g.stroke(r.path); }
+  for (const r of roads) { if (!r.d) continue; g.strokeStyle = r.c === 'track' ? '#b89a68' : '#f4f1e6'; g.lineWidth = Math.max(r.c === 'track' ? 1.6 : r.w, (r.c === 'track' ? 1.5 : 3) / z); g.stroke(r.path); }
+  for (const b of buildings) { g.fillStyle = b.destroyed ? '#8a8378' : b.lb ? '#c9583c' : b.k === 'house' ? '#b8735a' : '#9a8d80'; g.fill(b.path); }
+  g.strokeStyle = '#000'; g.lineWidth = 3 / z; g.strokeRect(P.minX, P.minY, P.maxX - P.minX, P.maxY - P.minY);
+  // screen space from here: street names, places, icons
+  g.setTransform(DPR, 0, 0, DPR, 0, 0); g.textAlign = 'center'; g.textBaseline = 'middle';
+  if (z > 0.8) { g.font = `600 ${Math.min(15, 9 + z * 2.2)}px Barlow, sans-serif`; g.fillStyle = 'rgba(40,40,40,.85)';
+    const seen = [];
+    for (const L of streetLabels) { const [sx, sy] = bigS(L.x, L.y); if (sx < -60 || sy < -20 || sx > w + 60 || sy > h + 20) continue;
+      if (seen.some(q => q.n === L.n && Math.hypot(q.x - sx, q.y - sy) < 220)) continue; seen.push({n: L.n, x: sx, y: sy});
+      g.save(); g.translate(sx, sy); g.rotate(L.a); g.fillText(L.n, 0, 0); g.restore(); } }
+  const feats = bigFeatures();
+  for (const f of feats) { const [sx, sy] = bigS(f.x, f.y); if (sx < -40 || sy < -40 || sx > w + 40 || sy > h + 40) continue;
+    if (f.label) { const ic = MINI_ICON[f.label.k] || (f.label.k === 'gunshop' ? 'B' : f.label.k === 'haunt' ? 'N' : null);
+      g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.lineWidth = 2; g.beginPath(); g.arc(sx, sy, 9, 0, 7); g.fill(); g.stroke();
+      g.font = 'bold 11px sans-serif'; g.fillStyle = f.label.color === '#fff' ? '#000' : shadeHex(f.label.color, 0.6); g.fillText(ic || '•', sx, sy + 0.5);
+      if (z > 0.6) { g.font = '700 13px Barlow, sans-serif'; g.lineWidth = 3.5; g.strokeStyle = 'rgba(0,0,0,.85)'; g.textAlign = 'left'; g.strokeText(f.t, sx + 13, sy); g.fillStyle = '#fff'; g.fillText(f.t, sx + 13, sy); g.textAlign = 'center'; }
+      continue; }
+    if (f.t === 'Ty' || f.pin) continue;
+    g.fillStyle = f.col; g.strokeStyle = '#000'; g.lineWidth = 2;
+    if (f.sq) { g.fillRect(sx - 7, sy - 7, 14, 14); g.strokeRect(sx - 7, sy - 7, 14, 14); } else { g.beginPath(); g.arc(sx, sy, f.r - 1, 0, 7); g.fill(); g.stroke(); }
+  }
+  if (pin) { const [px, py] = bigS(pin.x, pin.y); g.fillStyle = '#ff3b5a'; g.strokeStyle = '#000'; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(px, py); g.arc(px, py - 20, 10, Math.PI * 0.72, Math.PI * 2.28); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.beginPath(); g.arc(px, py - 20, 4, 0, 7); g.fill(); }
+  const a = actor(), [ax, ay] = bigS(a.x, a.y); g.save(); g.translate(ax, ay); g.rotate(player.mode === 'car' ? player.car.h : ped.h);
+  g.fillStyle = '#ffcf1a'; g.strokeStyle = '#000'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(14, 0); g.lineTo(-9, -9); g.lineTo(-4, 0); g.lineTo(-9, 9); g.closePath(); g.fill(); g.stroke(); g.restore();
+  if (bsel) { const [sx, sy] = bigS(bsel.x, bsel.y); g.strokeStyle = '#fff'; g.lineWidth = 3; g.setLineDash([4, 3]); g.beginPath(); g.arc(sx, sy, 16, 0, 7); g.stroke(); g.setLineDash([]); }
 }
-big.addEventListener('pointerdown', e => {
-  if (!bigView) return; const {k, ox, oy} = bigView, x = P.minX + (e.clientX - ox) / k, y = P.minY + (e.clientY - oy) / k;
-  if (x < P.minX || x > P.maxX || y < P.minY || y > P.maxY) return;
-  if (pin && Math.hypot(pin.x - x, pin.y - y) * k < 24) { pin = null; hint('Pinezka usunięta', 1.2); }
-  else { pin = {x, y}; hint('Pinezka postawiona – strzałka cię poprowadzi', 1.6); beep(880, 0.06); }
-  drawBig();
-});
+function bigTap(sx, sy) {
+  const [x, y] = bigW(sx, sy);
+  let best = null, bd = 24;
+  for (const f of bigFeatures()) { const [fx, fy] = bigS(f.x, f.y), d = Math.hypot(fx - sx, fy - sy - (f.pin ? 20 : 0)); if (d < bd) { bd = d; best = f; } }
+  if (!best) for (const b of buildings) if (x > b.bb[0] && x < b.bb[2] && y > b.bb[1] && y < b.bb[3] && inPoly(b.p, x, y)) {
+    const n = streetOf(x, y); best = {x, y, t: b.lb || (b.destroyed ? 'Gruzy' : {house: 'Dom', shed: 'Szopa', farm: 'Zabudowania gospodarcze', garage: 'Garaż', industrial: 'Budynek przemysłowy', apartments: 'Blok'}[b.k] || 'Budynek'), d: n ? 'ul. ' + n : ''}; break; }
+  if (!best) { const n = streetOf(x, y), s = surfaceAt(x, y);
+    best = {x, y, t: n && nearestRoadPoint(x, y, false) && Math.hypot(nearestRoadPoint(x, y, false).x - x, nearestRoadPoint(x, y, false).y - y) < 12 ? 'ul. ' + n : ({forest: 'Las', field: 'Pole', water: 'Rów z wodą', track: 'Droga polna', paved: 'Teren utwardzony'}[s] || 'Łąka'), d: n ? 'najbliższa ulica: ' + n : '', spot: true}; }
+  bsel = best; showBigInfo(); drawBig();
+}
+function showBigInfo() {
+  const el = $('biginfo'), f = bsel; if (!f) { el.hidden = true; return; }
+  el.hidden = false; el.querySelector('b').textContent = f.t; el.querySelector('span').textContent = f.d || '';
+  const d = Math.hypot(f.x - actor().x, f.y - actor().y); el.querySelector('small').textContent = 'odległość: ' + (d > 1000 ? (d / 1000).toFixed(1).replace('.', ',') + ' km' : Math.round(d / 10) * 10 + ' m');
+  const bt = el.querySelector('button'); bt.textContent = f.pin ? 'Usuń pinezkę' : 'Postaw tu pinezkę';
+}
+$('bigpin').addEventListener('click', () => { if (!bsel) return;
+  if (bsel.pin) { pin = null; bsel = null; hint('Pinezka usunięta', 1.2); }
+  else { pin = {x: bsel.x, y: bsel.y}; hint('Pinezka postawiona – strzałka cię poprowadzi', 1.8); beep(880, 0.06); closeBig(); return; }
+  showBigInfo(); drawBig(); });
+$('bigplus').addEventListener('click', () => { bv.z *= 1.5; drawBig(); });
+$('bigminus').addEventListener('click', () => { bv.z /= 1.5; drawBig(); });
+$('bigme').addEventListener('click', () => { const a = actor(); bv.cx = a.x; bv.cy = a.y; drawBig(); });
+big.addEventListener('wheel', e => { e.preventDefault(); const [wx, wy] = bigW(e.clientX, e.clientY); bv.z *= Math.exp(-e.deltaY * 0.0018); clampBig();
+  bv.cx = wx - (e.clientX - innerWidth / 2) / bv.z; bv.cy = wy - (e.clientY - innerHeight / 2) / bv.z; drawBig(); }, {passive: false});
+big.addEventListener('pointerdown', e => { bptr.set(e.pointerId, [e.clientX, e.clientY]); try { big.setPointerCapture(e.pointerId); } catch (_) {}
+  if (bptr.size === 1) bdrag = {x: e.clientX, y: e.clientY, moved: 0};
+  else if (bptr.size === 2) { const [p, q] = [...bptr.values()]; bpinch = {d: Math.hypot(p[0] - q[0], p[1] - q[1]), z: bv.z}; bdrag = null; } });
+big.addEventListener('pointermove', e => { if (!bptr.has(e.pointerId)) return; bptr.set(e.pointerId, [e.clientX, e.clientY]);
+  if (bpinch && bptr.size >= 2) { const [p, q] = [...bptr.values()]; bv.z = bpinch.z * Math.hypot(p[0] - q[0], p[1] - q[1]) / bpinch.d; drawBig(); return; }
+  if (bdrag) { const dx = e.clientX - bdrag.x, dy = e.clientY - bdrag.y; bdrag.moved += Math.abs(dx) + Math.abs(dy); bdrag.x = e.clientX; bdrag.y = e.clientY;
+    if (bdrag.moved > 6) { bv.cx -= dx / bv.z; bv.cy -= dy / bv.z; drawBig(); } } });
+for (const ev of ['pointerup', 'pointercancel']) big.addEventListener(ev, e => { bptr.delete(e.pointerId);
+  if (ev === 'pointerup' && bdrag && bdrag.moved <= 6 && !bpinch) bigTap(e.clientX, e.clientY);
+  if (bptr.size < 2) bpinch = null; if (!bptr.size) bdrag = null; });
 function stepPin() { if (!pin) return; const a = actor(); if (Math.hypot(a.x - pin.x, a.y - pin.y) < 9) { pin = null; hint('Jesteś na miejscu!', 1.5); beep(990, 0.08); beep(1320, 0.1, 'square', 0.05, 0.08); } }
 
 // ---- 15 hidden packages: each one gives a lasting bonus
@@ -3756,7 +3837,7 @@ cv.addEventListener('pointerdown', e => { ptrs.set(e.pointerId, [e.clientX, e.cl
 cv.addEventListener('pointermove', e => { if (!ptrs.has(e.pointerId)) return; ptrs.set(e.pointerId, [e.clientX, e.clientY]);
   if (drag.on && e.pointerId === drag.id && ptrs.size === 1) { const z = cam.z || 8;
     cam.px -= (e.clientX - drag.x) / z; cam.py -= (e.clientY - drag.y) / z; drag.x = e.clientX; drag.y = e.clientY;
-    const lim = 900; cam.px = Math.max(-lim, Math.min(lim, cam.px)); cam.py = Math.max(-lim, Math.min(lim, cam.py)); }
+    const a = actor(); cam.px = Math.max(P.minX - a.x, Math.min(P.maxX - a.x, cam.px)); cam.py = Math.max(P.minY - a.y, Math.min(P.maxY - a.y, cam.py)); }
   if (pinch.on && ptrs.size >= 2) { const [a, b] = [...ptrs.values()]; setUserZoom(pinch.u0 * Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch.d0); } });
 for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) cv.addEventListener(ev, e => { ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch.on = false; if (e.pointerId === drag.id) drag.on = false; });
 addEventListener('keydown', e => { if (e.key === '+' || e.key === '=') setUserZoom(cam.user * 1.25); if (e.key === '-') setUserZoom(cam.user / 1.25); });
@@ -3765,11 +3846,12 @@ function toggleSound() { sound = !sound; $('bSnd').style.opacity = sound ? 1 : .
 $('bMap').addEventListener('click', openBig);
 mini.addEventListener('click', openBig);
 $('bigx').addEventListener('click', closeBig);
+$('bigx2')?.addEventListener('click', closeBig);
 $('bOpt').addEventListener('click', () => menuOpen ? closeMenu() : openMenu());
 addEventListener('resize', () => { if (bigOn) drawBig(); });
 $('bSnd').addEventListener('click', toggleSound);
 $('bRes').addEventListener('click', () => { cam.px = cam.py = 0; respawn(); });
-function start() { $('start').classList.add('hide'); running = true; if (!ac) startAudio(); else ac.resume?.(); hint(isTouch ? 'WYSIĄDŹ – wyjście z auta' : 'E – wysiądź z auta', 3); }
+function start() { $('start').classList.add('hide'); running = true; if (!ac) startAudio(); else ac.resume?.(); hint(player.mode === 'foot' ? (isTouch ? 'WSIĄDŹ – wsiadasz do auta obok' : 'E – wsiądź do auta obok') : (isTouch ? 'WYSIĄDŹ – wyjście z auta' : 'E – wysiądź z auta'), 3); }
 $('go').addEventListener('click', start);
 $('newgame').addEventListener('click', () => {
   if (!confirm('Zacząć od nowa? Punkty, misje, rozdziały i tuning zostaną skasowane.')) return;
@@ -3783,12 +3865,14 @@ function boot(saved) {
   resize(); makePatterns();
   fetch('map.json?v=0.16').then(r => r.json()).then(m => {
     prepare(m); buildGraph(); prepWalkRoads(); buildWorkshop(); setupMissions();
-    const p = nearestRoadPoint(150, -520);
+    const p = startPoint();
     cars.push(makeCar(p.x, p.y, p.h, 0));
     placeParkedCars(10, p.x, p.y);
     placeProps(); placeFurniture(); clearPostsUnderCars(); placePickups(); setupLocals(); setupHaunt(); setupGunShop(); setupStreetLabels();
     player.car = player.last = cars[0];
     if (prog.myCar) { const m = prog.myCar, c0 = cars[0]; if (KINDS[m.kind] && !KINDS[m.kind].bonus) c0.kind = m.kind; c0.color = m.color | 0; c0.tune = {...(m.tune || {})}; refreshSprite(c0); }
+    if (prog.pos && !(saved?.v === 3)) { const q = prog.pos; [cars[0].x, cars[0].y, cars[0].h] = q.car; [ped.x, ped.y, ped.h] = q.ped; player.mode = q.mode === 'foot' ? 'foot' : 'car'; }
+    else if (!prog.pos && p.foot) { const c = cars[0], s = doorSpot(c); if (s) { [ped.x, ped.y] = s; ped.h = c.h; player.mode = 'foot'; } }
     if (saved?.v === 3) { [cars[0].x, cars[0].y, cars[0].h] = saved.car; [ped.x, ped.y, ped.h] = saved.ped; player.mode = saved.mode === 'foot' ? 'foot' : 'car'; }
     const a = actor(); cam.x = a.x; cam.y = a.y; cam.z = baseZoom(); W = innerWidth; H = innerHeight;
     seed = 4242;
