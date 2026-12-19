@@ -8,9 +8,21 @@ wygenerowana automatycznie z danych [OpenStreetMap](https://www.openstreetmap.or
 
 ![Podgląd mapy z zaznaczonym obszarem grywalnym](map/ciechow_preview.png)
 
-## Co jest w wersji 0.5
+## Co jest w wersji 0.6 – misje jak w pierwszych GTA
 
-- **nowość:** warsztat samochodowy **„Grzechu Serwis”** przy drodze dojazdowej (podpis na mapie, ikonka „W” na minimapie,
+- **nowość:** punkty, mnożnik ×1–×5 (każda wykonana misja podnosi go o 1) i kolejne cele punktowe: 100 000, 300 000, 750 000…
+- **nowość:** dzwoniące budki telefoniczne – podejdź pieszo, żeby odebrać zlecenie:
+  - **zielona** pod kościołem (łatwe, 10 000 pkt × mnożnik): Paczka do świetlicy, Na mszę (taksówka), Zakupy z Dino,
+  - **żółta** u Grzechu (średnie, 25 000 pkt, dzwoni po pierwszej zielonej misji): Części dla Grzechu, Jazda próbna, Opony na Buczki,
+  - **czerwona** przy przystanku przy Zakładach Porcelany (trudne, 50 000 pkt, dzwoni po dwóch żółtych): Na zamówienie (przejmij jadące auto), Wielki wyścig Ciechowa, Kurier ekspres.
+- strzałka na krawędzi ekranu z odległością do celu, znacznik na minimapie, licznik czasu, punkty kontrolne w wyścigach,
+- kwadraciki budek na minimapie (szary – jeszcze milczy), dźwięk dzwonka w pobliżu,
+- +100 pkt × mnożnik za przewróconą latarnię,
+- postęp zapisuje się w przeglądarce.
+
+## Wersja 0.5
+
+- warsztat samochodowy **„Grzechu Serwis”** przy drodze dojazdowej (podpis na mapie, ikonka „W” na minimapie,
   szyld nad bramą). Dookoła plac pełen złomu: 9 rozbebeszonych wraków na bloczkach, bez kół, z otwartymi maskami,
   bez drzwi i z rozbitymi szybami, stosy opon, bloki silników, beczki, a na ziemi felgi, drzwi, maski, zderzaki,
   tłumiki, kanistry, akumulatory i plamy oleju. Wraki i ciężki złom są przeszkodami.
@@ -52,6 +64,7 @@ wygenerowana automatycznie z danych [OpenStreetMap](https://www.openstreetmap.or
 | Skręt | ← → / A D | ◀ ▶ |
 | Hamulec ręczny | Spacja | RĘCZNY |
 | Wsiądź / wysiądź | E | WSIĄDŹ / WYSIĄDŹ |
+| Odbierz zlecenie | podejdź pieszo do dzwoniącej budki | to samo |
 | Chodzenie (jak autem: ↑ naprzód, ↓ cofanie, ← → obrót) | ↑↓←→ / WASD | ◀ ▶ ▲ ▼ |
 | Bieg (pieszo) | Shift lub Spacja | BIEG |
 | Powrót na najbliższą drogę | R | R |
@@ -61,7 +74,9 @@ wygenerowana automatycznie z danych [OpenStreetMap](https://www.openstreetmap.or
 
 ## Plany
 
-- tuning aut w warsztacie Grzechu Serwis,
+- policja i poziom poszukiwania, życia,
+- przemalowanie auta i tuning w warsztacie Grzechu Serwis,
+- znajdźki: bonusy punktów, dodatkowe życie, mnożnik,
 - płoty, ławki i inne drobne obiekty,
 - noc i światła latarni,
 - misje.

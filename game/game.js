@@ -243,7 +243,7 @@ function carVsBuildings(c) {
     const dx = cx - p.x, dy = cy - p.y, d = Math.hypot(dx, dy), R = 0.95 + p.r;
     if (d >= R || d < 1e-6) continue;
     const nx = dx / d, ny = dy / d, vn = c.vx * nx + c.vy * ny, sp = Math.hypot(c.vx, c.vy);
-    if (p.lamp && sp > 5) { p.broken = true; p.fall = Math.atan2(c.vy, c.vx); c.vx *= 0.8; c.vy *= 0.8; hitFx(c, sp * 0.4); continue; }
+    if (p.lamp && sp > 5) { p.broken = true; p.fall = Math.atan2(c.vy, c.vx); if (isMine(c)) addScore(100 * prog.mult, p.x, p.y, 'Latarnia'); c.vx *= 0.8; c.vy *= 0.8; hitFx(c, sp * 0.4); continue; }
     c.x += nx * (R - d); c.y += ny * (R - d);
     if (vn < 0) { c.vx -= 1.3 * vn * nx; c.vy -= 1.3 * vn * ny; c.vx *= .9; c.vy *= .9; hitFx(c, -vn); }
   }
@@ -359,6 +359,7 @@ function step(dt) {
   for (let i = 0; i < cars.length; i++) for (let j = i + 1; j < cars.length; j++) carVsCar(cars[i], cars[j]);
   for (const n of npcs) stepNpc(n, dt);
   if (player.mode === 'foot') stepPed(dt);
+  if (running) stepMissions(dt);
 }
 
 // ---------------------------------------------------------------- road graph + traffic AI
@@ -620,6 +621,7 @@ function placeParkedCars(n, avoidX, avoidY) {
     const h = Math.atan2(dy, dx) + (side < 0 ? Math.PI : 0);
     if (x < P.minX + 20 || x > P.maxX - 20 || y < P.minY + 20 || y > P.maxY - 20) continue;
     if (Math.hypot(x - avoidX, y - avoidY) < 12) continue;
+    if (booths.some(b => Math.hypot(b.x - x, b.y - y) < 6)) continue;
     if (cars.some(c => Math.hypot(c.x - x, c.y - y) < 40)) continue;
     const cand = makeCar(x, y, h, color);
     if (carCircles(cand).some(([cx, cy]) => collideCircle(cx, cy, 1.1))) continue;
@@ -635,7 +637,7 @@ function placeParkedCars(n, avoidX, avoidY) {
 }
 function clearPostsUnderCars() {          // never start with a lamp or tree inside a parked car
   for (const c of cars) for (const [cx, cy] of carCircles(c)) for (const p of postsNear(cx, cy))
-    if (Math.hypot(p.x - cx, p.y - cy) < 1.2 + p.r) p.broken = p.tree ? (p.gone = true) : true;
+    if (!p.booth && !p.junk && Math.hypot(p.x - cx, p.y - cy) < 1.2 + p.r) p.broken = p.tree ? (p.gone = true) : true;
 }
 
 // ---------------------------------------------------------------- Grzechu Serwis: the workshop yard, wrecks and junk
@@ -877,6 +879,282 @@ function drawJunk(p, ctx) {
     ctx.fillStyle = '#222'; ctx.beginPath(); ctx.arc(Math.cos(p.a + 2) * 0.18, Math.sin(p.a + 2) * 0.18, 0.045, 0, 7); ctx.fill();
   }
   ctx.restore();
+}
+
+// ---------------------------------------------------------------- points, phone booths and missions (like the first GTA games)
+const DIFF = {g: {col: '#2fbf4a', base: 10000, name: 'zielona'}, y: {col: '#ffcf1a', base: 25000, name: 'żółta'}, r: {col: '#ff3b30', base: 50000, name: 'czerwona'}};
+const GOALS = [100000, 300000, 750000, 1500000, 3000000, 6000000];
+const COLOR_NAME = ['czerwone', 'niebieskie', 'białe', 'żółte', 'zielone', 'czarne', 'srebrne', 'pomarańczowe', 'fioletowe'];
+const prog = {score: 0, mult: 1, goal: 0, done: {g: 0, y: 0, r: 0}};
+let booths = [], mission = null, popups = [], leaving = [], bannerT = 0, ringT = 0, scoreShown = '', mboxT = 0;
+const PLACE = {};
+const fmt = n => Math.round(n).toLocaleString('pl-PL');
+const spd = o => Math.hypot(o.vx, o.vy);
+function loadProgress() { try { const s = JSON.parse(localStorage.getItem('ciechow-save') || 'null'); if (s && s.done) Object.assign(prog, s); } catch (e) {} }
+function saveProgress() { try { localStorage.setItem('ciechow-save', JSON.stringify(prog)); } catch (e) {} }
+function beep(f, d, type = 'square', vol = 0.05, at = 0) {
+  if (!ac || !sound) return;
+  const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + at; o.type = type; o.frequency.value = f;
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + d + 0.02);
+}
+function banner(title, text, t = 4, col = '#ffcf1a') {
+  const el = $('banner'); el.innerHTML = ''; const h = document.createElement('h2'); h.textContent = title; h.style.color = col;
+  const p = document.createElement('p'); p.textContent = text; el.append(h, p); el.hidden = false; bannerT = t;
+}
+function addScore(pts, x, y, label) {
+  prog.score += pts; popups.push({x, y, t: 1.8, txt: (label ? label + ' ' : '') + '+' + fmt(pts)});
+  while (prog.goal < GOALS.length && prog.score >= GOALS[prog.goal]) {
+    banner('CEL OSIĄGNIĘTY!', fmt(GOALS[prog.goal]) + ' pkt – cała wieś o tobie gada. Następny cel: ' + fmt(GOALS[prog.goal + 1] || GOALS[prog.goal] * 2) + ' pkt', 5);
+    prog.goal++; [523, 659, 784, 1047].forEach((f, i) => beep(f, 0.25, 'triangle', 0.07, i * 0.12));
+  }
+  saveProgress();
+}
+// a point at the edge of the road in front of a place, reachable by car
+function spotNear(x, y) {
+  const p = nearestRoadPoint(x, y), dx = x - p.x, dy = y - p.y, d = Math.hypot(dx, dy) || 1, off = Math.min(d, p.s.r.w / 2 + 0.8);
+  return {x: p.x + dx / d * off, y: p.y + dy / d * off};
+}
+function streetOf(x, y) { const p = nearestRoadPoint(x, y); return p && p.s.r.n; }
+function randomHouse(fromX, fromY, dmin, dmax, filter) {
+  for (let i = 0; i < 400; i++) {
+    const b = buildings[Math.floor(Math.random() * buildings.length)]; if (b.k !== 'house') continue;
+    const [x, y] = b.roof.cx, d = Math.hypot(x - fromX, y - fromY); if (d < dmin || d > dmax || (filter && !filter(x, y))) continue;
+    const s = spotNear(x, y), n = streetOf(x, y); if (!n) continue;
+    return {...s, street: n};
+  }
+  return {...spotNear(fromX + dmin, fromY), street: 'we wsi'};
+}
+function addBooth(x, y, k) {
+  const p = nearestRoadPoint(x, y), dx = x - p.x, dy = y - p.y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d, tx = -uy, ty = ux;
+  for (const along of [0, 3, -3, 6, -6, 9, -9]) for (const off of [p.s.r.w / 2 + 1.8, p.s.r.w / 2 + 2.8, p.s.r.w / 2 + 4]) {
+    const bx = p.x + ux * off + tx * along, by = p.y + uy * off + ty * along;
+    if (collideCircle(bx, by, 0.8) || !postFree(bx, by, 0.8) || surfaceAt(bx, by) === 'paved') continue;
+    const post = {x: bx, y: by, r: 0.55, booth: k}; addPost(post);
+    booths.push({x: bx, y: by, k, wait: 0, a: Math.atan2(uy, ux)}); return;
+  }
+}
+function setupMissions() {
+  const L = t => labels.find(l => l.text === t);
+  for (const [key, t] of [['paczkomat', 'Paczkomat'], ['dino', 'Dino'], ['swietlica', 'Świetlica Wiejska'], ['kosciol', 'Kościół'], ['przedszkole', 'Przedszkole'], ['zaklady', 'Zakłady Porcelany']]) {
+    const l = L(t); if (l) PLACE[key] = {...spotNear(l.x, l.y), lb: t}; }
+  if (yard) PLACE.grzechu = {...spotNear(yard.sx, yard.sy), lb: 'Grzechu Serwis'};
+  const k = L('Kościół'), z = M.stops[1] || [-96, -148];
+  if (k) addBooth(k.x, k.y, 'g');
+  if (yard) addBooth(yard.sx, yard.sy, 'y');
+  addBooth(z[0], z[1], 'r');
+  loadProgress();
+}
+const unlocked = k => k === 'g' || (k === 'y' && prog.done.g >= 1) || (k === 'r' && prog.done.y >= 2);
+const ringing = b => !mission && unlocked(b.k) && b.wait <= 0;
+// ---- mission steps: {text, target() -> [x, y], r, check() -> bool, onDone()}
+function goStep(pt, text, o = {}) {
+  const r = o.r || 5;
+  return {text, r, cp: o.cp, target: () => [pt.x, pt.y], check: () => { const a = actor(); return Math.hypot(a.x - pt.x, a.y - pt.y) < r && (!o.slow || spd(a) < 4); }, onDone: o.onDone};
+}
+function tripTime(pts, v, extra = 12) { let d = 0; for (let i = 1; i < pts.length; i++) d += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y) * 1.35; return Math.round(d / v + extra); }
+function passengerSteps(m, at, to, who, she) {
+  const p = {x: at.x, y: at.y, h: 0, vx: 0, vy: 0, walk: 0, down: 0, shirt: '#d65aa0', pants: '#5a4632', hair: '#b0b0b0', car: null};
+  m.pass = p;
+  return [
+    {text: `Podjedź po ${who} i zatrzymaj się obok`, r: 5, target: () => [p.x, p.y],
+      check: () => player.mode === 'car' && Math.hypot(player.car.x - p.x, player.car.y - p.y) < 6 && spd(player.car) < 2,
+      onDone: () => { p.car = player.car; hint(she ? 'Pasażerka wsiadła' : 'Pasażer wsiadł', 1.6); beep(880, 0.12); }},
+    {text: `Zawieź ${who}: ${to.lb}`, r: 6, target: () => [to.x, to.y],
+      check: () => player.mode === 'car' && player.car === p.car && Math.hypot(player.car.x - to.x, player.car.y - to.y) < 6.5 && spd(player.car) < 2.5,
+      alt: () => (player.mode !== 'car' || player.car !== p.car) ? (she ? 'Wróć do auta z pasażerką!' : 'Wróć do auta z pasażerem!') : null,
+      onDone: () => { const c = p.car, s = doorSpot(c) || [c.x, c.y]; Object.assign(p, {x: s[0], y: s[1], car: null}); leaving.push({p, t: 2.5}); }},
+  ];
+}
+function raceSteps(sx, sy, n, spacing) {
+  let cur = 0, bd = 1e18;
+  G.nodes.forEach((q, i) => { const d = (q.x - sx) ** 2 + (q.y - sy) ** 2; if (d < bd && G.adj[i].length) { bd = d; cur = i; } });
+  let prev = G.adj[cur][Math.floor(Math.random() * G.adj[cur].length)].to, accd = 0; const pts = [];
+  for (let guard = 0; pts.length < n && guard < 400; guard++) {
+    const nx = chooseNext(prev, cur), A = G.nodes[cur], B = G.nodes[nx];
+    accd += Math.hypot(B.x - A.x, B.y - A.y); prev = cur; cur = nx;
+    if (accd >= spacing && B.x > P.minX + 30 && B.x < P.maxX - 30 && B.y > P.minY + 30 && B.y < P.maxY - 30) { pts.push({x: B.x, y: B.y}); accd = 0; }
+  }
+  return pts;
+}
+function pickColor(exclude) {
+  const have = cars.filter(c => !c.ai && c !== player.car && c.color % 9 !== exclude).map(c => c.color % 9);
+  return have.length ? have[Math.floor(Math.random() * have.length)] : 3;
+}
+const MISSIONS = {
+  g: [
+    () => { const a = PLACE.paczkomat, b = PLACE.swietlica, m = {title: 'Paczka do świetlicy', from: 'Kierowniczka świetlicy',
+        brief: 'Czekam na paczkę z Paczkomatu przy Dino. Przywieź mi ją pod Świetlicę Wiejską, tylko szybko!'};
+      m.steps = [goStep(a, 'Odbierz paczkę z Paczkomatu przy Dino', {onDone: () => hint('Paczka odebrana!', 1.5)}), goStep(b, 'Zawieź paczkę pod Świetlicę Wiejską', {slow: true})];
+      m.time = tripTime([actor(), a, b], 9, 25); return m; },
+    () => { const a = PLACE.dino, b = PLACE.kosciol, m = {title: 'Na mszę', from: 'Pani Halinka',
+        brief: 'Złociutki, spóźnię się na mszę! Stoję pod Dino z zakupami – zawieź mnie pod kościół.'};
+      m.steps = passengerSteps(m, a, b, 'panią Halinkę', true); m.time = tripTime([actor(), a, b], 9, 30); return m; },
+    () => { const a = PLACE.dino, h = randomHouse(a.x, a.y, 250, 700), m = {title: 'Zakupy z Dino', from: 'Sąsiad',
+        brief: `Zostawiłem zakupy przy kasie w Dino. Przywieź je pod mój dom – ulica ${h.street}.`};
+      m.steps = [goStep(a, 'Odbierz zakupy z Dino', {onDone: () => hint('Zakupy w aucie!', 1.5)}), goStep(h, `Zawieź zakupy: ul. ${h.street}`, {slow: true})];
+      m.time = tripTime([actor(), a, h], 10, 25); return m; },
+  ],
+  y: [
+    () => { const ci = pickColor(player.car ? player.car.color % 9 : -1), y0 = PLACE.grzechu, m = {title: 'Części dla Grzechu', from: 'Grzechu',
+        brief: `Potrzebuję części z ${COLOR_NAME[ci].replace(/e$/, 'ego')} auta. Gdzieś we wsi stoi ${COLOR_NAME[ci]} – przyprowadź mi je na plac.`};
+      const want = () => cars.filter(c => !c.ai && c.color % 9 === ci).sort((p, q) => Math.hypot(p.x - actor().x, p.y - actor().y) - Math.hypot(q.x - actor().x, q.y - actor().y))[0];
+      m.steps = [{text: `Znajdź ${COLOR_NAME[ci]} auto i wsiądź`, r: 3, target: () => { const c = want(); return c ? [c.x, c.y] : [y0.x, y0.y]; },
+          check: () => player.mode === 'car' && player.car.color % 9 === ci},
+        {text: 'Wjedź tym autem na plac Grzechu i stań', r: 7, target: () => [y0.x, y0.y],
+          check: () => player.mode === 'car' && player.car.color % 9 === ci && yard && inPoly(yard.p, player.car.x, player.car.y) && spd(player.car) < 1.5,
+          alt: () => player.mode !== 'car' || player.car.color % 9 !== ci ? `Potrzebne jest ${COLOR_NAME[ci]} auto!` : null,
+          onDone: () => { const c = player.car, s = doorSpot(c); if (s) { Object.assign(ped, {x: s[0], y: s[1], vx: 0, vy: 0, h: c.h}); player.mode = 'foot'; player.last = c; setMode(); } }}];
+      m.time = 160; return m; },
+    () => { const y0 = PLACE.grzechu, pts = raceSteps(y0.x, y0.y, 6, 110), m = {title: 'Jazda próbna', from: 'Grzechu',
+        brief: 'Sprawdź, jak się prowadzi po naprawie. Przejedź wszystkie punkty kontrolne, zanim skończy się czas.'};
+      m.steps = pts.map((p, i) => goStep(p, `Punkt kontrolny ${i + 1} z ${pts.length}`, {r: 7, cp: i + 1, onDone: () => beep(990, 0.1)}));
+      m.time = tripTime([actor(), ...pts], 13, 10); return m; },
+    () => { const y0 = PLACE.grzechu, h = randomHouse(y0.x, y0.y, 700, 2000, (x, y) => y > 300), m = {title: 'Opony na Buczki', from: 'Grzechu',
+        brief: `Klient z Buczek czeka na opony. Weź je z placu i zawieź – ulica ${h.street}. Pospiesz się!`};
+      m.steps = [goStep(y0, 'Zabierz opony z placu Grzechu', {r: 7, onDone: () => hint('Opony załadowane!', 1.5)}), goStep(h, `Zawieź opony: ul. ${h.street}`, {slow: true})];
+      m.time = tripTime([actor(), y0, h], 12, 20); return m; },
+  ],
+  r: [
+    () => { const vict = cars.filter(c => c.ai).sort(() => Math.random() - .5)[0], y0 = PLACE.grzechu, m = {title: 'Na zamówienie', from: 'Nieznajomy',
+        brief: `Klient chce ${COLOR_NAME[vict.color % 9].replace(/e$/, 'ego')} auta, które właśnie jeździ po wsi. Dogoń je, przejmij i odstaw do Grzechu.`};
+      m.steps = [{text: 'Dogoń zaznaczone auto i je przejmij', r: 3, target: () => [vict.x, vict.y], check: () => player.mode === 'car' && player.car === vict, onDone: () => { m.vict = null; }},
+        {text: 'Odstaw auto na plac Grzechu', r: 7, target: () => [y0.x, y0.y],
+          check: () => player.mode === 'car' && player.car === vict && yard && inPoly(yard.p, vict.x, vict.y) && spd(vict) < 1.5,
+          alt: () => player.mode !== 'car' || player.car !== vict ? 'Wróć do zamówionego auta!' : null}];
+      m.vict = vict; m.time = 170; return m; },
+    () => { const a = actor(), pts = raceSteps(a.x, a.y, 10, 140), m = {title: 'Wielki wyścig Ciechowa', from: 'Chłopaki spod sklepu',
+        brief: 'Założyliśmy się, że nie objedziesz wsi w tym czasie. Wszystkie punkty kontrolne po kolei!'};
+      m.steps = pts.map((p, i) => goStep(p, `Punkt kontrolny ${i + 1} z ${pts.length}`, {r: 7, cp: i + 1, onDone: () => beep(990, 0.1)}));
+      m.time = tripTime([a, ...pts], 15, 6); return m; },
+    () => { const a = PLACE.paczkomat, hs = [randomHouse(a.x, a.y, 200, 600), randomHouse(a.x, a.y, 300, 900), randomHouse(a.x, a.y, 300, 1100)], m = {title: 'Kurier ekspres', from: 'Kurier',
+        brief: 'Złapałem gumę, a mam trzy paczki na dziś. Odbierz je z Paczkomatu i rozwieź pod trzy adresy.'};
+      m.steps = [goStep(a, 'Odbierz trzy paczki z Paczkomatu', {onDone: () => hint('Paczki odebrane!', 1.5)}),
+        ...hs.map((h, i) => goStep(h, `Paczka ${i + 1} z 3: ul. ${h.street}`, {slow: true, onDone: () => beep(880, 0.12)}))];
+      m.time = tripTime([actor(), a, ...hs], 13, 20); return m; },
+  ],
+};
+function startMission(b) {
+  const list = MISSIONS[b.k], m = list[prog.done[b.k] % list.length]();
+  Object.assign(m, {k: b.k, booth: b, i: 0, t: m.time});
+  mission = m; banner(m.title, `${m.from}: „${m.brief}”`, 6, DIFF[b.k].col);
+  [660, 880].forEach((f, i) => beep(f, 0.15, 'square', 0.05, i * 0.15)); mboxT = 0;
+}
+function endMission(ok) {
+  const m = mission; mission = null; m.booth.wait = ok ? 4 : 10;
+  if (m.pass && m.pass.car) leaving.push({p: Object.assign(m.pass, {x: m.pass.car.x + 2, y: m.pass.car.y, car: null}), t: 1.5});
+  if (ok) {
+    const pts = DIFF[m.k].base * prog.mult, a = actor();
+    prog.done[m.k]++; prog.mult = Math.min(5, prog.mult + 1);
+    addScore(pts, a.x, a.y);
+    banner('MISJA WYKONANA!', `+${fmt(pts)} pkt · mnożnik ×${prog.mult}` + (m.k === 'g' && prog.done.g === 1 ? ' · dzwoni żółta budka u Grzechu!' : m.k === 'y' && prog.done.y === 2 ? ' · dzwoni czerwona budka!' : ''), 4.5, '#5fd38a');
+    [523, 659, 784].forEach((f, i) => beep(f, 0.2, 'triangle', 0.07, i * 0.1));
+  } else { banner('MISJA NIEUDANA', 'Czas minął. Telefon zadzwoni znowu.', 3.5, '#ff5a4a'); beep(196, 0.5, 'sawtooth', 0.06); }
+  saveProgress(); mboxT = 0;
+}
+function stepMissions(dt) {
+  const a = actor();
+  for (const b of booths) if (b.wait > 0) b.wait -= dt;
+  for (const l of leaving) l.t -= dt; leaving = leaving.filter(l => l.t > 0);
+  for (const p of popups) p.t -= dt; popups = popups.filter(p => p.t > 0);
+  if (bannerT > 0 && (bannerT -= dt) <= 0) $('banner').hidden = true;
+  if (!mission) {
+    for (const b of booths) {
+      const d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (ringing(b) && player.mode === 'foot' && d < 1.6 && ped.down <= 0) { startMission(b); break; }
+      if (ringing(b) && player.mode === 'car' && d < 9 && hintTimer <= 0) hint(isTouch ? 'Wysiądź i podejdź do telefonu' : 'E – wysiądź i odbierz telefon', 0.5);
+      if (!unlocked(b.k) && player.mode === 'foot' && d < 2.5 && hintTimer <= 0) hint(b.k === 'y' ? 'Milczy – zrób najpierw zieloną misję' : 'Milczy – zrób najpierw dwie żółte misje', 0.5);
+    }
+    if ((ringT -= dt) <= 0) { ringT = 1.4;
+      const near = booths.filter(ringing).some(b => Math.hypot(a.x - b.x, a.y - b.y) < 45);
+      if (near) { beep(1300, 0.07, 'square', 0.03); beep(1300, 0.07, 'square', 0.03, 0.12); } }
+    return;
+  }
+  const m = mission, s = m.steps[m.i];
+  m.t -= dt;
+  if (m.t <= 0) { endMission(false); return; }
+  if (m.t < 10 && Math.floor(m.t + dt) !== Math.floor(m.t)) beep(440, 0.06, 'square', 0.03);
+  if (s.check()) { s.onDone?.(); m.i++; if (m.i >= m.steps.length) endMission(true); }
+}
+function missionTarget() {
+  if (mission) return mission.steps[mission.i].target();
+  return null;
+}
+function updateMissionHud(dt) {
+  const sc = fmt(prog.score) + '|' + prog.mult + '|' + prog.goal;
+  if (sc !== scoreShown) { scoreShown = sc;
+    $('pts').textContent = fmt(prog.score); $('mult').textContent = '×' + prog.mult;
+    $('goal').textContent = prog.goal < GOALS.length ? 'cel ' + fmt(GOALS[prog.goal]) : 'wszystkie cele!'; }
+  const box = $('mbox');
+  if (!mission) { if (!box.hidden) box.hidden = true; return; }
+  if ((mboxT -= dt) > 0) return; mboxT = 0.1;
+  const s = mission.steps[mission.i], t = Math.max(0, Math.ceil(mission.t));
+  box.hidden = false; box.style.borderColor = DIFF[mission.k].col;
+  $('mtitle').textContent = mission.title;
+  $('mtext').textContent = (s.alt && s.alt()) || s.text;
+  const te = $('mtime'); te.textContent = Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); te.classList.toggle('low', t <= 10);
+}
+// ---- drawing
+function drawBooth(b) {
+  const col = DIFF[b.k].col, on = ringing(b), now = performance.now() / 1000;
+  if (on) for (let i = 0; i < 2; i++) { const f = (now * 0.8 + i * 0.5) % 1;
+    ctx.strokeStyle = col; ctx.globalAlpha = (1 - f) * 0.8; ctx.lineWidth = 0.25; ctx.beginPath(); ctx.arc(b.x, b.y, 1 + f * 4, 0, 7); ctx.stroke(); }
+  ctx.globalAlpha = 1;
+  ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.a);
+  ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(-0.55 + 0.5, -0.55 + 0.6, 1.1, 1.1);
+  ctx.fillStyle = '#2a2d31'; ctx.fillRect(-0.6, -0.6, 1.2, 1.2);
+  ctx.fillStyle = on ? col : shadeHex(col, 0.55); ctx.fillRect(-0.5, -0.5, 1.0, 1.0);
+  ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.fillRect(-0.5, -0.5, 1.0, 0.25);
+  ctx.rotate(-b.a + (on ? Math.sin(now * 30) * 0.15 : 0));
+  ctx.fillStyle = '#111'; ctx.beginPath(); ctx.roundRect(-0.3, -0.1, 0.6, 0.2, 0.08); ctx.fill();
+  ctx.beginPath(); ctx.arc(-0.27, 0, 0.13, 0, 7); ctx.arc(0.27, 0, 0.13, 0, 7); ctx.fill();
+  ctx.restore();
+}
+function drawMissionWorld() {
+  for (const b of booths) drawBooth(b);
+  const S = 1.7;
+  if (mission?.pass && !mission.pass.car && mission.i === 0) { const p = mission.pass; p.h = Math.atan2(actor().y - p.y, actor().x - p.x); drawPerson(p, S); }
+  for (const l of leaving) drawPerson(l.p, S);
+  if (!mission) return;
+  const s = mission.steps[mission.i], [x, y] = s.target(), now = performance.now() / 1000, pulse = 1 + Math.sin(now * 5) * 0.08;
+  ctx.strokeStyle = '#ffcf1a'; ctx.lineWidth = 0.45; ctx.setLineDash([1.2, 0.8]); ctx.lineDashOffset = -now * 2;
+  ctx.beginPath(); ctx.arc(x, y, s.r * pulse, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle = 'rgba(255,207,26,.16)'; ctx.beginPath(); ctx.arc(x, y, s.r * pulse, 0, 7); ctx.fill();
+  if (s.cp) { ctx.save(); ctx.translate(x, y); ctx.scale(0.1, 0.1); ctx.font = '30px "Russo One", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.lineWidth = 6; ctx.strokeStyle = '#000'; ctx.strokeText(s.cp, 0, 0); ctx.fillStyle = '#ffcf1a'; ctx.fillText(s.cp, 0, 0); ctx.restore(); }
+}
+function drawGuide() {            // screen space: arrow to the target, score popups
+  const z = cam.z;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  for (const p of popups) { const sx = (p.x - cam.x) * z + W / 2, sy = (p.y - cam.y) * z + H / 2 - (1.8 - p.t) * 40;
+    ctx.globalAlpha = Math.min(1, p.t); ctx.font = '22px "Russo One", sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = '#000';
+    ctx.strokeText(p.txt, sx, sy); ctx.fillStyle = '#5fd38a'; ctx.fillText(p.txt, sx, sy); ctx.globalAlpha = 1; }
+  let t = missionTarget(), col = '#ffcf1a', small = false;
+  if (!t) { const a = actor(); let bd = 1e9; for (const b of booths) if (ringing(b)) { const d = Math.hypot(b.x - a.x, b.y - a.y); if (d < bd) { bd = d; t = [b.x, b.y]; col = DIFF[b.k].col; } } small = true; }
+  if (!t) return;
+  const a = actor(), dist = Math.hypot(t[0] - a.x, t[1] - a.y);
+  const sx = (t[0] - cam.x) * z + W / 2, sy = (t[1] - cam.y) * z + H / 2, m = 46;
+  const s = small ? 0.7 : 1;
+  if (sx > m && sx < W - m && sy > m + 40 && sy < H - m) {
+    const b = Math.sin(performance.now() / 150) * 6;
+    ctx.save(); ctx.translate(sx, sy - 34 * s - b); ctx.scale(s, s); ctx.fillStyle = col; ctx.strokeStyle = '#000'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(-14, -16); ctx.lineTo(14, -16); ctx.lineTo(0, 6); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+    return;
+  }
+  const ang = Math.atan2(sy - H / 2, sx - W / 2), cx = W / 2, cy = H / 2;
+  const kx = (W / 2 - m) / Math.abs(Math.cos(ang) || 1e-6), ky = (H / 2 - m) / Math.abs(Math.sin(ang) || 1e-6), k = Math.min(kx, ky);
+  const ex = cx + Math.cos(ang) * k, ey = cy + Math.sin(ang) * k;
+  ctx.save(); ctx.translate(ex, ey); ctx.rotate(ang); ctx.scale(s, s); ctx.fillStyle = col; ctx.strokeStyle = '#000'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(22, 0); ctx.lineTo(-10, -16); ctx.lineTo(-4, 0); ctx.lineTo(-10, 16); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+  if (!small) { ctx.font = '700 14px Barlow, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = '#000';
+    const tx = ex - Math.cos(ang) * 34, ty = ey - Math.sin(ang) * 30 + 5, txt = dist > 1000 ? (dist / 1000).toFixed(1).replace('.', ',') + ' km' : Math.round(dist / 10) * 10 + ' m';
+    ctx.strokeText(txt, tx, ty); ctx.fillStyle = '#fff'; ctx.fillText(txt, tx, ty); }
+}
+function drawMissionMini(k) {
+  for (const b of booths) { mctx.fillStyle = unlocked(b.k) ? DIFF[b.k].col : '#777'; mctx.strokeStyle = '#000'; mctx.lineWidth = DPR;
+    mctx.fillRect((b.x - P.minX) * k - 3.5 * DPR, (b.y - P.minY) * k - 3.5 * DPR, 7 * DPR, 7 * DPR); mctx.strokeRect((b.x - P.minX) * k - 3.5 * DPR, (b.y - P.minY) * k - 3.5 * DPR, 7 * DPR, 7 * DPR); }
+  const t = missionTarget(); if (!t || Math.floor(performance.now() / 300) % 2) return;
+  mctx.fillStyle = '#ffcf1a'; mctx.strokeStyle = '#000'; mctx.lineWidth = 1.5 * DPR;
+  mctx.beginPath(); mctx.arc((t[0] - P.minX) * k, (t[1] - P.minY) * k, 5 * DPR, 0, 7); mctx.fill(); mctx.stroke();
 }
 
 // ---------------------------------------------------------------- keep life around the player
@@ -1258,6 +1536,7 @@ function draw() {
   ctx.fillStyle = 'rgba(0,0,0,.24)';                                             // tree shadows
   for (const p of vp) if (p.tree) { ctx.beginPath(); ctx.arc(p.x + p.R * 0.45, p.y + p.R * 0.55, p.R * 0.95, 0, 7); ctx.fill(); }
   for (const p of vp) if (p.junk && !p.baked) drawJunk(p, ctx);
+  drawMissionWorld();
   for (const b of vb) drawRoof(b);
   if (yard && vis(yard.bb)) drawSign();
   for (const c of vc) drawCar(c);
@@ -1291,6 +1570,7 @@ function draw() {
   ctx.lineWidth = 0.9; ctx.strokeStyle = '#fff'; ctx.strokeRect(P.minX, P.minY, P.maxX - P.minX, P.maxY - P.minY);
   ctx.setLineDash([2, 2]); ctx.strokeStyle = '#e02020'; ctx.strokeRect(P.minX, P.minY, P.maxX - P.minX, P.maxY - P.minY); ctx.setLineDash([]);
   drawLabels();
+  drawGuide();
   drawMinimap();
 }
 
@@ -1330,6 +1610,8 @@ function drawMinimap() {
     mctx.fillStyle = mine ? '#ff3b30' : '#f4f4f0'; mctx.strokeStyle = '#000'; mctx.lineWidth = DPR;
     mctx.beginPath(); mctx.arc((c.x - P.minX) * k, (c.y - P.minY) * k, (mine ? 3.4 : 2.2) * DPR, 0, 7); mctx.fill(); mctx.stroke();
   }
+  drawMissionMini(k);
+  const vict = mission?.vict; if (vict) { mctx.fillStyle = '#ff3b30'; mctx.beginPath(); mctx.arc((vict.x - P.minX) * k, (vict.y - P.minY) * k, 3.5 * DPR, 0, 7); mctx.fill(); }
   mctx.save(); mctx.translate((a.x - P.minX) * k, (a.y - P.minY) * k); mctx.rotate(a.h);
   mctx.fillStyle = '#ffcf1a'; mctx.strokeStyle = '#000'; mctx.lineWidth = 1.5 * DPR;
   mctx.beginPath(); mctx.moveTo(7 * DPR, 0); mctx.lineTo(-5 * DPR, -5 * DPR); mctx.lineTo(-3 * DPR, 0); mctx.lineTo(-5 * DPR, 5 * DPR); mctx.closePath();
@@ -1391,7 +1673,7 @@ function frame(t) {
   const tz = (foot ? Math.min(32, baseZoom() * 2.6) : baseZoom() * (1 - 0.38 * Math.min(speed / 30, 1))) * cam.user;
   cam.z += (tz - cam.z) * Math.min(1, dt * (pinch.on || zoomT > 0 ? 12 : 2)); zoomT -= dt;
   cam.shake *= Math.exp(-dt * 8);
-  draw(); updateHud(dt); engineSound();
+  draw(); updateHud(dt); updateMissionHud(dt); engineSound();
   requestAnimationFrame(frame);
 }
 
@@ -1446,8 +1728,8 @@ const hot = window.claude?.hot;
 hot?.snapshot?.(() => ({v: 3, mode: player.mode, car: [player.car.x, player.car.y, player.car.h], ped: [ped.x, ped.y, ped.h]}));
 function boot(saved) {
   resize(); makePatterns();
-  fetch('map.json?v=0.5').then(r => r.json()).then(m => {
-    prepare(m); buildGraph(); prepWalkRoads(); buildWorkshop();
+  fetch('map.json?v=0.6').then(r => r.json()).then(m => {
+    prepare(m); buildGraph(); prepWalkRoads(); buildWorkshop(); setupMissions();
     const p = nearestRoadPoint(150, -520);
     cars.push(makeCar(p.x, p.y, p.h, 0));
     placeParkedCars(10, p.x, p.y);
@@ -1464,5 +1746,5 @@ function boot(saved) {
   }).catch(e => { console.error(e); $('go').textContent = 'Nie udało się wczytać mapy'; });
 }
 hot?.ready ? hot.ready(d => boot(d)) : boot(hot?.data ?? {});
-window.__game = {cars, npcs, posts, wrecks, get yard() { return yard; }, ped, player, keys, cam, respawn, toggleVehicle, G, get __labels() { return labels; }};
+window.__game = {cars, npcs, posts, booths, prog, get mission() { return mission; }, startMission, PLACE, wrecks, get yard() { return yard; }, ped, player, keys, cam, respawn, toggleVehicle, G, get __labels() { return labels; }};
 }

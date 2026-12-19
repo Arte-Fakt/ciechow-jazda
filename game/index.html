@@ -51,6 +51,22 @@ body.touch #hint{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 160px);font
 #joy{position:fixed;left:18px;bottom:max(18px,env(safe-area-inset-bottom));width:150px;height:150px;border-radius:50%;border:3px solid rgba(0,0,0,.7);background:rgba(20,22,20,.45);display:none;place-items:center;touch-action:none}
 #knob{width:62px;height:62px;border-radius:50%;background:rgba(255,207,26,.85);border:3px solid #000;pointer-events:none}
 body.foot #speed{display:none}
+#score{top:calc(max(12px,env(safe-area-inset-top)) + var(--mh,0px) + 64px);right:14px;text-align:right;line-height:1}
+#pts{font-size:clamp(22px,3.6vw,30px);color:#fff;font-weight:400}
+#mult{display:inline-block;margin-left:8px;font-size:clamp(18px,2.8vw,24px);color:var(--acc)}
+#goal{display:block;margin-top:4px;font:700 13px Barlow,sans-serif;color:#fff;opacity:.85}
+#mbox{position:fixed;left:14px;top:calc(max(12px,env(safe-area-inset-top)) + 64px);max-width:min(340px,52vw);background:var(--panel);border:2px solid var(--acc);border-left-width:6px;border-radius:10px;padding:7px 12px 8px;pointer-events:none;box-shadow:0 4px 14px rgba(0,0,0,.4)}
+body.touch #mbox{top:calc(max(12px,env(safe-area-inset-top)) + 96px)}
+#mbox[hidden]{display:none}
+#mtitle{font:15px "Russo One",sans-serif;color:var(--acc)}
+#mtext{font:700 15px/1.25 Barlow,sans-serif;color:#fff;margin-top:2px}
+#mtime{font:26px "Russo One",sans-serif;color:#fff;margin-top:2px}
+#mtime.low{color:#ff5a4a}
+#banner{position:fixed;left:50%;top:17%;transform:translateX(-50%);width:min(560px,92vw);text-align:center;background:rgba(10,12,10,.82);border:3px solid #000;border-radius:14px;padding:12px 18px 14px;pointer-events:none;box-shadow:0 10px 30px rgba(0,0,0,.5);z-index:3}
+#banner[hidden]{display:none}
+body.touch #banner{top:54%}
+#banner h2{margin:0;font:clamp(24px,5vw,36px)/1.1 "Russo One",Impact,sans-serif;text-shadow:0 3px 0 #000}
+#banner p{margin:8px 0 0;font:600 clamp(15px,2.4vw,18px)/1.35 Barlow,sans-serif;color:#eef}
 </style>
 </head>
 <body>
@@ -61,6 +77,9 @@ body.foot #speed{display:none}
 <div class="hud" id="speed">0<span>km/h</span></div>
 <div class="hud" id="help">↑↓←→ / WASD jazda i chodzenie · E wsiądź / wysiądź · Shift bieg · Spacja ręczny (pieszo: bieg) · R powrót na drogę · M mapa · N dźwięk</div>
 <div class="hud" id="hint" hidden></div>
+<div class="hud" id="score"><span id="pts">0</span><span id="mult">×1</span><small id="goal">cel 100 000</small></div>
+<div id="mbox" hidden><div id="mtitle"></div><div id="mtext"></div><div id="mtime"></div></div>
+<div id="banner" hidden></div>
 <div id="attr">© OpenStreetMap contributors</div>
 <div id="touch">
   <div class="tb" id="tL" data-k="left">◀</div>
@@ -73,7 +92,7 @@ body.foot #speed{display:none}
 <div id="start">
   <div id="card">
     <h1>Ciechów</h1>
-    <p>Jazda i spacer po wsi zbudowanej z prawdziwej mapy. Wysiądź z auta, przejdź się i wsiądź do innego – na ulicach stoją zaparkowane samochody.</p>
+    <p>Jazda i spacer po wsi zbudowanej z prawdziwej mapy. <b>Dzwoniące budki telefoniczne</b> dają zlecenia: wysiądź i podejdź do budki. Za misje dostajesz punkty, a każda wykonana podnosi mnożnik. Zielona budka stoi pod kościołem.</p>
     <ul>
       <li><kbd>↑ / W</kbd></li><li>gaz</li>
       <li><kbd>↓ / S</kbd></li><li>hamulec i wsteczny</li>
@@ -87,6 +106,6 @@ body.foot #speed{display:none}
     <p class="note">Na telefonie te same przyciski w aucie i pieszo; pieszo RĘCZNY zmienia się w BIEG. Dane mapy: © OpenStreetMap contributors (ODbL).</p>
   </div>
 </div>
-<script src="game.js?v=0.5"></script>
+<script src="game.js?v=0.6"></script>
 </body>
 </html>
