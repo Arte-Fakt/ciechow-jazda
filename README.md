@@ -239,7 +239,7 @@ Każdy push na gałąź `main` automatycznie publikuje katalog `game/` na GitHub
 
 ## 0.22 – Kukirin u Franka
 
-- W komisie u Franka zawsze stoi elektryczna hulajnoga Kukirin (12 000 pkt), jedzie nawet 200 km/h.
+- W komisie u Franka zawsze stoi elektryczna hulajnoga Kukirin (12 000 pkt), jedzie nawet 200 km/h. Uderzenie w auto lub budynek powyżej 160 km/h kosztuje życie – budzisz się pod kościołem.
 
 ## 0.21 – telefony z misjami
 

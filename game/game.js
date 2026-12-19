@@ -509,7 +509,8 @@ function stepPed(dt) {
 }
 function step(dt) {
   for (const c of cars) {
-    if (player.mode === 'car' && c === player.car) stepCar(c, c.dead ? NO_INPUT : keys, dt);
+    if (player.mode === 'car' && c === player.car) { const v0 = Math.hypot(c.vx, c.vy); stepCar(c, c.dead ? NO_INPUT : keys, dt);
+      if (c.kind === 'kukirin' && v0 > 160 / 3.6 && v0 - Math.hypot(c.vx, c.vy) > 12) { kukirinCrash(c); break; } }
     else if (c.police) { policeDrive(c, dt); stepCar(c, c.inp, dt); }
     else if (c.ai) { aiDrive(c, dt); stepCar(c, c.inp, dt); }
     else if (c.vx || c.vy) stepCar(c, NO_INPUT, dt);
@@ -1723,6 +1724,15 @@ function policeDrive(c, dt) {
   if (S.rev > 0) { S.rev -= dt; inp.up = 0; inp.down = 1; inp.right = d > 0 ? -1 : 1; return; }
   inp.right = Math.max(-1, Math.min(1, d * 2.6));
   if (vf < vt - 0.4) { inp.up = Math.min(1, (vt - vf) * 0.5 + 0.3); inp.down = 0; } else if (vf > vt + 0.4) { inp.up = 0; inp.down = Math.min(1, (vf - vt) * 0.4); } else { inp.up = 0.15; inp.down = 0; }
+}
+// Kukirin: hitting a car or a wall above 160 km/h is fatal; you wake up by the church
+function kukirinCrash(c) {
+  const x = c.x, y = c.y; stat('crashes');
+  for (let i = 0; i < 3; i++) beep(90 + i * 40, 0.25, 'sawtooth', 0.08, i * 0.05);
+  c.vx = c.vy = 0; player.mode = 'foot'; player.car = null; player.last = c;
+  const k = PLACE.kosciol || {x, y};
+  Object.assign(ped, {x: k.x, y: k.y, vx: 0, vy: 0, down: 0}); cam.px = cam.py = 0;
+  setMode(); loseLife('ROZBITY KUKIRIN!', 'Ponad 160 km/h na hulajnodze to nie był dobry pomysł. Budzisz się pod kościołem.');
 }
 function loseLife(title, text) {
   prog.lives = (prog.lives ?? 5) - 1; wanted = 0; bustT = 0;
