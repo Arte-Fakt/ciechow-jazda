@@ -522,7 +522,7 @@ function step(dt) {
   for (const n of npcs) stepNpc(n, dt);
   stepLocals(dt); stepRiders(dt);
   if (player.mode === 'foot') stepPed(dt);
-  if (running) { stepMissions(dt); stepPolice(dt); stepShop(); stepPickups(dt); stepDayNight(dt); stepBonus(dt); stepHaunt(dt); stepGunShop(); stepDealer(dt); stepHomes(dt); stepCall(dt); }
+  if (running) { stepMissions(dt); stepPolice(dt); stepShop(); stepPickups(dt); stepDayNight(dt); stepBonus(dt); stepHaunt(dt); stepGunShop(); stepDealer(dt); stepHomes(dt); stepCall(dt); stepMGWorld(); }
   stepArms(dt);
   if (running) { stepStats(dt); stepPackages(); stepRamps(dt); stepBlocks(dt); stepVillagers(dt); stepPin(); }
 }
@@ -938,6 +938,7 @@ function doorSpot(c) {
 function toggleVehicle() {
   if (!running) return;
   if (player.mode === 'foot' && nearGunShop()) { gunShop.open ? closeGunShop() : openGunShop(); return; }
+  if (player.mode === 'foot' && nearMG()) { openMG(nearMG().k); return; }
   if (player.mode === 'foot' && nearDealer()) { dealer.open ? closeDealer() : openDealer(); return; }
   if (player.mode === 'car') {
     const c = player.car;
@@ -1523,7 +1524,7 @@ function answerCall(yes) {
 function stepCall(dt) {
   if (call.m) { if ((call.t -= dt) <= 0 || mission) { const m = call.m; call.m = null; $('call').hidden = true; m.onEnd?.(); call.next = 60 + Math.random() * 90; if (!mission) hint('Nieodebrane połączenie', 1.6); }
     else $('callT').textContent = Math.ceil(call.t) + ' s'; return; }
-  if (mission || gunShop.open || dealer.open || menuOpen || bigOn || ramp?.on) return;
+  if (mission || gunShop.open || dealer.open || menuOpen || bigOn || mg.on || ramp?.on) return;
   if ((call.next -= dt) <= 0) offerCall();
 }
 function endMission(ok) {
@@ -3084,7 +3085,7 @@ function stepDealer(dt) {
   if (!dealer.office) return;
   if (dealer.open && !nearDealer()) closeDealer();
   if (!dealer.open && nearDealer() && hintTimer <= 0) hint(isTouch ? 'Komis – naciśnij WEJDŹ' : 'E – wejdź do komisu u Franka', 0.5);
-  const near = nearDealer() || nearGunShop(); if (near !== gunShop.wasNear) { gunShop.wasNear = near; $('tE').textContent = near ? 'WEJDŹ' : player.mode === 'foot' ? 'WSIĄDŹ' : 'WYSIĄDŹ'; }
+  const near = nearDealer() || nearGunShop() || !!nearMG(); if (near !== gunShop.wasNear) { gunShop.wasNear = near; $('tE').textContent = near ? 'WEJDŹ' : player.mode === 'foot' ? 'WSIĄDŹ' : 'WYSIĄDŹ'; }
   for (const s of dealer.spots) {
     if (s.car && (s.car.dead || (!s.car.forSale && Math.hypot(s.car.x - s.x, s.car.y - s.y) > 4))) { if (s.car.forSale) s.car.forSale = 0; s.car = null; s.wait = 30; }
     if (!s.car && (s.wait -= dt) <= 0 && !inView(s.x, s.y, 6) && !cars.some(c => Math.hypot(c.x - s.x, c.y - s.y) < 4)) stockSpot(s);
@@ -3211,6 +3212,215 @@ function drawHotGlint(visP) {
   for (const [dx, dy, r] of [[1.2, -0.5, 0.35], [-1.0, 0.4, 0.25]]) { const x = c.x + dx * Math.cos(c.h) - dy * Math.sin(c.h), y = c.y + dx * Math.sin(c.h) + dy * Math.cos(c.h);
     ctx.beginPath(); for (let k = 0; k < 8; k++) { const rr = k % 2 ? r * 0.3 : r, an = k * Math.PI / 4 + t; ctx.lineTo(x + Math.cos(an) * rr, y + Math.sin(an) * rr); } ctx.fill(); }
   ctx.restore();
+}
+
+// ================================================================ 0.25: mini games at the church, the school, Dino and the Nawiedzarka
+const MG_FEE = 2000, MG_COOL = 150;
+const MGAMES = {
+  bats: {name: 'Nietoperze na wieży', at: 'kosciol', col: '#9b7cff', dur: 40, tiers: [6, 16, 26],
+    rules: 'W wieży kościoła zagnieździły się nietoperze. Celuj i strzelaj (klik / dotknij, albo strzałki + spacja). Nie traf w gołębia!',
+    init(s) { s.bats = []; s.spawn = 0; s.cx = s.W / 2; s.cy = s.H / 2; s.fx = []; },
+    step(s, dt, inp) {
+      if (inp.ptr) { s.cx = inp.px; s.cy = inp.py; }
+      s.cx = Math.max(0, Math.min(s.W, s.cx + inp.dx * 520 * dt)); s.cy = Math.max(0, Math.min(s.H, s.cy + inp.dy * 520 * dt));
+      if ((s.spawn -= dt) <= 0) { s.spawn = Math.max(0.35, 1.1 - s.time * 0.018); const dove = Math.random() < 0.14, l = Math.random() < 0.5;
+        s.bats.push({x: l ? -40 : s.W + 40, y: s.H * (0.15 + Math.random() * 0.6), vx: (l ? 1 : -1) * (130 + Math.random() * 120 + s.time * 4), ph: Math.random() * 6, amp: 30 + Math.random() * 60, dove}); }
+      for (const b of s.bats) { b.x += b.vx * dt; b.ph += dt * 4; b.yy = b.y + Math.sin(b.ph) * b.amp; }
+      s.bats = s.bats.filter(b => b.x > -60 && b.x < s.W + 60 && !b.hit);
+      if (inp.fire) { beep(900, 0.04, 'square', 0.04); s.fx.push({x: s.cx, y: s.cy, t: 0.15});
+        const r = Math.min(s.W, s.H) * 0.06;
+        for (const b of s.bats) if (Math.hypot(b.x - s.cx, b.yy - s.cy) < r) { b.hit = true; if (b.dove) { s.score -= 3; s.msg('Gołąb! −3', '#ff5a4a'); beep(200, 0.2, 'sawtooth'); } else { s.score++; beep(1200, 0.06, 'triangle'); } break; } }
+      for (const f of s.fx) f.t -= dt; s.fx = s.fx.filter(f => f.t > 0);
+    },
+    draw(s, g) { const {W, H} = s;
+      const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#120d2a'); gr.addColorStop(1, '#3b2a55'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+      g.fillStyle = '#f4efd0'; g.beginPath(); g.arc(W * 0.8, H * 0.2, Math.min(W, H) * 0.08, 0, 7); g.fill();
+      g.fillStyle = '#0b0816'; g.beginPath(); g.moveTo(W * 0.42, H); g.lineTo(W * 0.42, H * 0.45); g.lineTo(W * 0.5, H * 0.18); g.lineTo(W * 0.58, H * 0.45); g.lineTo(W * 0.58, H); g.fill();
+      g.fillRect(W * 0.495, H * 0.08, W * 0.01, H * 0.12); g.fillRect(W * 0.48, H * 0.11, W * 0.04, H * 0.015);
+      g.fillStyle = '#ffcf5a'; g.beginPath(); g.arc(W * 0.5, H * 0.55, W * 0.025, Math.PI, 0); g.lineTo(W * 0.525, H * 0.65); g.lineTo(W * 0.475, H * 0.65); g.fill();
+      const u = Math.min(W, H) / 22;
+      for (const b of s.bats) { g.save(); g.translate(b.x, b.yy); g.scale(b.vx < 0 ? -1 : 1, 1); const f = Math.sin(b.ph * 3);
+        if (b.dove) { g.fillStyle = '#e8e8e8'; g.beginPath(); g.ellipse(0, 0, u * 0.9, u * 0.5, 0, 0, 7); g.fill(); g.beginPath(); g.ellipse(-u * 0.2, -u * 0.3 * f, u * 0.8, u * 0.3, -0.5 * f, 0, 7); g.fill(); g.fillStyle = '#f0a030'; g.fillRect(u * 0.85, -u * 0.1, u * 0.3, u * 0.15); }
+        else { g.fillStyle = '#111'; g.beginPath(); g.ellipse(0, 0, u * 0.45, u * 0.35, 0, 0, 7); g.fill();
+          for (const sd of [-1, 1]) { g.beginPath(); g.moveTo(0, 0); g.lineTo(sd * u * 0.6, -u * 0.8 * f); g.lineTo(sd * u * 1.5, -u * 0.3 * f); g.lineTo(sd * u * 1.0, u * 0.2); g.fill(); }
+          g.fillStyle = '#ff3b30'; g.fillRect(u * 0.12, -u * 0.12, u * 0.1, u * 0.1); g.fillRect(-u * 0.22, -u * 0.12, u * 0.1, u * 0.1); }
+        g.restore(); }
+      for (const f of s.fx) { g.fillStyle = `rgba(255,230,120,${f.t * 5})`; g.beginPath(); g.arc(f.x, f.y, u * 0.8, 0, 7); g.fill(); }
+      const r = Math.min(W, H) * 0.06; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(s.cx, s.cy, r, 0, 7);
+      g.moveTo(s.cx - r * 1.4, s.cy); g.lineTo(s.cx - r * 0.5, s.cy); g.moveTo(s.cx + r * 0.5, s.cy); g.lineTo(s.cx + r * 1.4, s.cy);
+      g.moveTo(s.cx, s.cy - r * 1.4); g.lineTo(s.cx, s.cy - r * 0.5); g.moveTo(s.cx, s.cy + r * 0.5); g.lineTo(s.cx, s.cy + r * 1.4); g.stroke();
+    }},
+  cheat: {name: 'Ściąganie na klasówce', at: 'szkola', col: '#5fd3ff', dur: 45, tiers: [30, 60, 90], unit: '%',
+    rules: 'Przepisuj ze ściągi: TRZYMAJ spację albo palec na ekranie. Gdy pani zaczyna się odwracać (drgnie, pojawi się „!”), PUŚĆ. Złapie cię 3 razy – koniec.',
+    init(s) { s.pct = 0; s.state = 'board'; s.st = 2 + Math.random() * 2; s.caught = 0; s.score = 0; s.grace = 0; },
+    step(s, dt, inp) {
+      s.st -= dt; s.grace -= dt;
+      if (s.state === 'board' && s.st <= 0) { s.state = 'warn'; s.st = 0.85 + Math.random() * 0.3; }
+      else if (s.state === 'warn' && s.st <= 0) { s.state = 'look'; s.st = 0.9 + Math.random() * 1.2; }
+      else if (s.state === 'look' && s.st <= 0) { s.state = 'board'; s.st = 1.2 + Math.random() * 2.8 - Math.min(1, s.time / 40); }
+      if (inp.hold) { if (s.state === 'look') { if (s.grace <= 0) { s.caught++; s.grace = 1.2; s.pct = Math.max(0, s.pct - 10); s.msg(s.caught >= 3 ? 'PAŁA! Złapana trzeci raz' : 'Złapany! −10%', '#ff5a4a'); beep(180, 0.3, 'sawtooth'); if (s.caught >= 3) s.end(); } }
+        else { s.pct = Math.min(100, s.pct + dt * 5.5); if (Math.random() < dt * 8) beep(2000 + Math.random() * 400, 0.01, 'square', 0.015); } }
+      s.score = Math.floor(s.pct); if (s.pct >= 100) s.end();
+    },
+    draw(s, g) { const {W, H} = s, u = Math.min(W, H) / 20;
+      g.fillStyle = '#e9e1c8'; g.fillRect(0, 0, W, H); g.fillStyle = '#2f5d3a'; g.fillRect(W * 0.15, H * 0.08, W * 0.7, H * 0.32);
+      g.strokeStyle = '#7a5a3a'; g.lineWidth = u * 0.3; g.strokeRect(W * 0.15, H * 0.08, W * 0.7, H * 0.32);
+      g.fillStyle = '#eee'; g.font = `${u * 0.9}px Barlow, sans-serif`; g.textAlign = 'left'; g.fillText('Sprawdzian: 2x + 7 = 15', W * 0.2, H * 0.17); g.fillText('Stolica Polski to…', W * 0.2, H * 0.27);
+      const tx = W * 0.5, ty = H * 0.47, look = s.state === 'look', warn = s.state === 'warn';
+      g.fillStyle = '#7a3e8e'; g.fillRect(tx - u * 1.3, ty, u * 2.6, u * 3.4);
+      g.fillStyle = '#f0c8a0'; g.beginPath(); g.arc(tx + (warn ? Math.sin(performance.now() / 30) * u * 0.15 : 0), ty - u * 0.6, u * 0.95, 0, 7); g.fill();
+      g.fillStyle = '#6b4226'; if (look) { g.beginPath(); g.arc(tx, ty - u * 0.9, u * 1.0, Math.PI, 0); g.fill(); g.fillStyle = '#000'; g.fillRect(tx - u * 0.45, ty - u * 0.7, u * 0.2, u * 0.2); g.fillRect(tx + u * 0.25, ty - u * 0.7, u * 0.2, u * 0.2); g.fillRect(tx - u * 0.3, ty - u * 0.2, u * 0.6, u * 0.1); }
+      else { g.beginPath(); g.arc(tx, ty - u * 0.6, u * 1.0, 0, 7); g.fill(); }
+      if (warn) { g.fillStyle = '#ff3b30'; g.font = `bold ${u * 2}px "Russo One", sans-serif`; g.textAlign = 'center'; g.fillText('!', tx + u * 1.8, ty - u); }
+      g.fillStyle = '#a07a4a'; g.fillRect(W * 0.1, H * 0.72, W * 0.8, H * 0.3);
+      g.fillStyle = '#fff'; g.fillRect(W * 0.2, H * 0.75, W * 0.32, H * 0.2); g.fillStyle = '#fffbd0'; g.fillRect(W * 0.58, H * 0.78, W * 0.18, H * 0.12);
+      g.fillStyle = '#334'; for (let i = 0; i < 6; i++) g.fillRect(W * 0.6, H * (0.8 + i * 0.016), W * 0.14 * (0.6 + 0.4 * ((i * 37) % 10) / 10), 2);
+      g.fillStyle = '#226'; const lines = Math.floor(s.pct / 100 * 10); for (let i = 0; i < lines; i++) g.fillRect(W * 0.22, H * (0.77 + i * 0.017), W * 0.28 * (0.5 + 0.5 * ((i * 53) % 10) / 10), 2);
+      g.fillStyle = '#0006'; g.fillRect(W * 0.2, H * 0.68, W * 0.6, u * 0.6); g.fillStyle = '#5fd38a'; g.fillRect(W * 0.2, H * 0.68, W * 0.6 * s.pct / 100, u * 0.6);
+      g.fillStyle = '#c33'; g.font = `${u}px "Russo One", sans-serif`; g.textAlign = 'right'; g.fillText('✖'.repeat(s.caught), W * 0.95, H * 0.1);
+      if (s.hold) { g.fillStyle = '#f0c8a0'; g.beginPath(); g.ellipse(W * 0.62, H * 0.86, u * 0.8, u * 0.5, 0.3, 0, 7); g.fill(); }
+    }},
+  till: {name: 'Kasjerka w Dino', at: 'dino', col: '#ff8a3a', dur: 40, tiers: [10, 22, 34],
+    rules: 'Towar jedzie taśmą. Gdy produkt jest w zielonym polu skanera – kliknij / dotknij / spacja. Ulotek NIE skanuj!',
+    init(s) { s.items = []; s.spawn = 0.5; s.flash = 0; },
+    step(s, dt, inp) {
+      const sp = 170 + s.time * 6; if ((s.spawn -= dt) <= 0) { s.spawn = Math.max(0.42, 1.1 - s.time * 0.016) * (0.7 + Math.random() * 0.6); const fl = Math.random() < 0.18;
+        s.items.push({x: s.W + 40, k: fl ? 'flyer' : ['milk', 'bread', 'can', 'apple', 'cheese'][Math.floor(Math.random() * 5)]}); }
+      for (const it of s.items) it.x -= sp * dt;
+      const zx = s.W * 0.35, zw = s.W * 0.1;
+      for (const it of s.items) if (!it.done && it.x < zx - zw && it.k !== 'flyer') { it.done = 'miss'; s.score = Math.max(0, s.score - 1); s.msg('Uciekło! −1', '#ff5a4a'); }
+      if (inp.fire) { const it = s.items.find(i => !i.done && Math.abs(i.x - zx) < zw);
+        if (!it) { beep(150, 0.08, 'square'); }
+        else if (it.k === 'flyer') { it.done = 'bad'; s.score = Math.max(0, s.score - 3); s.msg('Ulotka! −3', '#ff5a4a'); beep(180, 0.25, 'sawtooth'); }
+        else { it.done = 'ok'; s.score++; s.flash = 0.12; beep(1800, 0.05, 'square', 0.05); } }
+      s.items = s.items.filter(i => i.x > -60); s.flash -= dt;
+    },
+    draw(s, g) { const {W, H} = s, u = Math.min(W, H) / 16, y = H * 0.55, zx = W * 0.35, zw = W * 0.1;
+      g.fillStyle = '#f3e9d8'; g.fillRect(0, 0, W, H); g.fillStyle = '#ff8a3a'; g.fillRect(0, 0, W, H * 0.14);
+      g.fillStyle = '#fff'; g.font = `${u * 0.9}px "Russo One", sans-serif`; g.textAlign = 'center'; g.fillText('DINO', W * 0.5, H * 0.1);
+      g.fillStyle = '#333'; g.fillRect(0, y, W, u * 1.6); g.fillStyle = '#555'; for (let x = -((s.time * 200) % 40); x < W; x += 40) g.fillRect(x, y + u * 0.7, 20, 4);
+      g.fillStyle = s.flash > 0 ? 'rgba(95,211,138,.8)' : 'rgba(95,211,138,.35)'; g.fillRect(zx - zw, y - u * 1.8, zw * 2, u * 3.4);
+      g.strokeStyle = '#2f9f5a'; g.lineWidth = 3; g.strokeRect(zx - zw, y - u * 1.8, zw * 2, u * 3.4);
+      for (const it of s.items) { if (it.done === 'ok' || it.done === 'bad') continue; const x = it.x, b = y - u * 0.1; g.globalAlpha = it.done ? 0.4 : 1;
+        if (it.k === 'milk') { g.fillStyle = '#fff'; g.fillRect(x - u * 0.4, b - u * 1.4, u * 0.8, u * 1.4); g.fillStyle = '#2f6fd6'; g.fillRect(x - u * 0.4, b - u * 0.9, u * 0.8, u * 0.4); }
+        if (it.k === 'bread') { g.fillStyle = '#c8873a'; g.beginPath(); g.ellipse(x, b - u * 0.4, u * 0.8, u * 0.45, 0, 0, 7); g.fill(); }
+        if (it.k === 'can') { g.fillStyle = '#d33'; g.fillRect(x - u * 0.3, b - u * 1, u * 0.6, u); g.fillStyle = '#ccc'; g.fillRect(x - u * 0.3, b - u * 1.05, u * 0.6, u * 0.1); }
+        if (it.k === 'apple') { g.fillStyle = '#3c3'; g.beginPath(); g.arc(x, b - u * 0.4, u * 0.4, 0, 7); g.fill(); }
+        if (it.k === 'cheese') { g.fillStyle = '#ffcf1a'; g.beginPath(); g.moveTo(x - u * 0.6, b); g.lineTo(x + u * 0.6, b); g.lineTo(x + u * 0.6, b - u * 0.7); g.fill(); }
+        if (it.k === 'flyer') { g.fillStyle = '#ffe14a'; g.fillRect(x - u * 0.6, b - u * 0.15, u * 1.2, u * 0.15); g.fillStyle = '#d00'; g.font = `bold ${u * 0.5}px Barlow`; g.fillText('PROMO', x, b - u * 0.3); }
+        g.globalAlpha = 1; }
+      g.fillStyle = '#d65aa0'; g.beginPath(); g.arc(W * 0.18, H * 0.78, u * 0.8, 0, 7); g.fill(); g.fillRect(W * 0.18 - u, H * 0.84, u * 2, u * 2);
+    }},
+  torch: {name: 'Latarka w Nawiedzarce', at: 'haunt', col: '#9b5cff', dur: 40, tiers: [6, 14, 22],
+    rules: 'Ciemno jak w grobie. Świeć latarką (mysz / palec albo strzałki) i klikaj duchy (spacja), zanim znikną. Nie klikaj w lustro!',
+    init(s) { s.lx = s.W / 2; s.ly = s.H / 2; s.ghosts = []; s.spawn = 0.8; },
+    step(s, dt, inp) {
+      if (inp.ptr) { s.lx = inp.px; s.ly = inp.py; }
+      s.lx = Math.max(0, Math.min(s.W, s.lx + inp.dx * 480 * dt)); s.ly = Math.max(0, Math.min(s.H, s.ly + inp.dy * 480 * dt));
+      if ((s.spawn -= dt) <= 0) { s.spawn = Math.max(0.5, 1.3 - s.time * 0.02); const mir = Math.random() < 0.15;
+        s.ghosts.push({x: s.W * (0.08 + Math.random() * 0.84), y: s.H * (0.15 + Math.random() * 0.75), t: 2.6 - Math.min(1.2, s.time * 0.03), ph: Math.random() * 6, mir}); }
+      for (const q of s.ghosts) { q.t -= dt; q.ph += dt * 3; }
+      const R = Math.min(s.W, s.H) * 0.16;
+      if (inp.fire) { const q = s.ghosts.find(q => Math.hypot(q.x - s.lx, q.y - s.ly) < R && Math.hypot(q.x - (inp.ptr ? inp.px : s.lx), q.y - (inp.ptr ? inp.py : s.ly)) < R * 0.6);
+        if (q) { q.t = 0; if (q.mir) { s.score = Math.max(0, s.score - 2); s.msg('Lustro! −2', '#ff5a4a'); beep(150, 0.3, 'sawtooth'); } else { s.score++; beep(600, 0.15, 'sine'); beep(300, 0.2, 'sine', 0.05, 0.08); } } }
+      s.ghosts = s.ghosts.filter(q => q.t > 0);
+    },
+    draw(s, g) { const {W, H} = s, u = Math.min(W, H) / 14, R = Math.min(W, H) * 0.16;
+      g.fillStyle = '#2a2230'; g.fillRect(0, 0, W, H);
+      g.fillStyle = '#3a2f40'; for (let x = 0; x < W; x += W / 8) g.fillRect(x, 0, 3, H);
+      for (const q of s.ghosts) { const bob = Math.sin(q.ph) * u * 0.2, a = Math.min(1, q.t * 2);
+        if (q.mir) { g.fillStyle = '#8a6a3a'; g.fillRect(q.x - u * 0.7, q.y - u * 1.0, u * 1.4, u * 2); g.fillStyle = `rgba(170,200,220,${a})`; g.fillRect(q.x - u * 0.55, q.y - u * 0.85, u * 1.1, u * 1.7); continue; }
+        g.fillStyle = `rgba(240,240,255,${a})`; g.beginPath(); g.arc(q.x, q.y - u * 0.3 + bob, u * 0.6, Math.PI, 0); g.lineTo(q.x + u * 0.6, q.y + u * 0.5 + bob);
+        for (let i = 0; i < 4; i++) g.lineTo(q.x + u * (0.45 - i * 0.3), q.y + u * (i % 2 ? 0.5 : 0.3) + bob); g.fill();
+        g.fillStyle = '#000'; g.beginPath(); g.arc(q.x - u * 0.2, q.y - u * 0.35 + bob, u * 0.1, 0, 7); g.arc(q.x + u * 0.2, q.y - u * 0.35 + bob, u * 0.1, 0, 7); g.fill(); }
+      g.save(); g.fillStyle = 'rgba(0,0,0,.97)'; g.beginPath(); g.rect(0, 0, W, H); g.moveTo(s.lx + R, s.ly); g.arc(s.lx, s.ly, R, 0, Math.PI * 2, true); g.fill('evenodd');
+      const rg = g.createRadialGradient(s.lx, s.ly, R * 0.5, s.lx, s.ly, R); rg.addColorStop(0, 'rgba(0,0,0,0)'); rg.addColorStop(1, 'rgba(0,0,0,.9)'); g.fillStyle = rg; g.beginPath(); g.arc(s.lx, s.ly, R, 0, 7); g.fill(); g.restore();
+    }},
+};
+const mg = {on: false, k: null, s: null, phase: 'intro', spots: []};
+function setupMiniGames() {
+  for (const [k, d] of Object.entries(MGAMES)) {
+    let p = d.at === 'haunt' ? (haunt.sign && {x: haunt.sign.x, y: haunt.sign.y}) : PLACE[d.at]; if (!p) continue;
+    let q = null; for (let r = 4; r < 14 && !q; r += 2) for (let a = 0; a < 6.28 && !q; a += 0.5) { const x = p.x + Math.cos(a) * r, y = p.y + Math.sin(a) * r; if (!collideCircle(x, y, 0.8) && surfaceAt(x, y) !== 'paved') q = {x, y}; }
+    mg.spots.push({k, ...(q || p)});
+  }
+}
+const nearMG = () => player.mode === 'foot' && !(ped.down > 0) && mg.spots.find(s => Math.hypot(s.x - ped.x, s.y - ped.y) < 2.4);
+function stepMGWorld() {
+  const s = nearMG(); if (s && hintTimer <= 0) { const cd = mgCool(s.k);
+    hint(cd > 0 ? `${MGAMES[s.k].name} – zagrasz za ${Math.ceil(cd)} s` : `${isTouch ? 'WEJDŹ' : 'E'} – mini gra: ${MGAMES[s.k].name} (wpisowe ${fmt(MG_FEE)})`, 0.5); }
+}
+const mgCool = k => Math.max(0, ((prog.mgT || {})[k] || 0) + MG_COOL - (Date.now() / 1000));
+function drawMGSpots(visP) {
+  const t = performance.now() / 1000;
+  for (const s of mg.spots) { if (!visP(s.x, s.y)) continue; const d = MGAMES[s.k], ready = mgCool(s.k) <= 0;
+    ctx.save(); ctx.translate(s.x, s.y); ctx.globalAlpha = ready ? 1 : 0.45;
+    ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.arc(0.15, 0.2, 1.0, 0, 7); ctx.fill();
+    ctx.fillStyle = d.col; ctx.strokeStyle = '#000'; ctx.lineWidth = 0.12; ctx.beginPath(); ctx.arc(0, 0, 0.95 + (ready ? Math.sin(t * 4) * 0.06 : 0), 0, 7); ctx.fill(); ctx.stroke();
+    ctx.scale(0.04, 0.04); ctx.font = '30px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🎮', 0, 2); ctx.restore(); }
+}
+function openMG(k) {
+  if (mgCool(k) > 0) { hint('Jeszcze nie – zagrasz za ' + Math.ceil(mgCool(k)) + ' s', 1.6); return; }
+  unlockMouse(); mg.on = true; mg.k = k; mg.phase = 'intro'; for (const q in keys) keys[q] = 0;
+  const d = MGAMES[k], el = $('mg'); el.hidden = false; el.style.setProperty('--mgc', d.col);
+  $('mgTitle').textContent = d.name; mgPanel(`<p>${d.rules}</p><p class="pay">Wpisowe: <b>${fmt(MG_FEE)} pkt</b> · słabo: <b>−${fmt(MG_FEE + 3000)}</b> · dobrze: <b>+${fmt(10000 * prog.mult)}</b> · rewelacyjnie: <b>+${fmt(25000 * prog.mult)}</b></p>` +
+    (prog.mgBest?.[k] != null ? `<p>Twój rekord: <b>${prog.mgBest[k]}${d.unit || ''}</b></p>` : ''), [['Graj!', () => startMG()], ['Wyjdź', closeMG]]);
+  mgResize(); mgDraw();
+}
+function mgPanel(html, btns) { const p = $('mgPanel'); p.innerHTML = '<div class="in">' + html + '</div>'; const b = document.createElement('div'); b.className = 'bb';
+  for (const [t, f] of btns) { const x = document.createElement('button'); x.textContent = t; x.onclick = f; b.append(x); } p.append(b); p.hidden = false; b.querySelector('button').focus(); }
+function startMG() {
+  if (prog.score < MG_FEE) { hint('Za mało punktów na wpisowe', 2); closeMG(); return; }
+  prog.score -= MG_FEE; saveProgress();
+  const d = MGAMES[mg.k], cv2 = $('mgc');
+  const s = mg.s = {W: cv2.clientWidth, H: cv2.clientHeight, time: 0, left: d.dur, score: 0, msgs: [], done: false};
+  s.msg = (t, c) => s.msgs.push({t, c, life: 1.2}); s.end = () => { s.done = true; };
+  d.init(s); mg.phase = 'play'; $('mgPanel').hidden = true; mgInp.fire = false;
+}
+function finishMG() {
+  const d = MGAMES[mg.k], s = mg.s, [t1, t2, t3] = d.tiers; mg.phase = 'end';
+  prog.mgT = prog.mgT || {}; prog.mgT[mg.k] = Date.now() / 1000; prog.mgBest = prog.mgBest || {};
+  const rec = prog.mgBest[mg.k] == null || s.score > prog.mgBest[mg.k]; if (rec) prog.mgBest[mg.k] = s.score;
+  let pts, head, col;
+  if (s.score < t1) { pts = -3000; head = 'SŁABO…'; col = '#ff5a4a'; }
+  else if (s.score < t2) { pts = Math.round(MG_FEE * 1.5); head = 'MOŻE BYĆ'; col = '#ffcf1a'; }
+  else if (s.score < t3) { pts = 10000 * prog.mult; head = 'DOBRZE!'; col = '#5fd38a'; }
+  else { pts = 25000 * prog.mult; head = 'REWELACJA!'; col = '#5fd3ff'; }
+  if (rec && s.score >= t2) pts += 5000;
+  if (pts < 0) { prog.score = Math.max(0, prog.score + pts); } else { const a = actor(); addScore(pts, a.x, a.y, d.name); }
+  stat('minigames'); saveProgress();
+  [523, 659, 784].forEach((f, i) => beep(pts > 0 ? f : 300 - i * 60, 0.18, 'triangle', 0.06, i * 0.1));
+  mgPanel(`<h3 style="color:${col}">${head}</h3><p>Wynik: <b>${s.score}${d.unit || ''}</b>${rec ? ' · <b>nowy rekord!</b>' : ''}</p><p class="pay">${pts >= 0 ? '+' + fmt(pts) : '−' + fmt(-pts + MG_FEE)} pkt ${pts >= 0 ? '' : '(z wpisowym)'}</p><p><small>Progi: ${t1} / ${t2} / ${t3}${d.unit || ''}. Następna gra tutaj za ${Math.round(MG_COOL / 60 * 10) / 10} min.</small></p>`, [['Wróć do gry', closeMG]]);
+}
+function closeMG() { mg.on = false; mg.s = null; $('mg').hidden = true; $('mgPanel').hidden = true; }
+const mgInp = {px: 0, py: 0, ptr: false, fire: false, hold: false};
+function mgResize() { const c = $('mgc'), r = c.getBoundingClientRect(); c.width = r.width * DPR; c.height = r.height * DPR; if (mg.s) { mg.s.W = r.width; mg.s.H = r.height; } }
+function stepMG(dt) {
+  const s = mg.s; if (!s || mg.phase !== 'play') return;
+  const inp = {dx: (keys.right ? 1 : 0) - (keys.left ? 1 : 0), dy: (keys.down ? 1 : 0) - (keys.up ? 1 : 0), fire: mgInp.fire, hold: mgInp.hold || mgKeyHold, ptr: mgInp.ptr, px: mgInp.px, py: mgInp.py};
+  mgInp.fire = false; s.hold = inp.hold; s.time += dt; s.left -= dt;
+  MGAMES[mg.k].step(s, dt, inp);
+  for (const m of s.msgs) m.life -= dt; s.msgs = s.msgs.filter(m => m.life > 0);
+  if (s.left <= 0 || s.done) finishMG();
+}
+function mgDraw() {
+  const c = $('mgc'), g = c.getContext('2d'); g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const s = mg.s || {W: c.clientWidth, H: c.clientHeight, time: 0, score: 0, msgs: []};
+  if (!mg.s) { const d = MGAMES[mg.k]; const tmp = {...s, msg() {}, end() {}}; d.init(tmp); d.draw(tmp, g); return; }
+  MGAMES[mg.k].draw(s, g);
+  $('mgScore').textContent = s.score + (MGAMES[mg.k].unit || ''); $('mgTime').textContent = Math.max(0, Math.ceil(s.left)) + ' s';
+  g.textAlign = 'center'; g.font = `${Math.min(s.W, s.H) / 18}px "Russo One", sans-serif`;
+  s.msgs.forEach((m, i) => { g.globalAlpha = Math.min(1, m.life * 2); g.fillStyle = m.c; g.strokeStyle = '#000'; g.lineWidth = 4; g.strokeText(m.t, s.W / 2, s.H * 0.3 + i * 40 - (1.2 - m.life) * 30); g.fillText(m.t, s.W / 2, s.H * 0.3 + i * 40 - (1.2 - m.life) * 30); });
+  g.globalAlpha = 1;
+}
+let mgKeyHold = false;
+{
+  const c = document.getElementById('mgc');
+  const pos = e => { const r = c.getBoundingClientRect(); mgInp.px = e.clientX - r.left; mgInp.py = e.clientY - r.top; };
+  c.addEventListener('pointerdown', e => { e.preventDefault(); pos(e); mgInp.ptr = true; mgInp.fire = true; mgInp.hold = true; try { c.setPointerCapture(e.pointerId); } catch (_) {} });
+  c.addEventListener('pointermove', e => { pos(e); if (e.pointerType === 'mouse' || mgInp.hold) mgInp.ptr = true; });
+  for (const ev of ['pointerup', 'pointercancel']) c.addEventListener(ev, () => { mgInp.hold = false; });
+  addEventListener('resize', () => { if (mg.on) mgResize(); });
 }
 
 // ---------------------------------------------------------------- helicopter
@@ -3933,7 +4143,7 @@ function draw() {
     ctx.fillStyle = TREE_LIGHT[i]; ctx.beginPath(); ctx.arc(p.x - p.R * 0.22, p.y - p.R * 0.25, p.R * 0.62, 0, 7); ctx.fill();
     ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.beginPath(); ctx.arc(p.x - p.R * 0.35, p.y - p.R * 0.38, p.R * 0.28, 0, 7); ctx.fill();
   }
-  drawHaunt(visP); drawGunShop(visP); drawDealerTop(visP); drawHotGlint(visP); drawCrosshair();
+  drawHaunt(visP); drawGunShop(visP); drawDealerTop(visP); drawHotGlint(visP); drawMGSpots(visP); drawCrosshair();
   drawShellsFx(visP); drawArms(visP);
   for (const c of vc) if (K(c).fly && c.alt > 0.3) drawHeli(c);
   drawAir(visP);
@@ -4047,7 +4257,8 @@ function setMode() { unlockMouse();
 let last = 0, acc = 0;
 function frame(t) {
   const dt = Math.min(0.05, (t - last) / 1000 || 0); last = t;
-  if (running && !bigOn && !menuOpen) { acc += dt; while (acc >= 1 / 120) { step(1 / 120); acc -= 1 / 120; }
+  if (mg.on) { stepMG(dt); mgDraw(); }
+  if (running && !bigOn && !menuOpen && !mg.on) { acc += dt; while (acc >= 1 / 120) { step(1 / 120); acc -= 1 / 120; }
     if ((worldTimer -= dt) <= 0) { worldTimer = 1; recycleWorld(); } }
   const a = actor(), foot = player.mode === 'foot';
   const speed = Math.hypot(a.vx, a.vy);
@@ -4077,6 +4288,8 @@ const KEYMAP = {ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', Arro
   ArrowRight: 'right', KeyD: 'right', Space: 'hand', ShiftLeft: 'run', ShiftRight: 'run'};
 addEventListener('keydown', e => {
   if (KEYMAP[e.code]) { keys[KEYMAP[e.code]] = 1; e.preventDefault(); }
+  if (mg.on) { if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); if (mg.phase === 'play') { if (!e.repeat) mgInp.fire = true; mgKeyHold = true; mgInp.ptr = false; } }
+    if (e.code === 'Escape' && mg.phase !== 'play') closeMG(); return; }
   if (e.repeat) return;
   if (call.m && (e.code === 'Digit1' || e.code === 'Numpad1')) { answerCall(true); return; }
   if (call.m && (e.code === 'Digit2' || e.code === 'Numpad2')) { answerCall(false); return; }
@@ -4095,7 +4308,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Escape') { if (bigOn) closeBig(); else if (menuOpen) closeMenu(); }
   if (e.code === 'KeyN') toggleSound();
 });
-addEventListener('keyup', e => { if (KEYMAP[e.code]) keys[KEYMAP[e.code]] = 0; if (e.code === 'ControlLeft' || e.code === 'ControlRight' || e.code === 'KeyX') shotKey = 0; });
+addEventListener('keyup', e => { if (e.code === 'Space' || e.code === 'Enter') mgKeyHold = false; if (KEYMAP[e.code]) keys[KEYMAP[e.code]] = 0; if (e.code === 'ControlLeft' || e.code === 'ControlRight' || e.code === 'KeyX') shotKey = 0; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = 0; shotKey = 0; });
 $('tF').addEventListener('pointerdown', e => { e.preventDefault(); pressShot(); try { $('tF').setPointerCapture(e.pointerId); } catch (_) {} });
 for (const ev of ['pointerup', 'pointercancel']) $('tF').addEventListener(ev, () => { shotKey = 0; });
@@ -4199,7 +4412,7 @@ function boot(saved) {
     seed = 4242;
     for (let i = 0; i < N_TRAFFIC; i++) { const c = makeCar(0, 0, 0, 2 + (i * 3) % 8, ['bus', 'truck', 'sport', 'suv', 'car', 'car', 'sport', 'car', 'suv', 'car'][i % 10]); if (spawnTraffic(c, a, 40, 400)) cars.push(c); }
     for (let i = 0; i < N_NPC; i++) { const n = makeNpc(); if (spawnNpc(n, a, 15, 220)) npcs.push(n); }
-    setupHomeParking(); setupRiders(); setupVillagers(); placePackages(); placeRamps();
+    setupHomeParking(); setupMiniGames(); setupRiders(); setupVillagers(); placePackages(); placeRamps();
     { const t = makeCar(0, 0, 0, 1, 'tractor'); t.farmer = true; if (spawnTraffic(t, a, 60, 400)) cars.push(t); }
     if (!miniOn) mini.style.display = 'none';
     setMode();
@@ -4208,5 +4421,5 @@ function boot(saved) {
   }).catch(e => { console.error(e); $('go').textContent = 'Nie udało się wczytać mapy'; });
 }
 hot?.ready ? hot.ready(d => boot(d)) : boot(hot?.data ?? {});
-window.__game = {call, offerCall, answerCall, dealer, buyCar, homeSpots, superC, sellHot, get buildings() { return buildings; }, streetOf, pkgs, RAMPS, ramp, blocks, copShots, NAMED, SET, openBig, openMenu, get pin() { return pin; }, set pin(v) { pin = v; }, get bigOn() { return bigOn; }, get menuOpen() { return menuOpen; }, onCarKill, startRamp, set wanted(v) { wanted = v; }, gunShop, buyArm, shootArm, bullets, cycleArm, get shotKey() { return shotKey; }, set shotKey(v) { shotKey = v; }, shopAction, riders, streetLabels: () => streetLabels, haunt, monsters, awaken, KINDS, spawnBonus, explode, get bonusVeh() { return bonusVeh; }, get jets() { return jets; }, makeCar, joy, drunks, get clock() { return clock; }, set clock(v) { clock = v; }, isNight, locals, balls, get zombie() { return zombie; }, cars, npcs, posts, pickups, police, addWanted, get wanted() { return wanted; }, damage, booths, prog, get mission() { return mission; }, startMission, PLACE, wrecks, get yard() { return yard; }, ped, player, keys, cam, respawn, toggleVehicle, G, get __labels() { return labels; }};
+window.__game = {mg, openMG, MGAMES, mgInp, call, offerCall, answerCall, dealer, buyCar, homeSpots, superC, sellHot, get buildings() { return buildings; }, streetOf, pkgs, RAMPS, ramp, blocks, copShots, NAMED, SET, openBig, openMenu, get pin() { return pin; }, set pin(v) { pin = v; }, get bigOn() { return bigOn; }, get menuOpen() { return menuOpen; }, onCarKill, startRamp, set wanted(v) { wanted = v; }, gunShop, buyArm, shootArm, bullets, cycleArm, get shotKey() { return shotKey; }, set shotKey(v) { shotKey = v; }, shopAction, riders, streetLabels: () => streetLabels, haunt, monsters, awaken, KINDS, spawnBonus, explode, get bonusVeh() { return bonusVeh; }, get jets() { return jets; }, makeCar, joy, drunks, get clock() { return clock; }, set clock(v) { clock = v; }, isNight, locals, balls, get zombie() { return zombie; }, cars, npcs, posts, pickups, police, addWanted, get wanted() { return wanted; }, damage, booths, prog, get mission() { return mission; }, startMission, PLACE, wrecks, get yard() { return yard; }, ped, player, keys, cam, respawn, toggleVehicle, G, get __labels() { return labels; }};
 }

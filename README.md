@@ -232,6 +232,15 @@ Każdy push na gałąź `main` automatycznie publikuje katalog `game/` na GitHub
 - Co jakiś czas ktoś kupuje auto i odjeżdża, a na plac przyjeżdża nowy towar.
 - Nowe pojazdy: Wyścigówka i Motor.
 
+## 0.25 – mini gry
+
+- Przy kościele, szkole, Dino i Nawiedzarce stoją znaczki 🎮. Podejdź pieszo i wciśnij E (na telefonie WEJDŹ).
+- Kościół: Nietoperze na wieży (celuj i strzelaj, nie trafiaj gołębi).
+- Szkoła: Ściąganie na klasówce (trzymaj spację / palec, puść gdy pani się odwraca).
+- Dino: Kasjerka (skanuj towar w zielonym polu, nie skanuj ulotek).
+- Nawiedzarka: Latarka (świeć w ciemności i łap duchy, nie klikaj luster).
+- Wpisowe 2 000 pkt. Słabo: −5 000; średnio: +3 000; dobrze: +10 000 × mnożnik; rewelacyjnie: +25 000 × mnożnik; nowy rekord +5 000. Każdą grę można powtórzyć po 2,5 min.
+
 ## 0.23 – chowanie broni
 
 - Klawisz L chowa i wyjmuje broń. Schowanej broni nie widać i nie da się z niej strzelić.
