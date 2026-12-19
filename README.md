@@ -8,7 +8,14 @@ wygenerowana automatycznie z danych [OpenStreetMap](https://www.openstreetmap.or
 
 ![Podgląd mapy z zaznaczonym obszarem grywalnym](map/ciechow_preview.png)
 
-## Co jest w wersji 0.9 – znajdźki
+## Co jest w wersji 0.10 – mieszkańcy
+- **Ksiądz** – gruby, w czarnej sutannie, z krzyżem w rękach, przechadza się powoli wokół kościoła.
+- **Dzieci na boisku** pod szkołą grają w piłkę, na dwóch boiskach, w dwóch drużynach. Piłkę można kopnąć, podchodząc do niej, albo potrącić autem.
+- **Szkoła Podstawowa** – po placu wokół szkoły chodzą dzieci z tornistrami i nauczyciele z teczkami.
+- Dzieci uskakują przed autami i nigdy nie da się ich przejechać. Przy zderzeniu odskakują i uciekają, a auto zwalnia.
+- **Pani zombi** przy Dino. Chodzi powoli i buja się na boki, ręce ma wyciągnięte przed siebie. Wokół niej unosi się zielony smród i krążą muchy. Przechodnie omijają ją szerokim łukiem. Kiedy podejdziesz pieszo, człapie za tobą.
+
+## Wersja 0.9 – znajdźki
 
 - **nowość:** po wsi leży 49 świecących skrzynek – wystarczy przez nie przejechać albo przejść:
   - zielona **+** – bonus 5 000 pkt × mnożnik (26 sztuk, część schowana poza drogami),
