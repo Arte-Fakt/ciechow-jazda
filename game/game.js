@@ -2433,7 +2433,7 @@ function drawGunShop(visP) {
     ctx.beginPath(); ctx.arc(dr.x, dr.y, 1.2 + Math.sin(now * 4) * 0.1, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
 }
 const nearGunShop = () => gunShop.door && player.mode === 'foot' && !(ped.down > 0) && Math.hypot(ped.x - gunShop.door.x, ped.y - gunShop.door.y) < 2.6;
-function openGunShop() { gunShop.open = true; renderGunShop(); $('shop').hidden = false; beep(520, 0.1); beep(780, 0.12, 'square', 0.05, 0.1); }
+function openGunShop() { unlockMouse(); gunShop.open = true; renderGunShop(); $('shop').hidden = false; beep(520, 0.1); beep(780, 0.12, 'square', 0.05, 0.1); }
 function closeGunShop() { gunShop.open = false; $('shop').hidden = true; }
 function renderGunShop() {
   const el = $('shop'); el.innerHTML = '';
@@ -2607,7 +2607,7 @@ function onCarKill(c) { stat('cars'); if (ramp.on) rampKill(c); }
 
 // ---- menu panel: statistics + settings; the game pauses while it is open
 let menuOpen = false, menuTab = 'stats';
-function openMenu(tab = menuTab) { menuOpen = true; menuTab = tab; renderMenu(); $('menu').hidden = false; }
+function openMenu(tab = menuTab) { unlockMouse(); menuOpen = true; menuTab = tab; renderMenu(); $('menu').hidden = false; }
 function closeMenu() { menuOpen = false; $('menu').hidden = true; saveSet(); }
 function renderMenu() {
   const el = $('menu'); el.innerHTML = '';
@@ -2639,7 +2639,7 @@ const bv = {cx: 0, cy: 0, z: 1}, bptr = new Map(); let bdrag = null, bpinch = nu
 const BIG_FILL = {farmland: '#d9d29a', forest: '#3f6b35', residential: '#a9c47f', industrial: '#b4b0a6', water: '#5b95cf', grass: '#8fb86a', meadow: '#a7c77c', cemetery: '#7fa36a', park: '#86b866'};
 const KIND_DESC = {church: 'kościół – tu kręci się ksiądz', school: 'szkoła – pani dyrektor i dzieci; tu się nie strzela', kindergarten: 'przedszkole – tu się nie strzela', shop: 'sklep – pani kierowniczka, wieczorem pijaczki, w okolicy pani zombi',
   community: 'świetlica – pan sołtys', workshop: 'warsztat – naprawa, lakier i tuning za punkty', gunshop: 'sklep z bronią – wejdź pieszo i wciśnij E', dealer: 'komis – kradzione wypasione auta i motory za punkty; podejdź pieszo do budki i wciśnij E', haunt: 'nawiedzony dom – czasem wychodzą potwory', pitch: 'boisko', industrial: 'zakład'};
-function openBig() {
+function openBig() { unlockMouse();
   if (bigOn) return closeBig();
   bigOn = true; big.hidden = false; $('bigui').hidden = false; bsel = null; $('biginfo').hidden = true;
   const a = actor(), fit = Math.min(innerWidth / (P.maxX - P.minX), innerHeight / (P.maxY - P.minY));
@@ -2984,7 +2984,7 @@ function stockSpot(s) {
   c.forSale = o.price; c.offer = o; cars.push(c); s.car = c;
 }
 const nearDealer = () => dealer.office && player.mode === 'foot' && !(ped.down > 0) && Math.hypot(ped.x - dealer.office.x, ped.y - dealer.office.y) < 3;
-function openDealer() { dealer.open = true; renderDealer(); $('shop').hidden = false; beep(660, 0.1); beep(990, 0.12, 'square', 0.05, 0.1); }
+function openDealer() { unlockMouse(); dealer.open = true; renderDealer(); $('shop').hidden = false; beep(660, 0.1); beep(990, 0.12, 'square', 0.05, 0.1); }
 function closeDealer() { dealer.open = false; $('shop').hidden = true; }
 function renderDealer() {
   const el = $('shop'); el.innerHTML = '';
@@ -3866,7 +3866,7 @@ function draw() {
     ctx.fillStyle = TREE_LIGHT[i]; ctx.beginPath(); ctx.arc(p.x - p.R * 0.22, p.y - p.R * 0.25, p.R * 0.62, 0, 7); ctx.fill();
     ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.beginPath(); ctx.arc(p.x - p.R * 0.35, p.y - p.R * 0.38, p.R * 0.28, 0, 7); ctx.fill();
   }
-  drawHaunt(visP); drawGunShop(visP); drawDealerTop(visP); drawHotGlint(visP);
+  drawHaunt(visP); drawGunShop(visP); drawDealerTop(visP); drawHotGlint(visP); drawCrosshair();
   drawShellsFx(visP); drawArms(visP);
   for (const c of vc) if (K(c).fly && c.alt > 0.3) drawHeli(c);
   drawAir(visP);
@@ -3964,7 +3964,7 @@ function updateHud(dt) {
   if (streetEl.dataset.v !== v) { streetEl.dataset.v = v; streetEl.textContent = title;
     const sm = document.createElement('small'); sm.textContent = sub || '\u00a0'; streetEl.appendChild(sm); }
 }
-function setMode() {
+function setMode() { unlockMouse();
   const foot = player.mode === 'foot';
   document.body.classList.toggle('foot', foot);
   $('tE').textContent = foot ? 'WSIĄDŹ' : 'WYSIĄDŹ';
@@ -4051,8 +4051,34 @@ $('tE').addEventListener('pointerdown', e => { e.preventDefault(); toggleVehicle
 const ZMIN = 0.22, ZMAX = 2.2, pinch = {on: false, d0: 0, u0: 1}, ptrs = new Map(); let zoomT = 0;
 const setUserZoom = v => { cam.user = Math.max(ZMIN, Math.min(ZMAX, v)); zoomT = 0.25; };
 cv.addEventListener('wheel', e => { e.preventDefault(); setUserZoom(cam.user * Math.exp(-e.deltaY * 0.0016)); }, {passive: false});
+// mouse look on foot (computer): click the street to grab the mouse, move it to turn, left button shoots, right button = E; Esc lets go
+const mouseLook = () => document.pointerLockElement === cv;
+function unlockMouse() { if (mouseLook()) document.exitPointerLock?.(); }
+let lookHinted = false;
+document.addEventListener('pointerlockchange', () => { if (mouseLook()) { if (!lookHinted) { lookHinted = true; hint('Mysz: obrót · lewy – strzał · prawy – akcja (E) · Esc – puść mysz', 4); } } else shotKey = 0; });
+document.addEventListener('mousemove', e => { if (mouseLook() && player.mode === 'foot' && !(ped.down > 0)) ped.h += Math.max(-80, Math.min(80, e.movementX)) * 0.0055 * (SET.sens || 1); });
+cv.addEventListener('mousedown', e => {
+  if (!running || isTouch) return;
+  if (!mouseLook()) { if (e.button === 0 && player.mode === 'foot' && !bigOn && !menuOpen && !gunShop.open && !dealer.open) { cv.requestPointerLock?.(); e.preventDefault(); } return; }
+  e.preventDefault();
+  if (e.button === 0) pressShot();
+  else if (e.button === 2) toggleVehicle();
+});
+cv.addEventListener('mouseup', e => { if (mouseLook() && e.button === 0) shotKey = 0; });
+cv.addEventListener('contextmenu', e => { if (running) e.preventDefault(); });
+function drawCrosshair() {           // thin aim line from the gun while armed on foot; it bends to what auto-aim picks
+  if (player.mode !== 'foot' || ped.down > 0 || !document.body.classList.contains('armed')) return;
+  const h = aimDir(), rng = Math.min(ARM(prog.armSel)?.range || 30, 30), mx = Math.cos(h), my = Math.sin(h);
+  const sx = ped.x + mx * 0.7, sy = ped.y + my * 0.7, ex = ped.x + mx * rng, ey = ped.y + my * rng;
+  const locked = Math.abs(angDiff(h, ped.h)) > 0.01, gr = ctx.createLinearGradient(sx, sy, ex, ey);
+  gr.addColorStop(0, locked ? 'rgba(255,80,60,.75)' : 'rgba(255,255,255,.6)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.save(); ctx.strokeStyle = gr; ctx.lineWidth = 0.07; ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); ctx.stroke();
+  if (mouseLook()) { const x = ped.x + mx * 7, y = ped.y + my * 7; ctx.strokeStyle = locked ? 'rgba(255,80,60,.9)' : 'rgba(255,255,255,.85)'; ctx.lineWidth = 0.1;
+    ctx.beginPath(); ctx.arc(x, y, 0.5, 0, 7); ctx.stroke(); }
+  ctx.restore();
+}
 const drag = {on: false, x: 0, y: 0, id: null};          // drag the map with the mouse or one finger to look around
-cv.addEventListener('pointerdown', e => { ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+cv.addEventListener('pointerdown', e => { if (mouseLook() || (e.pointerType === 'mouse' && player.mode === 'foot' && e.button === 0 && !isTouch)) return; ptrs.set(e.pointerId, [e.clientX, e.clientY]);
   if (ptrs.size === 1 && running) { drag.on = true; drag.id = e.pointerId; drag.x = e.clientX; drag.y = e.clientY; try { cv.setPointerCapture(e.pointerId); } catch (_) {} }
   if (ptrs.size === 2) { drag.on = false; const [a, b] = [...ptrs.values()]; pinch.on = true; pinch.d0 = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1; pinch.u0 = cam.user; } });
 cv.addEventListener('pointermove', e => { if (!ptrs.has(e.pointerId)) return; ptrs.set(e.pointerId, [e.clientX, e.clientY]);

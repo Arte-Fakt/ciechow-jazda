@@ -232,6 +232,11 @@ Każdy push na gałąź `main` automatycznie publikuje katalog `game/` na GitHub
 - Co jakiś czas ktoś kupuje auto i odjeżdża, a na plac przyjeżdża nowy towar.
 - Nowe pojazdy: Wyścigówka i Motor.
 
+## 0.20 – mysz pieszo i linia celowania
+
+- Na komputerze pieszo: kliknij w ulicę, żeby złapać mysz. Ruch myszką obraca postać, W idzie do przodu, lewy przycisk strzela, prawy działa jak E. Esc puszcza mysz.
+- Z bronią w ręce od lufy biegnie cienka linia celowania; robi się czerwona, gdy auto-celowanie namierza cel.
+
 ## 0.19 – auta przy domach i super auto
 
 - Przy części domów jednorodzinnych parkują auta mieszkańców. Losowo odjeżdżają w trasę, a inne przyjeżdżają i parkują.

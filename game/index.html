@@ -162,7 +162,7 @@ body.touch #banner{top:54%}
 <div id="menu" hidden></div>
 <div class="hud" id="ramp" hidden></div>
 <div class="hud" id="speed">0<span>km/h</span><i id="hpb"><b></b></i></div>
-<div class="hud" id="help">↑↓←→ / WASD jazda i chodzenie · E wsiądź / wysiądź · Shift bieg · Spacja ręczny (pieszo: bieg) · R powrót na drogę · M mapa · O statystyki i ustawienia · N dźwięk</div>
+<div class="hud" id="help">↑↓←→ / WASD jazda i chodzenie · E wsiądź / wysiądź · pieszo: klik = mysz (obrót, LPM strzał, PPM akcja) · Shift bieg · Spacja ręczny (pieszo: bieg) · R powrót na drogę · M mapa · O statystyki i ustawienia · N dźwięk</div>
 <div class="hud" id="hint" hidden></div>
 <div class="hud" id="score"><span id="pts">0</span><span id="mult">×1</span><small id="goal">cel 100 000</small><span id="wanted"></span><small id="lives">♥ 5</small><small id="clock">☀ 7:00</small><small id="army" hidden></small><small id="weap" hidden></small></div>
 <div id="mbox" hidden><div id="mtitle"></div><div id="mtext"></div><div id="mtime"></div></div>
@@ -212,7 +212,8 @@ body.touch #banner{top:54%}
 <li><kbd>Spacja</kbd> – hamulec ręczny (pieszo: bieg), <kbd>Shift</kbd> – bieg</li>
 <li><kbd>Ctrl</kbd> lub <kbd>X</kbd> – strzał, <kbd>Q</kbd> – zmiana broni</li>
 <li><kbd>R</kbd> – powrót na drogę, <kbd>M</kbd> – duża mapa, <kbd>O</kbd> – statystyki i ustawienia, <kbd>N</kbd> – dźwięk</li>
-<li>Przeciągnij mapę myszką, żeby rozejrzeć się po okolicy</li>
+<li><b>Pieszo z myszką:</b> kliknij w ulicę, żeby złapać mysz. Ruch myszką w lewo/prawo obraca postać, <kbd>W</kbd>/<kbd>↑</kbd> idzie do przodu, <b>lewy przycisk</b> strzela, <b>prawy przycisk</b> robi to co <kbd>E</kbd> (wsiądź, wejdź do sklepu). <kbd>Esc</kbd> puszcza mysz.</li>
+<li>W aucie (albo prawym/środkowym przyciskiem pieszo) przeciągnij mapę myszką, żeby rozejrzeć się po okolicy</li>
 </ul>
 <h3>Sterowanie – telefon</h3>
 <ul>
@@ -248,6 +249,6 @@ body.touch #banner{top:54%}
 <li>Gra zapisuje się sama. „Nowa gra” kasuje postęp.</li>
 </ul>
 </div><div class="bot"><button id="howgo">Rozumiem – wracam</button></div></div>
-<script src="game.js?v=0.19"></script>
+<script src="game.js?v=0.20"></script>
 </body>
 </html>
