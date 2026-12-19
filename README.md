@@ -14,6 +14,7 @@ wygenerowana automatycznie z danych [OpenStreetMap](https://www.openstreetmap.or
 - **Pijaczki:** nocą spod Dino wychodzi 9 pijaczków. Zataczają się, przystają i przewracają, część trzyma butelkę. Za potrącenie pijaczka jest **1000 × mnożnik** punktów, najwyżej 3 razy za jednego na noc. Nie dostajesz za to gwiazdek policji. O świcie pijaczki się rozchodzą.
 - **Krzyki:** potrącony przechodzień krzyczy. Dzieci krzyczą wysoko, ksiądz nisko, pijaczek bełkocze, a pani zombi charczy.
 - **Silnik:** gdy auto stoi, silnika nie słychać. Odzywa się dopiero, gdy ruszasz.
+- **Gałka na telefonie wróciła:** pieszo idziesz tam, gdzie ją pchasz, a pchnięta do końca oznacza bieg. W aucie zostają przyciski. Na komputerze strzałki działają jak dotąd.
 
 ## Wersja 0.10 – mieszkańcy
 - **Ksiądz** – gruby, w czarnej sutannie, z krzyżem w rękach, przechadza się powoli wokół kościoła.

@@ -170,6 +170,7 @@ const ped = {x: 0, y: 0, h: 0, vx: 0, vy: 0, walk: 0, shirt: '#e0322a', pants: '
 const player = {mode: 'car', car: null, last: null};       // mode: 'car' | 'foot'
 const cam = {x: 0, y: 0, z: 8, shake: 0, user: 1};
 const keys = {up: 0, down: 0, left: 0, right: 0, hand: 0, run: 0};
+const joy = {x: 0, y: 0, on: false};             // phone: virtual stick for walking
 const NO_INPUT = {up: 0, down: 0, left: 0, right: 0, hand: 0};
 let skids = [], streetTimer = 0, running = false, sound = true, hintMsg = '', hintTimer = 0, worldTimer = 0;
 const PED_R = 0.35, ENTER_DIST = 3.6, EXIT_MAX_SPEED = 2.5;
@@ -342,12 +343,18 @@ function stepPed(dt) {
     ped.down -= dt; ped.x += ped.vx * dt; ped.y += ped.vy * dt; ped.vx *= Math.exp(-dt * 3); ped.vy *= Math.exp(-dt * 3);
     pedVsStatic(ped, PED_R); clampToMap(ped, 0.5); return; }
   // same controls as the car: up = forward where you face, down = step back, left/right = turn
-  const run = keys.run || keys.hand, turn = keys.right - keys.left, fwd = keys.up - keys.down * 0.6;
-  ped.h += turn * (run ? 3.2 : 3.8) * dt;
-  const s = surfaceAt(ped.x, ped.y), slow = s === 'water' ? 0.5 : s === 'forest' ? 0.75 : 1;
-  const sp = (fwd > 0 ? (run ? 5.2 : 1.9) : 1.3) * slow * Math.abs(fwd);
-  const dir = fwd >= 0 ? 1 : -1, k = Math.min(1, dt * 12);
-  ped.vx += (Math.cos(ped.h) * sp * dir - ped.vx) * k; ped.vy += (Math.sin(ped.h) * sp * dir - ped.vy) * k;
+  let run = keys.run || keys.hand, turn = keys.right - keys.left, fwd = keys.up - keys.down * 0.6;
+  const s = surfaceAt(ped.x, ped.y), slow = s === 'water' ? 0.5 : s === 'forest' ? 0.75 : 1, k = Math.min(1, dt * 12);
+  if (joy.on) {                             // stick: walk the way you push it, push far to run
+    const m = Math.min(1, Math.hypot(joy.x, joy.y)); run = m > 0.85; turn = 0; fwd = m > 0.1 ? 1 : 0;
+    const sp = (run ? 5.2 : 1.9) * slow * (m > 0.1 ? Math.max(0.5, m) : 0);
+    if (m > 0.1) ped.h += angDiff(Math.atan2(joy.y, joy.x), ped.h) * Math.min(1, dt * 14);
+    ped.vx += (joy.x / (m || 1) * sp - ped.vx) * k; ped.vy += (joy.y / (m || 1) * sp - ped.vy) * k;
+  } else {
+    ped.h += turn * (run ? 3.2 : 3.8) * dt;
+    const sp = (fwd > 0 ? (run ? 5.2 : 1.9) : 1.3) * slow * Math.abs(fwd), dir = fwd >= 0 ? 1 : -1;
+    ped.vx += (Math.cos(ped.h) * sp * dir - ped.vx) * k; ped.vy += (Math.sin(ped.h) * sp * dir - ped.vy) * k;
+  }
   ped.x += ped.vx * dt; ped.y += ped.vy * dt;
   const v = Math.hypot(ped.vx, ped.vy) + (turn && !fwd ? 0.6 : 0);     // feet move when turning on the spot too
   ped.walk += v * dt * 3.2;
@@ -2279,6 +2286,7 @@ function setMode() {
   $('tE').textContent = foot ? 'WSIĄDŹ' : 'WYSIĄDŹ';
   $('tH').textContent = foot ? 'BIEG' : 'RĘCZNY';
   for (const k in keys) keys[k] = 0;
+  joy.on = false; joy.x = joy.y = 0; $('knob').style.transform = '';
   for (const el of document.querySelectorAll('.tb.on')) el.classList.remove('on');
   streetTimer = 0; hintTimer = Math.min(hintTimer, 0.01);
 }
@@ -2295,7 +2303,7 @@ function frame(t) {
   const tx = a.x + a.vx * look, ty = a.y + a.vy * look;
   const follow = Math.min(1, dt * (foot ? 5 : 3.5));
   cam.x += (tx - cam.x) * follow; cam.y += (ty - cam.y) * follow;
-  const active = keys.up || keys.down || keys.left || keys.right || speed > (foot ? 0.8 : 2);
+  const active = keys.up || keys.down || keys.left || keys.right || joy.on || speed > (foot ? 0.8 : 2);
   if (active && !pinch.on) cam.user += (1 - cam.user) * Math.min(1, dt * 2.5);        // moving: back to the default view
   const tz = (foot ? Math.min(32, baseZoom() * 2.6) : baseZoom() * (1 - 0.38 * Math.min(speed / 30, 1))) * cam.user;
   cam.z += (tz - cam.z) * Math.min(1, dt * (pinch.on || zoomT > 0 ? 12 : 2)); zoomT -= dt;
@@ -2333,6 +2341,16 @@ for (const el of document.querySelectorAll('.tb[data-k]')) {
   el.addEventListener('pointerdown', on); el.addEventListener('pointerup', off); el.addEventListener('pointercancel', off); el.addEventListener('lostpointercapture', off);
 }
 $('tE').addEventListener('pointerdown', e => { e.preventDefault(); toggleVehicle(); });
+{ // virtual joystick for walking
+  const pad = $('joy'), knob = $('knob'); let id = null;
+  const move = e => { const r = pad.getBoundingClientRect(), R = r.width / 2;
+    let x = (e.clientX - r.left - R) / R, y = (e.clientY - r.top - R) / R; const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; }
+    joy.x = Math.abs(x) < 0.12 ? 0 : x; joy.y = Math.abs(y) < 0.12 ? 0 : y; knob.style.transform = `translate(${x * R * 0.6}px,${y * R * 0.6}px)`; };
+  pad.addEventListener('pointerdown', e => { e.preventDefault(); id = e.pointerId; joy.on = true; try { pad.setPointerCapture(id); } catch (_) {} move(e); });
+  pad.addEventListener('pointermove', e => { if (e.pointerId === id) move(e); });
+  const end = e => { if (e.pointerId !== id) return; id = null; joy.on = false; joy.x = joy.y = 0; knob.style.transform = ''; };
+  pad.addEventListener('pointerup', end); pad.addEventListener('pointercancel', end);
+}
 // zoom: mouse wheel and two-finger pinch
 const ZMIN = 0.22, ZMAX = 2.2, pinch = {on: false, d0: 0, u0: 1}, ptrs = new Map(); let zoomT = 0;
 const setUserZoom = v => { cam.user = Math.max(ZMIN, Math.min(ZMAX, v)); zoomT = 0.25; };
@@ -2356,7 +2374,7 @@ const hot = window.claude?.hot;
 hot?.snapshot?.(() => ({v: 3, mode: player.mode, car: [player.car.x, player.car.y, player.car.h], ped: [ped.x, ped.y, ped.h]}));
 function boot(saved) {
   resize(); makePatterns();
-  fetch('map.json?v=0.11').then(r => r.json()).then(m => {
+  fetch('map.json?v=0.11.1').then(r => r.json()).then(m => {
     prepare(m); buildGraph(); prepWalkRoads(); buildWorkshop(); setupMissions();
     const p = nearestRoadPoint(150, -520);
     cars.push(makeCar(p.x, p.y, p.h, 0));
@@ -2374,5 +2392,5 @@ function boot(saved) {
   }).catch(e => { console.error(e); $('go').textContent = 'Nie udało się wczytać mapy'; });
 }
 hot?.ready ? hot.ready(d => boot(d)) : boot(hot?.data ?? {});
-window.__game = {drunks, get clock() { return clock; }, set clock(v) { clock = v; }, isNight, locals, balls, get zombie() { return zombie; }, cars, npcs, posts, pickups, police, addWanted, get wanted() { return wanted; }, damage, booths, prog, get mission() { return mission; }, startMission, PLACE, wrecks, get yard() { return yard; }, ped, player, keys, cam, respawn, toggleVehicle, G, get __labels() { return labels; }};
+window.__game = {joy, drunks, get clock() { return clock; }, set clock(v) { clock = v; }, isNight, locals, balls, get zombie() { return zombie; }, cars, npcs, posts, pickups, police, addWanted, get wanted() { return wanted; }, damage, booths, prog, get mission() { return mission; }, startMission, PLACE, wrecks, get yard() { return yard; }, ped, player, keys, cam, respawn, toggleVehicle, G, get __labels() { return labels; }};
 }

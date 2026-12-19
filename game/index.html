@@ -51,6 +51,10 @@ body.touch #hint{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 160px);font
 #joy{position:fixed;left:18px;bottom:max(18px,env(safe-area-inset-bottom));width:150px;height:150px;border-radius:50%;border:3px solid rgba(0,0,0,.7);background:rgba(20,22,20,.45);display:none;place-items:center;touch-action:none}
 #knob{width:62px;height:62px;border-radius:50%;background:rgba(255,207,26,.85);border:3px solid #000;pointer-events:none}
 body.foot #speed{display:none}
+body.touch.foot #joy{display:grid}
+body.foot #tE{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 170px)}
+body.foot #tL,body.foot #tR,body.foot #tG,body.foot #tB,body.foot #tH{display:none}
+body.touch.foot #hint{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 236px)}
 #score{top:calc(max(12px,env(safe-area-inset-top)) + var(--mh,0px) + 64px);right:14px;text-align:right;line-height:1}
 #pts{font-size:clamp(22px,3.6vw,30px);color:#fff;font-weight:400}
 #mult{display:inline-block;margin-left:8px;font-size:clamp(18px,2.8vw,24px);color:var(--acc)}
@@ -116,6 +120,7 @@ body.touch #banner{top:54%}
   <div class="tb" id="tB" data-k="down">▼</div>
   <div class="tb" id="tH" data-k="hand">RĘCZNY</div>
   <div class="tb" id="tE">WYSIĄDŹ</div>
+  <div id="joy"><div id="knob"></div></div>
 </div>
 <div id="start">
   <div id="card">
@@ -134,6 +139,6 @@ body.touch #banner{top:54%}
     <p class="note">Na telefonie te same przyciski w aucie i pieszo; pieszo RĘCZNY zmienia się w BIEG. Dane mapy: © OpenStreetMap contributors (ODbL).</p>
   </div>
 </div>
-<script src="game.js?v=0.11"></script>
+<script src="game.js?v=0.11.1"></script>
 </body>
 </html>
