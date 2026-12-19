@@ -3931,6 +3931,7 @@ const KEYMAP = {ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', Arro
 addEventListener('keydown', e => {
   if (KEYMAP[e.code]) { keys[KEYMAP[e.code]] = 1; e.preventDefault(); }
   if (e.repeat) return;
+  if (!$('how').hidden) { if (e.code === 'Escape') howOpen(false); return; }
   if (!running && (e.code === 'Enter' || e.code === 'Space') && !$('go').disabled) { start(); return; }
   if (e.code === 'KeyE' || e.code === 'KeyF' || e.code === 'Enter') toggleVehicle();
   if (e.code === 'Escape' && shopOpen) closeShop();
@@ -3993,6 +3994,9 @@ $('bSnd').addEventListener('click', toggleSound);
 $('bRes').addEventListener('click', () => { cam.px = cam.py = 0; respawn(); });
 function start() { $('start').classList.add('hide'); running = true; if (!ac) startAudio(); else ac.resume?.(); hint(player.mode === 'foot' ? (isTouch ? 'WSIĄDŹ – wsiadasz do auta obok' : 'E – wsiądź do auta obok') : (isTouch ? 'WYSIĄDŹ – wyjście z auta' : 'E – wysiądź z auta'), 3); }
 $('go').addEventListener('click', start);
+const howOpen = v => { $('how').hidden = !v; if (!v) $('howbtn').focus(); else $('howx').focus(); };
+$('howbtn').addEventListener('click', () => howOpen(true));
+$('howx').addEventListener('click', () => howOpen(false)); $('howgo').addEventListener('click', () => howOpen(false));
 $('newgame').addEventListener('click', () => {
   if (!confirm('Zacząć od nowa? Punkty, misje, rozdziały i tuning zostaną skasowane.')) return;
   try { localStorage.removeItem('ciechow-save'); } catch (e) {} location.reload();
