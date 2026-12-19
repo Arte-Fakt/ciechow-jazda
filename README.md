@@ -43,8 +43,8 @@ wygenerowana automatycznie z danych [OpenStreetMap](https://www.openstreetmap.or
 | Skręt | ← → / A D | ◀ ▶ |
 | Hamulec ręczny | Spacja | RĘCZNY |
 | Wsiądź / wysiądź | E | WSIĄDŹ / WYSIĄDŹ |
-| Chodzenie | ↑↓←→ / WASD | gałka |
-| Bieg (pieszo) | Shift | gałka wychylona do końca |
+| Chodzenie (jak autem: ↑ naprzód, ↓ cofanie, ← → obrót) | ↑↓←→ / WASD | ◀ ▶ ▲ ▼ |
+| Bieg (pieszo) | Shift lub Spacja | BIEG |
 | Powrót na najbliższą drogę | R | R |
 | Minimapa | M | M |
 | Dźwięk | N | ♪ |
