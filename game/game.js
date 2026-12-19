@@ -169,7 +169,7 @@ const KINDS = {
   arty:    {L: 7.2, W: 2.8, top: 10, acc: 4, offroad: 1, mass: 12, armor: 0.25, gun: 'howitzer', pivot: true, bonus: true, name: 'Artyleria', desc: 'strzela daleko przed siebie'},
   tractor: {L: 4.0, W: 2.1, top: 9, acc: 4.5, offroad: 1, mass: 3, name: 'Traktor', desc: 'wolny, ale po polu jedzie jak po asfalcie'},
   racer:   {L: 4.6, W: 2.0, top: 66, acc: 14, grip: 1.25, offPenalty: true, name: 'Wyścigówka', desc: 'najszybsza na asfalcie'},
-  kukirin: {L: 1.3, W: 0.6, top: 24, kmh: 67, acc: 13, grip: 0.9, offroad: 0.6, mass: 0.2, name: 'Kukirin', desc: 'hulajnoga elektryczna'},
+  kukirin: {L: 1.3, W: 0.6, top: 46, kmh: 120, acc: 24, grip: 0.9, offroad: 0.6, mass: 0.2, name: 'Kukirin', desc: 'hulajnoga elektryczna'},
   moto:    {L: 2.2, W: 0.8, top: 60, acc: 15, grip: 0.95, offroad: 0.5, mass: 0.4, name: 'Motor', desc: 'zrywny i zwinny'},
   heli:    {L: 9.6, W: 2.6, top: 34, fly: true, armor: 0.3, gun: 'rocket', bonus: true, name: 'Śmigłowiec', desc: 'lata nad wszystkim, odpala rakiety'},
 };
