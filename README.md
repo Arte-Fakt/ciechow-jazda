@@ -8,7 +8,23 @@ wygenerowana automatycznie z danych [OpenStreetMap](https://www.openstreetmap.or
 
 ![Podgląd mapy z zaznaczonym obszarem grywalnym](map/ciechow_preview.png)
 
-## Co jest w wersji 0.11 – noc
+## Co jest w wersji 0.12 – pojazdy, bonusy i wojsko
+- **Rodzaje aut:**
+  - osobówka;
+  - **sportowe**: najszybsze, ale tylko na asfalcie, poza nim mocno zwalnia;
+  - **terenówka**: wszędzie jedzie tak samo, ale na drodze jest wolniejsza od osobówki i sportowego;
+  - **bus** i **ciężarówka**: jeżdżą w ruchu ulicznym, są długie, ciężkie i rozpychają auta. Można je zatrzymać (stań przed nimi) i ukraść.
+- **Bonus za punkty:** pierwszy przy 60 000 pkt, potem co 120 000 pkt. Pod Dino pojawia się wtedy pojazd specjalny, a strzałka i minimapa prowadzą do niego. Pojazdy przychodzą po kolei: czołg, Monster Truck, czołg, śmigłowiec, czołg, artyleria.
+  - **Czołg** jedzie wszędzie i przejeżdża przez domy, które się walą. Strzela z armaty (Spacja, na telefonie OGIEŃ), łamie drzewa i latarnie, a auta, w które wjedzie, zostają zmiażdżone.
+  - **Monster Truck** jest szybki w terenie i miażdży auta.
+  - **Śmigłowiec** lata nad wszystkim i odpala rakiety.
+  - **Artyleria** strzela pociskami daleko przed siebie.
+  - Za zniszczenia są punkty: budynek 500, auto 300 (razy mnożnik).
+- **Wojsko:** od chwili wejścia do pojazdu specjalnego leci odliczanie (od 55 do 75 s, zależnie od pojazdu), potem przylatują samoloty i bombardują. Pojazd zostaje rozwalony, a ty lądujesz obok. Na następny pojazd trzeba znowu uzbierać punkty.
+- **Granice:** szkoły, przedszkola, kościoła, kaplicy i warsztatu Grzechu nie da się zburzyć. Dzieci zawsze uciekają: pociski ani wybuchy nic im nie robią. Inni ludzie po wybuchu przewracają się i wstają, za nich nie ma punktów. Zburzone domy odbudowują się, kiedy nikt nie patrzy.
+- **Rozglądanie się:** mapę można przeciągać myszką albo jednym palcem. Widok wraca do postaci, kiedy naciśniesz sterowanie albo „R”.
+
+## Wersja 0.11 – noc
 - **Dzień i noc:** po ok. 7 minutach dnia zapada zmrok, a potem przez **5 minut** jest noc. Godzinę widać pod życiami.
 - Nocą świecą latarnie i reflektory aut, a przy hamowaniu tylne światła. Oświetlone są też okolice Dino, kościoła, świetlicy, szkoły i warsztatu.
 - **Pijaczki:** nocą spod Dino wychodzi 9 pijaczków. Zataczają się, przystają i przewracają, część trzyma butelkę. Za potrącenie pijaczka jest **1000 × mnożnik** punktów, najwyżej 3 razy za jednego na noc. Nie dostajesz za to gwiazdek policji. O świcie pijaczki się rozchodzą.
