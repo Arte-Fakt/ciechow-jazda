@@ -72,6 +72,24 @@ body.touch #mbox{top:calc(max(12px,env(safe-area-inset-top)) + 96px)}
 body.touch #hpb{margin-left:0}
 #banner{position:fixed;left:50%;top:17%;transform:translateX(-50%);width:min(560px,92vw);text-align:center;background:rgba(10,12,10,.82);border:3px solid #000;border-radius:14px;padding:12px 18px 14px;pointer-events:none;box-shadow:0 10px 30px rgba(0,0,0,.5);z-index:3}
 #banner[hidden]{display:none}
+#shop{position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(520px,94vw);max-height:62vh;overflow:auto;background:rgba(16,18,15,.94);border:3px solid #000;border-top:6px solid #ffb020;border-radius:14px;padding:10px 14px 12px;z-index:4;box-shadow:0 12px 34px rgba(0,0,0,.6);touch-action:pan-y}
+#shop[hidden]{display:none}
+body:not(.touch) #shop{left:14px;transform:none;bottom:auto;top:calc(max(12px,env(safe-area-inset-top)) + 64px);width:min(430px,38vw);max-height:calc(100vh - 140px)}
+.shead{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.shead b{font:20px "Russo One",sans-serif;color:#ffb020}
+.shead span{flex:1;font:700 14px Barlow,sans-serif;color:#d7dccf}
+#shop button{font:15px "Russo One",sans-serif;border:2px solid #000;border-radius:9px;background:#ffcf1a;color:#000;padding:7px 11px;cursor:pointer;white-space:nowrap;min-height:40px}
+#shop button:disabled{background:#3a3f36;color:#8b9282;cursor:default}
+#shop button.sx{background:#2b3324;color:#fff}
+#shop button:focus-visible{outline:3px solid #fff}
+.srow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid #2c3524}
+.srow b{display:block;font:700 16px Barlow,sans-serif;color:#fff}
+.srow small{display:block;font:600 13px Barlow,sans-serif;color:#9aa38f}
+.srow.paint{flex-wrap:wrap}
+.sw{display:flex;flex-wrap:wrap;gap:6px}
+#shop .sw button{width:34px;height:34px;min-height:0;padding:0;border-radius:50%}
+#shop .sw button.cur{outline:3px solid #fff;outline-offset:1px}
+#shop .sw button:disabled{opacity:.35}
 body.touch #banner{top:54%}
 #banner h2{margin:0;font:clamp(24px,5vw,36px)/1.1 "Russo One",Impact,sans-serif;text-shadow:0 3px 0 #000}
 #banner p{margin:8px 0 0;font:600 clamp(15px,2.4vw,18px)/1.35 Barlow,sans-serif;color:#eef}
@@ -88,6 +106,7 @@ body.touch #banner{top:54%}
 <div class="hud" id="score"><span id="pts">0</span><span id="mult">×1</span><small id="goal">cel 100 000</small><span id="wanted"></span><small id="lives">♥ 5</small></div>
 <div id="mbox" hidden><div id="mtitle"></div><div id="mtext"></div><div id="mtime"></div></div>
 <div id="banner" hidden></div>
+<div id="shop" hidden></div>
 <div id="attr">© OpenStreetMap contributors</div>
 <div id="touch">
   <div class="tb" id="tL" data-k="left">◀</div>
@@ -114,6 +133,6 @@ body.touch #banner{top:54%}
     <p class="note">Na telefonie te same przyciski w aucie i pieszo; pieszo RĘCZNY zmienia się w BIEG. Dane mapy: © OpenStreetMap contributors (ODbL).</p>
   </div>
 </div>
-<script src="game.js?v=0.7"></script>
+<script src="game.js?v=0.8"></script>
 </body>
 </html>

@@ -8,7 +8,17 @@ wygenerowana automatycznie z danych [OpenStreetMap](https://www.openstreetmap.or
 
 ![Podgląd mapy z zaznaczonym obszarem grywalnym](map/ciechow_preview.png)
 
-## Co jest w wersji 0.7 – policja
+## Co jest w wersji 0.8 – warsztat Grzechu działa
+
+- **nowość:** podjedź autem pod bramę Grzechu Serwis (pomarańczowe kółka) i stań – otwiera się warsztat. Płacisz punktami:
+  - naprawa – 1 000 pkt,
+  - lakierowanie na jeden z 9 kolorów – 2 000 pkt; **nowy lakier gubi policję** (jak w GTA),
+  - silnik (3 poziomy: 5 000 / 12 000 / 25 000) – szybsze przyspieszenie i wyższa prędkość maksymalna,
+  - opony sportowe (2 poziomy) – lepsza przyczepność, wzmocnienie (2 poziomy) – mniej uszkodzeń,
+  - wygląd: spojler, paski rajdowe, przyciemniane szyby (od 2. poziomu silnika wlot powietrza na masce).
+- Tuning zostaje w tym aucie, którym przyjechałeś.
+
+## Wersja 0.7 – policja
 
 - **nowość:** poziom poszukiwania (gwiazdki pod punktami). Gwiazdkę dostajesz za przejęcie auta z kierowcą,
   potrącenie przechodnia, wjechanie w radiowóz, a pół za przewróconą latarnię lub mocną stłuczkę; kradzież radiowozu to +2.
@@ -85,7 +95,6 @@ wygenerowana automatycznie z danych [OpenStreetMap](https://www.openstreetmap.or
 
 ## Plany
 
-- naprawa, przemalowanie (gubi policję) i tuning w warsztacie Grzechu Serwis,
 - znajdźki: bonusy punktów, dodatkowe życie, mnożnik,
 - płoty, ławki i inne drobne obiekty,
 - noc i światła latarni,

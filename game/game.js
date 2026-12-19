@@ -133,8 +133,9 @@ const CAR_COLORS = [['#e0322a', '#9c1712', '#c8261f'], ['#2f6fd6', '#173f86', '#
   ['#f2c230', '#a8800f', '#ddb02a'], ['#2f8f4e', '#185a2e', '#287f44'], ['#2a2b2e', '#0d0d0f', '#35363a'],
   ['#a7adb4', '#6c7178', '#979da4'], ['#e46f1f', '#97430c', '#cf641a'], ['#7b3fa0', '#4a2063', '#6d378f']];
 const spriteCache = {};
-function makeCarSprite(ci) {
-  if (spriteCache[ci]) return spriteCache[ci];
+function makeCarSprite(ci, t = null) {
+  const key = ci + (t ? '|' + (t.spoiler | 0) + (t.stripes | 0) + (t.tint | 0) + ((t.eng | 0) >= 2 ? 1 : 0) : '');
+  if (spriteCache[key]) return spriteCache[key];
   const [mid, edge, roof] = CAR_COLORS[ci % CAR_COLORS.length];
   const c = document.createElement('canvas'); c.width = CAR_L * SPR; c.height = CAR_W * SPR;
   const g = c.getContext('2d'); g.scale(SPR, SPR);
@@ -142,6 +143,7 @@ function makeCarSprite(ci) {
   g.fillStyle = '#111'; for (const [x, y] of [[0.55, 0.02], [0.55, 1.6], [3.15, 0.02], [3.15, 1.6]]) { rr(x, y, 0.7, 0.28, 0.08); g.fill(); }
   const grd = g.createLinearGradient(0, 0, 0, CAR_W); grd.addColorStop(0, edge); grd.addColorStop(.5, mid); grd.addColorStop(1, edge);
   g.fillStyle = grd; rr(0.05, 0.1, 4.3, 1.7, 0.45); g.fill(); g.lineWidth = 0.06; g.strokeStyle = 'rgba(0,0,0,.65)'; g.stroke();
+  if (t?.stripes) { g.fillStyle = ci % 9 === 2 || ci % 9 === 3 || ci % 9 === 6 ? '#161616' : '#f4f4f0'; g.fillRect(0.12, 0.74, 4.2, 0.13); g.fillRect(0.12, 1.03, 4.2, 0.13); }
   g.fillStyle = '#26333d'; rr(2.55, 0.28, 0.75, 1.34, 0.22); g.fill();       // windscreen
   g.fillStyle = '#26333d'; rr(0.75, 0.33, 0.5, 1.24, 0.18); g.fill();        // rear window
   g.fillStyle = roof; rr(1.2, 0.3, 1.4, 1.3, 0.2); g.fill();                // roof
@@ -149,7 +151,10 @@ function makeCarSprite(ci) {
   g.fillStyle = '#fff6c8'; rr(4.1, 0.2, 0.22, 0.38, 0.08); g.fill(); rr(4.1, 1.32, 0.22, 0.38, 0.08); g.fill();
   g.fillStyle = '#6d0d0a'; rr(0.06, 0.22, 0.16, 0.36, 0.06); g.fill(); rr(0.06, 1.32, 0.16, 0.36, 0.06); g.fill();
   g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(3.4, 0.2, 0.05, 1.5);
-  return spriteCache[ci] = c;
+  if (t?.tint) { g.fillStyle = '#0a0d12'; rr(2.55, 0.28, 0.75, 1.34, 0.22); g.fill(); rr(0.75, 0.33, 0.5, 1.24, 0.18); g.fill(); }
+  if ((t?.eng | 0) >= 2) { g.fillStyle = '#151515'; rr(3.55, 0.7, 0.45, 0.5, 0.08); g.fill(); g.fillStyle = '#444'; g.fillRect(3.62, 0.78, 0.3, 0.06); g.fillRect(3.62, 0.92, 0.3, 0.06); g.fillRect(3.62, 1.06, 0.3, 0.06); }
+  if (t?.spoiler) { g.fillStyle = '#151515'; rr(0.0, 0.06, 0.3, 1.78, 0.06); g.fill(); g.fillStyle = '#3a3a3a'; g.fillRect(0.3, 0.45, 0.18, 0.12); g.fillRect(0.3, 1.33, 0.18, 0.12); }
+  return spriteCache[key] = c;
 }
 
 // ---------------------------------------------------------------- state
@@ -301,16 +306,16 @@ function stepCar(c, inp, dt) {
   const fx = Math.cos(c.h), fy = Math.sin(c.h);
   let vf = c.vx * fx + c.vy * fy, vr = -c.vx * fy + c.vy * fx;
   if (inp === NO_INPUT && Math.abs(vf) < 0.05 && Math.abs(vr) < 0.05) { c.vx = c.vy = 0; c.vf = 0; c.braking = c.reverse = false; return 0; }
-  const S = SURF[surfaceAt(c.x, c.y)];
+  const S = SURF[surfaceAt(c.x, c.y)], T = c.tune, eng = 1 + 0.18 * (T?.eng | 0);
   const thr = inp.up, brk = inp.down, hb = inp.hand;
   c.braking = false;
   if (thr) { if (vf < -0.5) { vf = Math.min(0, vf + 14 * thr * dt); c.braking = true; }
-             else vf += 8.5 * thr * S.acc * Math.max(0, 1 - Math.max(vf, 0) / 42) * dt; }
+             else vf += 8.5 * eng * thr * S.acc * Math.max(0, 1 - Math.max(vf, 0) / (42 * (1 + 0.09 * (T?.eng | 0)))) * dt; }
   if (brk) { if (vf > 0.5) { vf = Math.max(0, vf - 15 * brk * S.brake * dt); c.braking = true; }
              else if (vf > -10) vf -= 5 * brk * S.acc * dt; }
   if (!thr && !brk) vf -= Math.sign(vf) * Math.min(Math.abs(vf), (inp === NO_INPUT ? 3 : 1.1) * dt);
   vf -= vf * S.drag * dt + 0.0024 * vf * Math.abs(vf) * dt;
-  let grip = S.grip;
+  let grip = S.grip * (1 + 0.18 * (T?.tyre | 0));
   if (hb) { vf -= Math.sign(vf) * Math.min(Math.abs(vf), 5 * dt); grip *= 0.14; c.braking = true; }
   vr *= Math.exp(-grip * dt);
   const target = inp.right - inp.left;
@@ -362,7 +367,7 @@ function step(dt) {
   for (let i = 0; i < cars.length; i++) for (let j = i + 1; j < cars.length; j++) carVsCar(cars[i], cars[j]);
   for (const n of npcs) stepNpc(n, dt);
   if (player.mode === 'foot') stepPed(dt);
-  if (running) { stepMissions(dt); stepPolice(dt); }
+  if (running) { stepMissions(dt); stepPolice(dt); stepShop(); }
 }
 
 // ---------------------------------------------------------------- road graph + traffic AI
@@ -835,7 +840,8 @@ function buildWorkshop() {
   // the board over the door
   let sa2 = o.a; while (sa2 > Math.PI / 2) sa2 -= Math.PI; while (sa2 <= -Math.PI / 2) sa2 += Math.PI;
   const [sx, sy] = Y(uc, 0.1);
-  yard = {p, bb: bboxOf(p), img: c, m, sign: null, sx, sy, sa: sa2};
+  const doors = ws.map(b => { const [bx, by] = b.roof.cx; return Y(bx * ca + by * sa, -1.6); });
+  yard = {p, bb: bboxOf(p), img: c, m, sign: null, sx, sy, sa: sa2, doors};
   const mkSign = () => { const S = 48, w = 7 * S, h = 1.3 * S, s = document.createElement('canvas'); s.width = w; s.height = h;
     const q = s.getContext('2d'); q.fillStyle = '#f2c230'; q.fillRect(0, 0, w, h); q.fillStyle = '#c8281e'; q.fillRect(0, h - 9, w, 9);
     q.strokeStyle = '#1b1b1b'; q.lineWidth = 5; q.strokeRect(2.5, 2.5, w - 5, h - 5);
@@ -1279,7 +1285,7 @@ function stepPolice(dt) {
   } else if (siren) siren.g.gain.value = 0;
 }
 function damage(c, n) {
-  if (c.dead || n <= 0) return; c.hp = (c.hp ?? 100) - n;
+  if (c.dead || n <= 0) return; c.hp = (c.hp ?? 100) - n * (1 - 0.3 * (c.tune?.armor | 0));
   if (c.hp <= 0) { c.hp = 0; c.dead = true; c.ai = null; if (c.police) dropPolice(c);
     if (isMine(c)) { hint(isTouch ? 'Auto rozbite – WYSIĄDŹ' : 'Auto rozbite – wysiądź (E)', 3); beep(110, 0.6, 'sawtooth', 0.07); } }
 }
@@ -1300,6 +1306,68 @@ function updatePoliceHud() {
   $('lives').textContent = '♥ ' + (prog.lives ?? 5);
   const hp = player.mode === 'car' ? (player.car.hp ?? 100) : 100, bar = $('hpb');
   bar.firstChild.style.width = hp + '%'; bar.firstChild.style.background = hp > 60 ? '#5fd38a' : hp > 30 ? '#ffcf1a' : '#ff3b30';
+}
+
+// ---------------------------------------------------------------- Grzechu Serwis: repair, respray and tuning, paid with points
+let shopOpen = false, shopArmed = true;
+const REPAIR_COST = 1000, PAINT_COST = 2000;
+const TUNE = [
+  {k: 'eng', name: 'Silnik', max: 3, cost: [5000, 12000, 25000], desc: 'szybciej przyspiesza i więcej wyciąga'},
+  {k: 'tyre', name: 'Opony sportowe', max: 2, cost: [4000, 10000], desc: 'lepiej trzyma się drogi'},
+  {k: 'armor', name: 'Wzmocnienie', max: 2, cost: [6000, 14000], desc: 'mniej się psuje przy stłuczkach'},
+  {k: 'spoiler', name: 'Spojler', max: 1, cost: [3000], desc: 'wygląd'},
+  {k: 'stripes', name: 'Paski rajdowe', max: 1, cost: [2000], desc: 'wygląd'},
+  {k: 'tint', name: 'Przyciemniane szyby', max: 1, cost: [2000], desc: 'wygląd'},
+];
+const COLOR_LABEL = ['czerwony', 'niebieski', 'biały', 'żółty', 'zielony', 'czarny', 'srebrny', 'pomarańczowy', 'fioletowy'];
+function spend(cost) {
+  if (prog.score < cost) { hint('Za mało punktów – zrób jakąś misję', 2); beep(160, 0.2, 'square', 0.04); return false; }
+  prog.score -= cost; const a = actor(); popups.push({x: a.x, y: a.y, t: 1.5, txt: '−' + fmt(cost)}); saveProgress(); beep(1200, 0.08, 'square', 0.04); return true;
+}
+function refreshSprite(c) { c.sprite = makeCarSprite(c.color, c.tune); }
+function shopAction(act, arg) {
+  const c = player.car; if (!c) return;
+  if (act === 'repair') { if (c.hp >= 100) return; if (!spend(REPAIR_COST)) return; c.hp = 100; c.dead = false; hint('Auto jak nowe!', 1.6); }
+  else if (act === 'paint') { if (!spend(PAINT_COST)) return; c.color = arg; c.cop = false; refreshSprite(c);
+    if (wanted >= 1) { wanted = 0; unseen = 0; hint('Nowy lakier – policja cię nie poznaje!', 2.2); } else hint('Nowy lakier: ' + COLOR_LABEL[arg], 1.6); }
+  else if (act === 'tune') { const t = TUNE.find(q => q.k === arg), lv = c.tune?.[arg] | 0; if (lv >= t.max) return; if (!spend(t.cost[lv])) return;
+    c.tune = {...(c.tune || {}), [arg]: lv + 1}; refreshSprite(c); hint(t.name + (t.max > 1 ? ' – poziom ' + (lv + 1) : ' zamontowany'), 1.6); }
+  renderShop();
+}
+function renderShop() {
+  const c = player.car, el = $('shop'); el.innerHTML = '';
+  const h = document.createElement('div'); h.className = 'shead';
+  h.innerHTML = '<b>GRZECHU SERWIS</b><span></span><button class="sx" aria-label="Wyjedź z warsztatu">Wyjedź ✕</button>';
+  h.querySelector('span').textContent = 'Masz ' + fmt(prog.score) + ' pkt'; h.querySelector('.sx').onclick = closeShop; el.append(h);
+  const row = (label, sub, btn, cost, act, arg, dis) => { const r = document.createElement('div'); r.className = 'srow';
+    const l = document.createElement('div'); l.innerHTML = '<b></b><small></small>'; l.querySelector('b').textContent = label; l.querySelector('small').textContent = sub;
+    const bt = document.createElement('button'); bt.textContent = btn + (cost ? ' · ' + fmt(cost) : ''); bt.disabled = !!dis || (cost && prog.score < cost);
+    bt.onclick = () => shopAction(act, arg); r.append(l, bt); el.append(r); };
+  const hp = Math.round(c.hp ?? 100);
+  row('Naprawa', hp >= 100 ? 'auto jest sprawne' : 'stan auta: ' + hp + '%', hp >= 100 ? 'Sprawne' : 'Napraw', hp >= 100 ? 0 : REPAIR_COST, 'repair', null, hp >= 100);
+  const pr = document.createElement('div'); pr.className = 'srow paint';
+  pr.innerHTML = `<div><b>Lakierowanie · ${fmt(PAINT_COST)}</b><small>${wanted >= 1 ? 'gubi policję!' : 'nowy kolor auta'}</small></div><div class="sw"></div>`;
+  CAR_COLORS.forEach((col, i) => { const b = document.createElement('button'); b.style.background = col[0]; b.title = COLOR_LABEL[i]; b.setAttribute('aria-label', 'Lakier ' + COLOR_LABEL[i]);
+    b.disabled = prog.score < PAINT_COST; if (i === c.color % 9 && !c.cop) b.classList.add('cur'); b.onclick = () => shopAction('paint', i); pr.querySelector('.sw').append(b); });
+  el.append(pr);
+  for (const t of TUNE) { const lv = c.tune?.[t.k] | 0, full = lv >= t.max;
+    row(t.name + (t.max > 1 ? ' ' + '●'.repeat(lv) + '○'.repeat(t.max - lv) : ''), t.desc, full ? 'Jest' : t.max > 1 ? 'Poziom ' + (lv + 1) : 'Montuj', full ? 0 : t.cost[lv], 'tune', t.k, full); }
+}
+function openShop() { shopOpen = true; shopArmed = false; renderShop(); $('shop').hidden = false; beep(880, 0.1); beep(1100, 0.1, 'square', 0.05, 0.1); }
+function closeShop() { shopOpen = false; $('shop').hidden = true; }
+function stepShop() {
+  if (!yard?.doors) return;
+  const a = actor(), d = Math.min(...yard.doors.map(([x, y]) => Math.hypot(a.x - x, a.y - y)));
+  if (shopOpen) { if (player.mode !== 'car' || spd(player.car) > 2 || d > 7) closeShop(); return; }
+  if (d > 9) shopArmed = true;
+  if (player.mode === 'car' && d < 4.2 && spd(player.car) < 1 && shopArmed) openShop();
+  else if (player.mode === 'car' && yard && inPoly(yard.p, a.x, a.y) && d > 4.2 && hintTimer <= 0 && !mission) hint('Podjedź pod bramę warsztatu i stań', 0.5);
+}
+function drawDoorMarks() {
+  if (!yard?.doors || player.mode !== 'car') return;
+  const now = performance.now() / 1000;
+  for (const [x, y] of yard.doors) { ctx.strokeStyle = 'rgba(255,176,32,.9)'; ctx.lineWidth = 0.25; ctx.setLineDash([0.8, 0.6]); ctx.lineDashOffset = -now;
+    ctx.beginPath(); ctx.arc(x, y, 2.4 + Math.sin(now * 4) * 0.15, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
 }
 
 // ---------------------------------------------------------------- keep life around the player
@@ -1685,7 +1753,7 @@ function draw() {
   ctx.fillStyle = 'rgba(0,0,0,.24)';                                             // tree shadows
   for (const p of vp) if (p.tree) { ctx.beginPath(); ctx.arc(p.x + p.R * 0.45, p.y + p.R * 0.55, p.R * 0.95, 0, 7); ctx.fill(); }
   for (const p of vp) if (p.junk && !p.baked) drawJunk(p, ctx);
-  drawMissionWorld();
+  drawMissionWorld(); drawDoorMarks();
   for (const b of vb) drawRoof(b);
   if (yard && vis(yard.bb)) drawSign();
   for (const c of vc) drawCar(c);
@@ -1842,6 +1910,7 @@ addEventListener('keydown', e => {
   if (e.repeat) return;
   if (!running && (e.code === 'Enter' || e.code === 'Space') && !$('go').disabled) { start(); return; }
   if (e.code === 'KeyE' || e.code === 'KeyF' || e.code === 'Enter') toggleVehicle();
+  if (e.code === 'Escape' && shopOpen) closeShop();
   if (e.code === 'KeyR') respawn();
   if (e.code === 'KeyM') toggleMap();
   if (e.code === 'KeyN') toggleSound();
@@ -1878,7 +1947,7 @@ const hot = window.claude?.hot;
 hot?.snapshot?.(() => ({v: 3, mode: player.mode, car: [player.car.x, player.car.y, player.car.h], ped: [ped.x, ped.y, ped.h]}));
 function boot(saved) {
   resize(); makePatterns();
-  fetch('map.json?v=0.7').then(r => r.json()).then(m => {
+  fetch('map.json?v=0.8').then(r => r.json()).then(m => {
     prepare(m); buildGraph(); prepWalkRoads(); buildWorkshop(); setupMissions();
     const p = nearestRoadPoint(150, -520);
     cars.push(makeCar(p.x, p.y, p.h, 0));
