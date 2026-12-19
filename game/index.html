@@ -42,6 +42,8 @@ body.touch #speed{bottom:auto;top:calc(max(12px,env(safe-area-inset-top)) + 54px
 #go:active{transform:translateY(3px);box-shadow:0 1px 0 #000}
 #go:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #go:disabled{opacity:.6;cursor:wait}
+#newgame{display:block;margin:10px auto 0;background:none;border:0;color:#bbb;font:600 14px Barlow,sans-serif;text-decoration:underline;cursor:pointer;padding:6px}
+#newgame:hover{color:#fff}
 #card .note{font-size:13px;color:#9aa38f;margin:14px 0 0}
 #start.hide{display:none}
 #hint{left:50%;transform:translateX(-50%);bottom:calc(max(14px,env(safe-area-inset-bottom)) + 40px);font-size:clamp(16px,2.6vw,22px);background:var(--panel);border:2px solid #000;border-radius:10px;padding:6px 14px;white-space:nowrap;text-shadow:none;color:var(--acc)}
@@ -137,9 +139,10 @@ body.touch #banner{top:54%}
       <li><kbd>R</kbd></li><li>powrót na najbliższą drogę</li>
     </ul>
     <button id="go" disabled>Ładowanie mapy…</button>
+    <button id="newgame" type="button">Nowa gra (kasuje postęp)</button>
     <p class="note">Na telefonie te same przyciski w aucie i pieszo; pieszo RĘCZNY zmienia się w BIEG. Dane mapy: © OpenStreetMap contributors (ODbL).</p>
   </div>
 </div>
-<script src="game.js?v=0.13"></script>
+<script src="game.js?v=0.14"></script>
 </body>
 </html>

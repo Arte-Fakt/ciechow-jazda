@@ -339,6 +339,7 @@ function carVsBuildings(c) {
     const dx = cx - p.x, dy = cy - p.y, d = Math.hypot(dx, dy), R = k.R + p.r;
     if (d >= R || d < 1e-6) continue;
     const nx = dx / d, ny = dy / d, vn = c.vx * nx + c.vy * ny, sp = Math.hypot(c.vx, c.vy);
+    if ((p.fence || p.bench) && (sp > (p.fence ? 3 : 4.5) || k.smash || k.crush)) { p.broken = true; if (p.fence) p.gone = Math.random() < 0.4; c.vx *= p.fence ? 0.96 : 0.88; c.vy *= p.fence ? 0.96 : 0.88; if (isMine(c) && p.bench) bump(4); continue; }
     if (k.smash && !p.booth && !p.statue && !p.hauntSign && sp > 0.3) { p.broken = true; if (p.lamp) p.fall = Math.atan2(c.vy, c.vx); else p.gone = true; continue; }
     if (k.crush && p.lamp && sp > 2) { p.broken = true; p.fall = Math.atan2(c.vy, c.vx); continue; }
     if (p.lamp && sp > 5) { p.broken = true; p.fall = Math.atan2(c.vy, c.vx); if (isMine(c)) { addScore(100 * prog.mult, p.x, p.y, 'Latarnia'); addWanted(0.5); } c.vx *= 0.8; c.vy *= 0.8; hitFx(c, sp * 0.4); continue; }
@@ -482,7 +483,7 @@ function step(dt) {
     if (K(c).gun && keys.hand && c.reload <= 0 && !c.dead) fire(c); }
   stepShells(dt);
   for (const n of npcs) stepNpc(n, dt);
-  stepLocals(dt);
+  stepLocals(dt); stepRiders(dt);
   if (player.mode === 'foot') stepPed(dt);
   if (running) { stepMissions(dt); stepPolice(dt); stepShop(); stepPickups(dt); stepDayNight(dt); stepBonus(dt); stepHaunt(dt); }
 }
@@ -546,6 +547,7 @@ function aiDrive(c, dt) {
   if (!(ai.ignore > 0)) {
     for (const o of cars) if (o !== c && Math.abs(o.x - c.x) < 30 && Math.abs(o.y - c.y) < 30) check(o.x, o.y, 2.0);
     for (const n of npcs) if (!n.down && Math.abs(n.x - c.x) < 25 && Math.abs(n.y - c.y) < 25) check(n.x, n.y, 1.6);
+    for (const n of riders) if (!n.gone && !n.down && !n.flee && Math.abs(n.x - c.x) < 25 && Math.abs(n.y - c.y) < 25) check(n.x, n.y, 1.4);
     for (const n of locals) if (!n.down && !n.gone && Math.abs(n.x - c.x) < 25 && Math.abs(n.y - c.y) < 25) check(n.x, n.y, 1.6);
     if (player.mode === 'foot') check(ped.x, ped.y, 1.8);
   }
@@ -1218,6 +1220,7 @@ function addScore(pts, x, y, label) {
   while (prog.goal < GOALS.length && prog.score >= GOALS[prog.goal]) {
     banner('CEL OSIĄGNIĘTY!', fmt(GOALS[prog.goal]) + ' pkt – cała wieś o tobie gada. Następny cel: ' + fmt(GOALS[prog.goal + 1] || GOALS[prog.goal] * 2) + ' pkt', 5);
     prog.goal++; [523, 659, 784, 1047].forEach((f, i) => beep(f, 0.25, 'triangle', 0.07, i * 0.12));
+    if (prog.goal === 1) banner('ROZDZIAŁ 2', 'Mieszkańcy Ciechowa mają dla ciebie nowe zlecenia: ksiądz, pan Zdzisiu, złodziej na rowerze, szkolny autobus, Nawiedzarka i kukiriniarz. Budki dzwonią!', 7, '#ffcf1a');
   }
   saveProgress();
 }
@@ -1247,7 +1250,7 @@ function addBooth(x, y, k) {
 }
 function setupMissions() {
   const L = t => labels.find(l => l.text === t);
-  for (const [key, t] of [['paczkomat', 'Paczkomat'], ['dino', 'Dino'], ['swietlica', 'Świetlica Wiejska'], ['kosciol', 'Kościół'], ['przedszkole', 'Przedszkole'], ['zaklady', 'Zakłady Porcelany']]) {
+  for (const [key, t] of [['paczkomat', 'Paczkomat'], ['dino', 'Dino'], ['swietlica', 'Świetlica Wiejska'], ['kosciol', 'Kościół'], ['przedszkole', 'Przedszkole'], ['zaklady', 'Zakłady Porcelany'], ['szkola', 'Szkoła Podstawowa']]) {
     const l = L(t); if (l) PLACE[key] = {...spotNear(l.x, l.y), lb: t}; }
   if (yard) { PLACE.grzechu = {...spotNear(yard.sx, yard.sy), lb: 'Grzechu Serwis'};
     let best = null, bd = 1e9;                       // a free spot inside the yard to leave cars at
@@ -1255,6 +1258,7 @@ function setupMissions() {
       if (!inPoly(yard.p, x, y) || collideCircle(x, y, 2.6) || !postFree(x, y, 2.6) || surfaceAt(x, y) === 'paved') continue;
       const d = Math.hypot(x - yard.sx, y - yard.sy); if (d < bd) { bd = d; best = {x, y}; } }
     PLACE.yard = {...(best || PLACE.grzechu), lb: 'plac Grzechu'}; }
+  if (!PLACE.szkola) { const b = buildings.find(q => q.lb === 'Szkoła Podstawowa'); if (b) PLACE.szkola = {...spotNear(...b.roof.cx), lb: 'Szkoła Podstawowa'}; }
   const k = L('Kościół'), z = M.stops[1] || [-96, -148];
   if (k) addBooth(k.x, k.y, 'g');
   if (yard) addBooth(yard.sx, yard.sy, 'y');
@@ -1350,14 +1354,72 @@ const MISSIONS = {
       m.time = tripTime([actor(), a, ...hs], 13, 20); return m; },
   ],
 };
+// ---- chapter 2: unlocked at the first point goal; jobs for the villagers themselves
+function chaseRider(kind, from, look) {          // a rider who runs away from you on purpose
+  const r = makeRider(kind); Object.assign(r, look, {flee: true, fast: kind === 'scooter' ? 10.5 : 8.2, mission: true});
+  if (!spawnRider(r, from, 15, 90, true)) spawnRider(r, actor(), 40, 200, true);
+  riders.push(r); return r;
+}
+function chaseSteps(m, r, what) {
+  return [{text: `Dogoń ${what} i go przewróć`, r: 3, target: () => [r.x, r.y], check: () => r.down > 0,
+    onDone: () => { r.flee = false; r.mission = false; hint('Mam go!', 1.5); }}];
+}
+const MISSIONS2 = {
+  g: [
+    () => { const a = PLACE.kosciol, h = randomHouse(a.x, a.y, 250, 900), m = {title: 'Ksiądz po kolędzie', from: 'Ksiądz proboszcz',
+        brief: `Szczęść Boże! Mam kolędę na ulicy ${h.street}, a nogi już nie te. Podwieziesz mnie spod kościoła?`};
+      m.steps = passengerSteps(m, a, {...h, lb: 'ul. ' + h.street}, 'księdza', false);
+      Object.assign(m.pass, {shirt: '#121214', pants: '#121214', hair: '#6b5a48', bw: 1.75, cross: true});
+      const priest = locals.find(n => n.role === 'priest'); if (priest) { priest.gone = true; m.onEnd = () => { priest.gone = false; }; }
+      m.time = tripTime([actor(), a, h], 9, 35); return m; },
+    () => { const a = PLACE.dino, h = randomHouse(a.x, a.y, 200, 800), m = {title: 'Pijaczek do domu', from: 'Ekspedientka z Dino',
+        brief: `Pan Zdzisiu znowu zasnął pod sklepem. Odwieź go do domu, na ulicę ${h.street}, zanim żona go znajdzie!`};
+      m.steps = passengerSteps(m, a, {...h, lb: 'ul. ' + h.street}, 'pana Zdzisia', false);
+      Object.assign(m.pass, {shirt: '#7a6a4a', pants: '#3b3b3b', hair: '#8a8a8a', skin: '#e8a08c', drunk: true, wob: 0, bottle: true});
+      m.time = tripTime([actor(), a, h], 9, 35); return m; },
+  ],
+  y: [
+    () => { const a = PLACE.dino, m = {title: 'Złodziej torebki', from: 'Pani Krysia',
+        brief: 'Ratunku! Chłopak na rowerze wyrwał mi torebkę pod Dino! Dogoń go i zatrzymaj – jak trzeba, to zderzakiem.'};
+      const r = chaseRider('bike', a, {shirt: '#2a2b2e', pants: '#24304a', hair: '#1d1510', helmet: null, frame: '#e0322a'});
+      m.steps = [...chaseSteps(m, r, 'złodzieja'), goStep(a, 'Oddaj torebkę pani Krysi pod Dino', {slow: true})];
+      m.onEnd = () => { r.flee = false; r.mission = false; }; m.time = 150; return m; },
+    () => { const sw = PLACE.swietlica, sc = PLACE.szkola, p = nearestRoadPoint(sw.x + 8, sw.y + 8);
+      let h = p.h; const ox = -Math.sin(h) * (p.s.r.w / 2 + 1.6), oy = Math.cos(h) * (p.s.r.w / 2 + 1.6);
+      let bus = cars.find(c => c.schoolBus && !c.dead);
+      if (!bus) { bus = makeCar(p.x + ox, p.y + oy, h, 5, 'bus'); bus.schoolBus = true; cars.push(bus); }
+      const m = {title: 'Szkolny autobus', from: 'Pani dyrektor',
+        brief: 'Kierowca autobusu szkolnego się rozchorował, a dzieci czekają! Weź autobus spod świetlicy i podstaw go pod szkołę.'};
+      m.steps = [{text: 'Wsiądź do autobusu pod świetlicą', r: 4, target: () => [bus.x, bus.y], check: () => player.mode === 'car' && player.car === bus},
+        {text: 'Podstaw autobus pod szkołę i stań', r: 8, target: () => [sc.x, sc.y],
+          check: () => player.mode === 'car' && player.car === bus && Math.hypot(bus.x - sc.x, bus.y - sc.y) < 9 && spd(bus) < 1.5,
+          alt: () => player.mode !== 'car' || player.car !== bus ? 'Wróć do autobusu!' : null,
+          onDone: () => hint('Dzieci wsiadają – brawo!', 2)}];
+      m.time = tripTime([actor(), sw, sc], 8, 45); return m; },
+  ],
+  r: [
+    () => { const s = haunt.sign, at = s ? spotNear(s.x, s.y) : PLACE.dino, NEED = 8, m = {title: 'Egzorcyzmy w Nawiedzarce', from: 'Ksiądz proboszcz',
+        brief: 'Z tego domu przy Leśnej coś wyłazi po nocach. Jedź tam i wybij przynajmniej osiem potworów. Bóg zapłać!'};
+      m.steps = [goStep(at, 'Jedź pod Nawiedzarkę', {r: 10, onDone: () => { if (!haunt.active) awaken(); haunt.kills = 0; }}),
+        {text: `Potwory: 0 z ${NEED}`, r: 12, target: () => { const q = monsters.find(z => !z.dead); return q ? [q.x, q.y] : [at.x, at.y]; },
+          check: () => (haunt.kills | 0) >= NEED || (!haunt.active && (haunt.kills | 0) > 0),
+          alt: () => `Potwory: ${haunt.kills | 0} z ${NEED}`}];
+      m.time = 200; return m; },
+    () => { const a = PLACE.paczkomat, m = {title: 'Kukiriniarz', from: 'Sołtys',
+        brief: 'Jakiś kukiriniarz na hulajnodze rozjeżdża ludziom ogródki i ucieka. Złap go – jest szybki, ale ty masz silnik!'};
+      const r = chaseRider('scooter', a, {shirt: '#7ed321', pants: '#2b3a55', hair: '#c9a25a'});
+      m.steps = chaseSteps(m, r, 'kukiriniarza');
+      m.onEnd = () => { r.flee = false; r.mission = false; }; m.time = 110; return m; },
+  ],
+};
 function startMission(b) {
-  const list = MISSIONS[b.k], m = list[prog.done[b.k] % list.length]();
+  const list = prog.goal >= 1 ? MISSIONS[b.k].concat(MISSIONS2[b.k]) : MISSIONS[b.k], m = list[prog.done[b.k] % list.length]();
   Object.assign(m, {k: b.k, booth: b, i: 0, t: m.time});
   mission = m; banner(m.title, `${m.from}: „${m.brief}”`, 6, DIFF[b.k].col);
   [660, 880].forEach((f, i) => beep(f, 0.15, 'square', 0.05, i * 0.15)); mboxT = 0;
 }
 function endMission(ok) {
-  const m = mission; mission = null; m.booth.wait = ok ? 4 : 10;
+  const m = mission; mission = null; m.booth.wait = ok ? 4 : 10; m.onEnd?.();
   if (m.pass && m.pass.car) leaving.push({p: Object.assign(m.pass, {x: m.pass.car.x + 2, y: m.pass.car.y, car: null}), t: 1.5});
   if (ok) {
     const pts = DIFF[m.k].base * prog.mult, a = actor();
@@ -1640,6 +1702,7 @@ function shopAction(act, arg) {
     if (wanted >= 1) { wanted = 0; unseen = 0; hint('Nowy lakier – policja cię nie poznaje!', 2.2); } else hint('Nowy lakier: ' + COLOR_LABEL[arg], 1.6); }
   else if (act === 'tune') { const t = TUNE.find(q => q.k === arg), lv = c.tune?.[arg] | 0; if (lv >= t.max) return; if (!spend(t.cost[lv])) return;
     c.tune = {...(c.tune || {}), [arg]: lv + 1}; refreshSprite(c); hint(t.name + (t.max > 1 ? ' – poziom ' + (lv + 1) : ' zamontowany'), 1.6); }
+  if (!K(c).bonus && !c.cop) { prog.myCar = {color: c.color, tune: c.tune || {}, kind: c.kind || 'car'}; saveProgress(); }
   renderShop();
 }
 function renderShop() {
@@ -1740,6 +1803,192 @@ function drawPickups(visP) {
     ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(p.x + 0.5, p.y + 0.65, 1.2, 0.9, 0, 0, 7); ctx.fill();
     ctx.save(); ctx.translate(p.x, p.y - b); ctx.rotate(Math.sin(now * 0.8 + p.ph) * 0.35); ctx.scale(sc, sc);
     ctx.drawImage(sp.img, -sp.R, -sp.R, 2 * sp.R, 2 * sp.R); ctx.restore();
+  }
+}
+
+// ---------------------------------------------------------------- cyclists and e-scooter riders
+const riders = [];
+const N_BIKES = 7;
+let scooterT = 25;
+function spawnRider(r, near, minD, maxD, anyView = false) {
+  for (let k = 0; k < 80; k++) {
+    const w = walkRoads[Math.floor(Math.random() * walkRoads.length)]; if (!w.r.d && Math.random() < 0.7) continue;
+    const s = Math.random() * w.len, side = Math.random() < 0.5 ? 1 : -1, tmp = {w, s, side};
+    const [x, y] = riderTarget(tmp), d = Math.hypot(x - near.x, y - near.y);
+    if (d < minD || d > maxD || (!anyView && inView(x, y, 8))) continue;
+    if (x < P.minX + 5 || x > P.maxX - 5 || y < P.minY + 5 || y > P.maxY - 5 || collideCircle(x, y, 0.6)) continue;
+    Object.assign(r, tmp, {x, y, vx: 0, vy: 0, dir: side, down: 0, scored: false, gone: false, life: r.kind === 'scooter' ? 80 : 1e9,
+      speed: r.fast || (r.kind === 'scooter' ? 7 + Math.random() * 2 : 4.2 + Math.random() * 1.6)});
+    const [, , ux, uy] = roadAt(w, s); r.h = Math.atan2(uy * r.dir, ux * r.dir);
+    return true;
+  }
+  return false;
+}
+function riderTarget(r) { const [x, y, ux, uy] = roadAt(r.w, r.s), o = Math.max(0.6, r.w.r.w / 2 - 0.7) * r.side; return [x - uy * o, y + ux * o]; }
+function makeRider(kind) {
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  return {kind, x: 0, y: 0, h: 0, vx: 0, vy: 0, walk: Math.random() * 6, down: 0, shirt: pick(SHIRTS), pants: pick(PANTS), hair: pick(HAIR),
+    helmet: kind === 'bike' ? pick(['#e0322a', '#2f6fd6', '#f2c230', '#eeeeea', '#2a2b2e']) : null, frame: pick(['#2f6fd6', '#e0322a', '#2a2b2e', '#2f8f4e', '#c0c0c0'])};
+}
+function setupRiders() { const a = actor(); for (let i = 0; i < N_BIKES; i++) { const r = makeRider('bike'); if (spawnRider(r, a, 30, 300)) riders.push(r); } }
+function stepRiders(dt) {
+  const a = actor();
+  if ((scooterT -= dt) <= 0) {                   // every now and then a couple of e-scooters zip through
+    scooterT = 45 + Math.random() * 50;
+    const n = riders.filter(r => r.kind === 'scooter' && !r.gone).length;
+    for (let i = n; i < Math.min(3, n + 2); i++) { const r = riders.find(q => q.kind === 'scooter' && q.gone) || makeRider('scooter'); if (spawnRider(r, a, 50, 170) && !riders.includes(r)) riders.push(r); }
+  }
+  for (const r of riders) {
+    if (r.gone) continue;
+    if (r.kind === 'scooter' && (r.life -= dt) < 0 && !inView(r.x, r.y, 10)) { r.gone = true; continue; }
+    if (r.down > 0) { r.down -= dt; r.x += r.vx * dt; r.y += r.vy * dt; r.vx *= Math.exp(-dt * 2.5); r.vy *= Math.exp(-dt * 2.5); pedVsStatic(r, 0.5); clampToMap(r, 1);
+      if (r.down <= 0 && r.scored && !r.flee) { if (r.kind === 'scooter') r.gone = true; else spawnRider(r, a, 120, 300); }
+      continue; }
+    // ride along the road edge; dodge cars only at the last moment
+    const sp = r.speed;
+    if (r.flee && (r.flipT = (r.flipT || 0) - dt) <= 0) { const p = actor(), [, , ux, uy] = roadAt(r.w, r.s);   // the chased one turns away from you
+      if ((p.x - r.x) * ux * r.dir + (p.y - r.y) * uy * r.dir > 0 && Math.hypot(p.x - r.x, p.y - r.y) < 30) { r.dir *= -1; r.side = r.dir; r.flipT = 5; } }
+    r.s += r.dir * sp * dt;
+    if (r.s < 0 || r.s > r.w.len) {             // end of the road: carry on along a connecting road if there is one
+      const ex = roadAt(r.w, Math.max(0, Math.min(r.w.len, r.s))); let nxt = null;
+      for (const w of walkRoads) { if (w === r.w) continue; const p = w.r.p;
+        if (Math.hypot(p[0] - ex[0], p[1] - ex[1]) < 3) { nxt = [w, 0, 1]; break; }
+        if (Math.hypot(p[p.length - 2] - ex[0], p[p.length - 1] - ex[1]) < 3) { nxt = [w, w.len, -1]; break; } }
+      if (nxt && Math.random() < 0.85) { [r.w, r.s, r.dir] = nxt; r.side = r.dir; } else { r.dir *= -1; r.side *= -1; r.s = Math.max(0, Math.min(r.w.len, r.s)); }
+    }
+    const [tx, ty] = riderTarget(r), dx = tx - r.x, dy = ty - r.y, d = Math.hypot(dx, dy) || 1;
+    const k = Math.min(1, dt * 4), v = Math.min(sp * 1.3, d * 3);
+    r.vx += (dx / d * v - r.vx) * k; r.vy += (dy / d * v - r.vy) * k;
+    r.x += r.vx * dt; r.y += r.vy * dt;
+    const vv = Math.hypot(r.vx, r.vy); if (vv > 0.3) r.h += angDiff(Math.atan2(r.vy, r.vx), r.h) * Math.min(1, dt * 8);
+    r.walk += vv * dt * 2.2;
+    if (d > 25) { if (r.flee) { r.x = tx; r.y = ty; } else spawnRider(r, a, 120, 300); }
+    pedVsStatic(r, 0.45);
+    const hit = pushOutOfCars(r, 0.55);
+    if (hit && Math.hypot(hit.vx, hit.vy) > 4) {
+      r.down = 3.5; scream(r); r.fall = r.h + (Math.random() < 0.5 ? 1.3 : -1.3);
+      if (isMine(hit) && !r.scored) { r.scored = true; addScore((r.kind === 'scooter' ? 3000 : 2000) * prog.mult, r.x, r.y, r.kind === 'scooter' ? 'Hulajnoga' : 'Rowerzysta'); addWanted(0.5); bump(6); }
+      else if (!isMine(hit)) r.scored = true;
+    }
+  }
+  for (const r of riders) if (!r.gone && r.kind === 'bike' && Math.hypot(r.x - a.x, r.y - a.y) > 320 && !inView(r.x, r.y, 10) && !r.flee) spawnRider(r, a, 80, 260);
+}
+function drawRider(r) {
+  ctx.save(); ctx.translate(r.x, r.y); ctx.scale(1.25, 1.25);
+  if (r.down > 0) {                              // bike on its side, rider next to it
+    ctx.save(); ctx.rotate(r.fall || r.h); drawRide(r, true); ctx.restore();
+    ctx.restore(); const p = {...r, x: r.x + Math.cos(r.h) * 1.1, y: r.y + Math.sin(r.h) * 0.9, down: 1}; drawPerson(p, 1.7); return;
+  }
+  ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(0.12, 0.16, 1.0, 0.35, r.h, 0, 7); ctx.fill();
+  ctx.rotate(r.h); drawRide(r, false);
+  // rider from above
+  const S = 1.7, lean = r.kind === 'bike' ? Math.sin(r.walk) * 0.03 : 0; ctx.scale(S, S);
+  if (r.kind === 'bike') { ctx.fillStyle = r.pants; const l = Math.sin(r.walk * 2) * 0.08;
+    ctx.beginPath(); ctx.roundRect(-0.02 + l, -0.16, 0.18, 0.08, 0.03); ctx.fill(); ctx.beginPath(); ctx.roundRect(-0.02 - l, 0.08, 0.18, 0.08, 0.03); ctx.fill(); }
+  ctx.strokeStyle = '#e8b48c'; ctx.lineWidth = 0.06; ctx.lineCap = 'round';
+  const hx = r.kind === 'bike' ? 0.3 : 0.26;
+  ctx.beginPath(); ctx.moveTo(-0.02, -0.17); ctx.lineTo(hx, -0.2); ctx.moveTo(-0.02, 0.17); ctx.lineTo(hx, 0.2); ctx.stroke();
+  ctx.fillStyle = r.shirt; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 0.03;
+  ctx.beginPath(); ctx.ellipse(r.kind === 'bike' ? -0.06 : 0, lean, 0.14, 0.24, 0, 0, 7); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = r.helmet || r.hair; ctx.beginPath(); ctx.ellipse(r.kind === 'bike' ? 0.02 : 0.03, lean, r.helmet ? 0.13 : 0.11, r.helmet ? 0.11 : 0.11, 0, 0, 7); ctx.fill();
+  if (r.helmet) { ctx.strokeStyle = 'rgba(0,0,0,.4)'; ctx.lineWidth = 0.02; for (const o of [-0.04, 0.04]) { ctx.beginPath(); ctx.moveTo(-0.08, lean + o); ctx.lineTo(0.12, lean + o); ctx.stroke(); } }
+  ctx.restore();
+}
+function drawRide(r, lying) {
+  if (r.kind === 'bike') {
+    ctx.lineCap = 'round'; ctx.strokeStyle = '#151515'; ctx.lineWidth = 0.13;
+    ctx.beginPath(); ctx.moveTo(0.55, 0); ctx.lineTo(1.05, 0); ctx.moveTo(-0.95, 0); ctx.lineTo(-0.45, 0); ctx.stroke();
+    ctx.strokeStyle = r.frame; ctx.lineWidth = 0.09; ctx.beginPath(); ctx.moveTo(-0.7, 0); ctx.lineTo(0.8, 0); ctx.stroke();
+    ctx.strokeStyle = '#333'; ctx.lineWidth = 0.07; ctx.beginPath(); ctx.moveTo(0.55, -0.32); ctx.lineTo(0.55, 0.32); ctx.stroke();
+    if (lying) { ctx.fillStyle = '#222'; ctx.fillRect(-0.25, -0.06, 0.25, 0.12); }
+  } else {
+    ctx.fillStyle = '#1d1d1d'; ctx.beginPath(); ctx.roundRect(-0.55, -0.11, 0.95, 0.22, 0.08); ctx.fill();
+    ctx.fillStyle = '#7ed321'; ctx.fillRect(-0.5, -0.05, 0.85, 0.1);
+    ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(-0.6, 0, 0.1, 0, 7); ctx.arc(0.5, 0, 0.1, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#2a2a2a'; ctx.lineWidth = 0.07; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(0.45, 0); ctx.lineTo(0.5, 0); ctx.moveTo(0.46, -0.3); ctx.lineTo(0.46, 0.3); ctx.stroke();
+    ctx.fillStyle = '#7ed321'; ctx.beginPath(); ctx.arc(0.46, 0, 0.06, 0, 7); ctx.fill();
+  }
+}
+
+// ---------------------------------------------------------------- street names painted on the map, about every 100 m
+let streetLabels = [];
+function setupStreetLabels() {
+  const placed = [];
+  for (const r of roads) {
+    if (!r.n || !r.d) continue;
+    const size = Math.max(1.5, Math.min(2.6, r.w * 0.42)), need = r.n.length * size * 0.55 + 2;
+    let acc = 0, next = 45;
+    for (let i = 0; i + 3 < r.p.length; i += 2) {
+      const x1 = r.p[i], y1 = r.p[i + 1], x2 = r.p[i + 2], y2 = r.p[i + 3], l = Math.hypot(x2 - x1, y2 - y1);
+      while (next <= acc + l) {
+        const t = (next - acc) / l, x = x1 + (x2 - x1) * t, y = y1 + (y2 - y1) * t;
+        if (l >= need && t * l > need / 2 - 1 && (1 - t) * l > need / 2 - 1 && !placed.some(q => q.n === r.n && Math.hypot(q.x - x, q.y - y) < 80)
+          && x > P.minX && x < P.maxX && y > P.minY && y < P.maxY) {
+          let a = Math.atan2(y2 - y1, x2 - x1); if (a > Math.PI / 2) a -= Math.PI; if (a < -Math.PI / 2) a += Math.PI;
+          const L0 = {x, y, a, n: r.n, size}; placed.push(L0); streetLabels.push(L0); next += 100;
+        } else next += 12;
+      }
+      acc += l;
+    }
+  }
+}
+function drawStreetLabels(visP) {
+  if (cam.z < 3.2) return;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (const L of streetLabels) { if (!visP(L.x, L.y)) continue;
+    ctx.save(); ctx.translate(L.x, L.y); ctx.rotate(L.a); ctx.scale(L.size / 30, L.size / 30); ctx.font = '700 30px Barlow, sans-serif';
+    ctx.fillStyle = 'rgba(255,255,255,.4)'; ctx.fillText(L.n, 0, 0); ctx.restore(); }
+}
+
+// ---------------------------------------------------------------- fences and benches
+function placeFurniture() {
+  seed = 2468;
+  const free = (x, y, r) => x > P.minX + 3 && x < P.maxX - 3 && y > P.minY + 3 && y < P.maxY - 3 && !collideCircle(x, y, r) && postFree(x, y, r) && !(yard && inPoly(yard.p, x, y));
+  // benches by the church, the shop, the bus stops, the school and the community hall
+  const anchors = [...M.stops.map(([x, y]) => [x, y])];
+  for (const lb of ['Kościół', 'Dino', 'Szkoła Podstawowa', 'Świetlica Wiejska', 'Przedszkole']) { const b = buildings.find(q => q.lb === lb); if (b) anchors.push(b.roof.cx); }
+  for (const [ax, ay] of anchors) {
+    const p = nearestRoadPoint(ax, ay); if (!p) continue;
+    const dx = ax - p.x, dy = ay - p.y, d = Math.hypot(dx, dy) || 1, ux = Math.cos(p.h), uy = Math.sin(p.h);
+    for (const along of [3, -3, 7, -7]) { const off = p.s.r.w / 2 + 2.2, x = p.x + dx / d * off + ux * along, y = p.y + dy / d * off + uy * along;
+      if (surfaceAt(x, y) === 'water' || !free(x, y, 0.9)) continue;
+      addPost({x, y, r: 0.45, bench: true, ang: p.h + (((-uy) * dx + ux * dy) > 0 ? 0 : Math.PI)}); break; }
+  }
+  // garden fences along the street in front of some houses, with a gap for the gate
+  const FENCES = [['#8a5a32', '#5e3b1e', 'wood'], ['#9a6a3a', '#6b4421', 'wood'], ['#7c838a', '#4d5359', 'metal'], ['#e8e4da', '#a9a49a', 'wood']];
+  for (const b of buildings) {
+    if (b.k !== 'house' || rnd() > 0.5) continue;
+    const [hx, hy] = b.roof.cx, p = nearestRoadPoint(hx, hy); if (!p || !p.s.r.d) continue;
+    const dx = hx - p.x, dy = hy - p.y, d = Math.hypot(dx, dy); if (d < 6 || d > 26) continue;
+    const ux = Math.cos(p.h), uy = Math.sin(p.h), nx = dx / d, ny = dy / d, off = p.s.r.w / 2 + 2.3;
+    const half = Math.max(5, Math.min(11, Math.hypot(b.bb[2] - b.bb[0], b.bb[3] - b.bb[1]) * 0.45)), style = FENCES[Math.floor(rnd() * FENCES.length)];
+    const gate = (rnd() - 0.5) * half;
+    for (let t = -half; t <= half; t += 1) {
+      if (Math.abs(t - gate) < 1.8) continue;
+      const x = p.x + nx * off + ux * t, y = p.y + ny * off + uy * t, s = surfaceAt(x, y);
+      if (s === 'paved' || s === 'water' || s === 'track' || !free(x, y, 0.3)) continue;
+      addPost({x, y, r: 0.15, fence: true, ang: p.h, col: style[0], dark: style[1], style: style[2]});
+    }
+  }
+}
+function drawFurniture(vp) {
+  for (const p of vp) {
+    if (p.fence) {
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.ang + (p.broken ? 0.5 : 0));
+      if (p.broken) { ctx.fillStyle = p.col; ctx.globalAlpha = 0.7; ctx.fillRect(-0.5, -0.05, 1.0, 0.12); ctx.fillRect(-0.4, 0.15, 0.8, 0.08); ctx.globalAlpha = 1; ctx.restore(); continue; }
+      ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(-0.5 + 0.12, 0.12, 1.0, 0.16);
+      if (p.style === 'metal') { ctx.strokeStyle = p.col; ctx.lineWidth = 0.05; ctx.beginPath(); ctx.moveTo(-0.5, 0); ctx.lineTo(0.5, 0); ctx.stroke();
+        ctx.fillStyle = p.dark; ctx.fillRect(-0.07, -0.07, 0.14, 0.14); }
+      else { ctx.fillStyle = p.col; ctx.fillRect(-0.5, -0.08, 1.0, 0.16); ctx.fillStyle = p.dark; for (const o of [-0.38, -0.13, 0.12, 0.37]) ctx.fillRect(o - 0.04, -0.07, 0.08, 0.14); }
+      ctx.restore();
+    } else if (p.bench) {
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.ang + (p.broken ? 0.7 : 0));
+      ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.fillRect(-0.85 + 0.15, -0.25 + 0.2, 1.7, 0.6);
+      ctx.fillStyle = '#3a3a3a'; ctx.fillRect(-0.8, -0.28, 0.12, 0.6); ctx.fillRect(0.68, -0.28, 0.12, 0.6);
+      ctx.fillStyle = '#9a6a3a'; for (const y of [-0.22, -0.06, 0.1]) ctx.fillRect(-0.85, y, 1.7, 0.12);
+      ctx.fillStyle = '#7a5028'; ctx.fillRect(-0.85, 0.24, 1.7, 0.1);
+      ctx.restore();
+    }
   }
 }
 
@@ -1980,6 +2229,7 @@ function explode(x, y, R, owner, byPlayer) {
     if (n.kid) { n.panic = 3; n.fleeH = Math.atan2(uy, ux); return; }
     if (!(n.down > 0)) scream(n); n.down = 4.5; n.vx = ux * 9; n.vy = uy * 9; };
   for (const n of npcs) knock(n); for (const n of locals) knock(n);
+  for (const r of riders) if (!r.gone && Math.hypot(r.x - x, r.y - y) < R * 0.85 && !(r.down > 0)) { knock(r); r.down = 3.5; r.fall = r.h + 1.3; if (byPlayer && !r.scored) { r.scored = true; addScore((r.kind === 'scooter' ? 3000 : 2000) * prog.mult, r.x, r.y, r.kind === 'scooter' ? 'Hulajnoga' : 'Rowerzysta'); } }
   if (player.mode === 'foot' && Math.hypot(ped.x - x, ped.y - y) < R * 0.85) { const d = Math.hypot(ped.x - x, ped.y - y) || 1; scream(ped); ped.down = 2.5; ped.vx = (ped.x - x) / d * 8; ped.vy = (ped.y - y) / d * 8; }
   for (const p of postsNear(x, y)) if (!p.booth && !p.statue && !p.hauntSign && Math.hypot(p.x - x, p.y - y) < R * 0.6) { if (p.lamp && !p.broken) { p.broken = true; p.fall = Math.atan2(p.y - y, p.x - x); } else if (p.tree) { p.broken = p.gone = true; } }
 }
@@ -2248,6 +2498,7 @@ function killMonster(m, byPlayer) {
   decals.push({x: m.x, y: m.y, r: 0.9 + Math.random() * 0.5, a: Math.random() * 6.28, slime: true}); if (decals.length > 90) decals.shift();
   for (let i = 0; i < 8; i++) { const a = Math.random() * 6.28, s = 2 + Math.random() * 4;
     fx.push({x: m.x, y: m.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, t: 0, T: 0.6 + Math.random() * 0.4, r0: 0.25, r1: 0.6, col: m.k === 'blob' ? '120,220,60' : '150,90,200', a: 0.8}); }
+  if (byPlayer) haunt.kills = (haunt.kills | 0) + 1;
   if (byPlayer) addScore(MONSTER[m.k].pts * prog.mult, m.x, m.y, MONSTER[m.k].name[0].toUpperCase() + MONSTER[m.k].name.slice(1));
   scream({x: m.x, y: m.y, zombie: true, screamAt: 0});
 }
@@ -2723,6 +2974,7 @@ function draw() {
   ctx.stroke(); ctx.lineCap = 'round';
   for (const [x, y] of M.stops) if (visP(x, y)) { ctx.fillStyle = '#ffcf1a'; ctx.strokeStyle = '#000'; ctx.lineWidth = 0.2; ctx.fillRect(x - 0.9, y - 0.9, 1.8, 1.8); ctx.strokeRect(x - 0.9, y - 0.9, 1.8, 1.8); }
   for (const l of M.landmarks || []) if (l.k === 'statue' && visP(l.x, l.y)) drawStatue(l);
+  drawStreetLabels(visP);
   const vp = posts.filter(p => !p.gone && visP(p.x, p.y));
   // knocked-over lamps lie on the ground
   ctx.lineWidth = 0.22; ctx.strokeStyle = '#4b4f55';
@@ -2736,6 +2988,7 @@ function draw() {
   ctx.fillStyle = 'rgba(0,0,0,.24)';                                             // tree shadows
   for (const p of vp) if (p.tree) { ctx.beginPath(); ctx.arc(p.x + p.R * 0.45, p.y + p.R * 0.55, p.R * 0.95, 0, 7); ctx.fill(); }
   for (const p of vp) if (p.junk && !p.baked) drawJunk(p, ctx);
+  drawFurniture(vp);
   drawPickups(visP); drawMissionWorld(); drawDoorMarks();
   for (const b of vb) b.destroyed ? drawRubble(b) : drawRoof(b);
   if (yard && vis(yard.bb)) drawSign();
@@ -2743,6 +2996,7 @@ function draw() {
   drawBonusMarks();
   drawLocalsUnder(visP);
   for (const n of npcs) if (visP(n.x, n.y)) drawPerson(n, 1.7);
+  for (const r of riders) if (!r.gone && visP(r.x, r.y)) drawRider(r);
   for (const n of locals) if (!n.gone && visP(n.x, n.y)) drawPerson(n, n.S);
   if (player.mode === 'foot') drawPerson(ped, 1.8);
   drawLocalsOver(visP);
@@ -2883,7 +3137,7 @@ function frame(t) {
   cam.x += (tx - cam.x) * follow; cam.y += (ty - cam.y) * follow;
   const active = keys.up || keys.down || keys.left || keys.right || joy.on || speed > (foot ? 0.8 : 2);
   if (active && !pinch.on) cam.user += (1 - cam.user) * Math.min(1, dt * 2.5);        // moving: back to the default view
-  const tz = (foot ? Math.min(32, baseZoom() * 2.6) : baseZoom() * (1 - 0.38 * Math.min(speed / 30, 1)) * (K(player.car).fly ? 0.72 : K(player.car).bonus ? 0.82 : 1)) * cam.user;
+  const tz = (foot ? Math.min(32, baseZoom() * 2.6) : baseZoom() * (1 - 0.38 * Math.min(speed / 30, 1)) * (K(player.car).bonus ? 1 : 1 + 0.35 * (1 - Math.min(speed / 10, 1))) * (K(player.car).fly ? 0.72 : K(player.car).bonus ? 0.82 : 1)) * cam.user;
   cam.z += (tz - cam.z) * Math.min(1, dt * (pinch.on || zoomT > 0 ? 12 : 2)); zoomT -= dt;
   cam.shake *= Math.exp(-dt * 8);
   draw(); updateHud(dt); updateMissionHud(dt); updatePoliceHud(); updateArmyHud(); engineSound();
@@ -2951,29 +3205,35 @@ $('bSnd').addEventListener('click', toggleSound);
 $('bRes').addEventListener('click', () => { cam.px = cam.py = 0; respawn(); });
 function start() { $('start').classList.add('hide'); running = true; if (!ac) startAudio(); else ac.resume?.(); hint(isTouch ? 'WYSIĄDŹ – wyjście z auta' : 'E – wysiądź z auta', 3); }
 $('go').addEventListener('click', start);
+$('newgame').addEventListener('click', () => {
+  if (!confirm('Zacząć od nowa? Punkty, misje, rozdziały i tuning zostaną skasowane.')) return;
+  try { localStorage.removeItem('ciechow-save'); } catch (e) {} location.reload();
+});
 
 // ---------------------------------------------------------------- boot
 const hot = window.claude?.hot;
 hot?.snapshot?.(() => ({v: 3, mode: player.mode, car: [player.car.x, player.car.y, player.car.h], ped: [ped.x, ped.y, ped.h]}));
 function boot(saved) {
   resize(); makePatterns();
-  fetch('map.json?v=0.13').then(r => r.json()).then(m => {
+  fetch('map.json?v=0.14').then(r => r.json()).then(m => {
     prepare(m); buildGraph(); prepWalkRoads(); buildWorkshop(); setupMissions();
     const p = nearestRoadPoint(150, -520);
     cars.push(makeCar(p.x, p.y, p.h, 0));
     placeParkedCars(10, p.x, p.y);
-    placeProps(); clearPostsUnderCars(); placePickups(); setupLocals(); setupHaunt();
+    placeProps(); placeFurniture(); clearPostsUnderCars(); placePickups(); setupLocals(); setupHaunt(); setupStreetLabels();
     player.car = player.last = cars[0];
+    if (prog.myCar) { const m = prog.myCar, c0 = cars[0]; if (KINDS[m.kind] && !KINDS[m.kind].bonus) c0.kind = m.kind; c0.color = m.color | 0; c0.tune = {...(m.tune || {})}; refreshSprite(c0); }
     if (saved?.v === 3) { [cars[0].x, cars[0].y, cars[0].h] = saved.car; [ped.x, ped.y, ped.h] = saved.ped; player.mode = saved.mode === 'foot' ? 'foot' : 'car'; }
     const a = actor(); cam.x = a.x; cam.y = a.y; cam.z = baseZoom(); W = innerWidth; H = innerHeight;
     seed = 4242;
     for (let i = 0; i < N_TRAFFIC; i++) { const c = makeCar(0, 0, 0, 2 + (i * 3) % 8, ['bus', 'truck', 'sport', 'suv', 'car', 'car', 'sport', 'car', 'suv', 'car'][i % 10]); if (spawnTraffic(c, a, 40, 400)) cars.push(c); }
     for (let i = 0; i < N_NPC; i++) { const n = makeNpc(); if (spawnNpc(n, a, 15, 220)) npcs.push(n); }
+    setupRiders();
     setMode();
     const go = $('go'); go.disabled = false; go.textContent = 'Jedź!'; go.focus();
     requestAnimationFrame(frame);
   }).catch(e => { console.error(e); $('go').textContent = 'Nie udało się wczytać mapy'; });
 }
 hot?.ready ? hot.ready(d => boot(d)) : boot(hot?.data ?? {});
-window.__game = {haunt, monsters, awaken, KINDS, spawnBonus, explode, get bonusVeh() { return bonusVeh; }, get jets() { return jets; }, makeCar, joy, drunks, get clock() { return clock; }, set clock(v) { clock = v; }, isNight, locals, balls, get zombie() { return zombie; }, cars, npcs, posts, pickups, police, addWanted, get wanted() { return wanted; }, damage, booths, prog, get mission() { return mission; }, startMission, PLACE, wrecks, get yard() { return yard; }, ped, player, keys, cam, respawn, toggleVehicle, G, get __labels() { return labels; }};
+window.__game = {shopAction, riders, streetLabels: () => streetLabels, haunt, monsters, awaken, KINDS, spawnBonus, explode, get bonusVeh() { return bonusVeh; }, get jets() { return jets; }, makeCar, joy, drunks, get clock() { return clock; }, set clock(v) { clock = v; }, isNight, locals, balls, get zombie() { return zombie; }, cars, npcs, posts, pickups, police, addWanted, get wanted() { return wanted; }, damage, booths, prog, get mission() { return mission; }, startMission, PLACE, wrecks, get yard() { return yard; }, ped, player, keys, cam, respawn, toggleVehicle, G, get __labels() { return labels; }};
 }

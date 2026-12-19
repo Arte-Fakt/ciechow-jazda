@@ -8,7 +8,20 @@ wygenerowana automatycznie z danych [OpenStreetMap](https://www.openstreetmap.or
 
 ![Podgląd mapy z zaznaczonym obszarem grywalnym](map/ciechow_preview.png)
 
-## Co jest w wersji 0.13 – Nawiedzarka
+## Co jest w wersji 0.14 – rowery, ulice i rozdział 2
+
+- **Rowerzyści** jeżdżą skrajem dróg, a co jakiś czas przemykają **kukiriniarze** na elektrycznych hulajnogach. Potrącenie: rowerzysta 2000 pkt, hulajnoga 3000 pkt (× mnożnik).
+- **Nazwy ulic** półprzezroczyście na jezdni, mniej więcej co 100 m, jak na mapach.
+- **Płoty** przed częścią domów (drewniane, metalowe, białe) i **ławki** przy kościele, Dino, szkole, świetlicy i przystankach. Auto rozwala je przy szybszej jeździe.
+- Gdy jedziesz wolno albo stoisz, widok się **przybliża**.
+- Przycisk **Nowa gra** na ekranie startowym kasuje zapisany postęp.
+- Kolor i tuning auta z warsztatu Grzechu **zostają po odświeżeniu strony**.
+- **Rozdział 2** zaczyna się po pierwszym celu (100 000 pkt). Budki dają nowe zlecenia od mieszkańców:
+  - zielona: ksiądz na kolędę, pan Zdzisiu spod Dino do domu;
+  - żółta: pościg za złodziejem torebki na rowerze, szkolny autobus spod świetlicy pod szkołę;
+  - czerwona: egzorcyzmy w Nawiedzarce (8 potworów), pościg za kukiriniarzem.
+
+## Wersja 0.13 – Nawiedzarka
 - Przy samotnym domu na wschód od skrzyżowania (ul. Leśna) stoi wbita tablica **NAWIEDZARKA**, a na mapie jest podpis.
 - Kiedy podjedziesz, mniej więcej **raz na 5 odwiedzin** dom się budzi: świeci na fioletowo i wyłazi z niego 14 potworów. Są wśród nich zombiaki czołgające się po ziemi, dwugłowe węże, zielone gluty i wielkie pająki. Wszystkie pełzną w twoją stronę. Przy innych odwiedzinach jest cisza, czasem coś skrzypnie albo w oknie mignie cień.
 - Potwory zabijasz, rozjeżdżając je albo ostrzeliwując z pojazdów bonusowych. Za każdego są punkty (1500–2500 × mnożnik).
