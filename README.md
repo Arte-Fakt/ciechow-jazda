@@ -8,14 +8,18 @@ wygenerowana automatycznie z danych [OpenStreetMap](https://www.openstreetmap.or
 
 ![Podgląd mapy z zaznaczonym obszarem grywalnym](map/ciechow_preview.png)
 
-## Co jest w wersji 0.2
+## Co jest w wersji 0.3
 
-- **nowość:** wysiadanie z auta, chodzenie i bieganie ludzikiem, wsiadanie do innych aut,
-- **nowość:** 11 zaparkowanych aut w różnych kolorach rozstawionych po wsi (zaznaczone na minimapie),
+- **nowość:** ruch uliczny – 10 aut jeździ po wsi prawym pasem, zwalnia na zakrętach i hamuje przed przeszkodami,
+- **nowość:** przechodnie spacerują poboczami, uskakują przed pędzącym autem, a potrąceni przewracają się i uciekają,
+- **nowość:** ok. 870 drzew (ogrody, aleja wzdłuż głównej drogi) i ok. 100 latarni – latarnię można przewrócić,
+- **nowość:** można przejąć jadące auto – kierowca wyskakuje i ucieka,
+- wysiadanie z auta, chodzenie i bieganie ludzikiem, wsiadanie do innych aut,
+- 11 zaparkowanych aut w różnych kolorach (zaznaczone na minimapie),
 - jazda autem po całej wsi (obszar grywalny ok. 1,7 × 2,4 km, razem z Buczkami),
 - różna przyczepność na asfalcie, drodze polnej, trawie, polu i w lesie,
 - poślizg i hamulec ręczny, ślady opon,
-- kolizje z budynkami i granica mapy,
+- kolizje z budynkami, drzewami, autami i granica mapy,
 - nazwa ulicy, po której jedziesz, licznik km/h i minimapa,
 - sterowanie klawiaturą albo przyciskami na ekranie telefonu,
 - prosty dźwięk silnika.
@@ -37,7 +41,8 @@ wygenerowana automatycznie z danych [OpenStreetMap](https://www.openstreetmap.or
 
 ## Plany
 
-- przechodnie i ruch uliczny,
+- płoty, ławki i inne drobne obiekty,
+- noc i światła latarni,
 - misje.
 
 ## Struktura repozytorium

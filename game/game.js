@@ -125,7 +125,10 @@ const CAR_L = 4.4, CAR_W = 1.9, SPR = 40;
 const CAR_COLORS = [['#e0322a', '#9c1712', '#c8261f'], ['#2f6fd6', '#173f86', '#2a62bd'], ['#eeeeea', '#a9a9a4', '#dcdcd6'],
   ['#f2c230', '#a8800f', '#ddb02a'], ['#2f8f4e', '#185a2e', '#287f44'], ['#2a2b2e', '#0d0d0f', '#35363a'],
   ['#a7adb4', '#6c7178', '#979da4'], ['#e46f1f', '#97430c', '#cf641a'], ['#7b3fa0', '#4a2063', '#6d378f']];
-function makeCarSprite([mid, edge, roof]) {
+const spriteCache = {};
+function makeCarSprite(ci) {
+  if (spriteCache[ci]) return spriteCache[ci];
+  const [mid, edge, roof] = CAR_COLORS[ci % CAR_COLORS.length];
   const c = document.createElement('canvas'); c.width = CAR_L * SPR; c.height = CAR_W * SPR;
   const g = c.getContext('2d'); g.scale(SPR, SPR);
   const rr = (x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
@@ -139,24 +142,30 @@ function makeCarSprite([mid, edge, roof]) {
   g.fillStyle = '#fff6c8'; rr(4.1, 0.2, 0.22, 0.38, 0.08); g.fill(); rr(4.1, 1.32, 0.22, 0.38, 0.08); g.fill();
   g.fillStyle = '#6d0d0a'; rr(0.06, 0.22, 0.16, 0.36, 0.06); g.fill(); rr(0.06, 1.32, 0.16, 0.36, 0.06); g.fill();
   g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(3.4, 0.2, 0.05, 1.5);
-  return c;
+  return spriteCache[ci] = c;
 }
 
 // ---------------------------------------------------------------- state
-const cars = [];
+let seed = 12345; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const cars = [], npcs = [], posts = [];
 function makeCar(x, y, h, color) {
   return {x, y, h, vx: 0, vy: 0, steer: 0, braking: false, reverse: false, vf: 0, lw: null, color,
-    sprite: makeCarSprite(CAR_COLORS[color % CAR_COLORS.length])}; }
-const ped = {x: 0, y: 0, h: 0, vx: 0, vy: 0, walk: 0};
+    sprite: makeCarSprite(color), ai: null, inp: {up: 0, down: 0, left: 0, right: 0, hand: 0}}; }
+const SHIRTS = ['#e0322a', '#2f6fd6', '#f2c230', '#2f8f4e', '#eeeeea', '#e46f1f', '#7b3fa0', '#1fa3a3', '#d65aa0', '#555'];
+const PANTS = ['#2b3a55', '#3b3b3b', '#5a4632', '#24304a', '#6b6b6b'];
+const HAIR = ['#4a2f1d', '#1d1510', '#c9a25a', '#8a5a2b', '#b0b0b0'];
+const ped = {x: 0, y: 0, h: 0, vx: 0, vy: 0, walk: 0, shirt: '#e0322a', pants: '#2b3a55', hair: '#4a2f1d', down: 0};
 const player = {mode: 'car', car: null, last: null};       // mode: 'car' | 'foot'
 const cam = {x: 0, y: 0, z: 8, shake: 0};
 const keys = {up: 0, down: 0, left: 0, right: 0, hand: 0, run: 0};
 const joy = {x: 0, y: 0, on: false};
 const NO_INPUT = {up: 0, down: 0, left: 0, right: 0, hand: 0};
-let skids = [], streetTimer = 0, running = false, sound = true, hintMsg = '', hintTimer = 0;
+let skids = [], streetTimer = 0, running = false, sound = true, hintMsg = '', hintTimer = 0, worldTimer = 0;
 const PED_R = 0.35, ENTER_DIST = 3.6, EXIT_MAX_SPEED = 2.5;
+const N_TRAFFIC = 10, N_NPC = 28;
 
 const actor = () => player.mode === 'car' ? player.car : ped;
+const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 
 function nearestRoadPoint(x, y, drivableOnly = true) {
   let best = null, bd = 1e18;
@@ -194,6 +203,12 @@ function collideCircle(cx, cy, r) {   // push vector out of buildings, or null
   }
   return hit ? [px, py] : null;
 }
+// trees and lamp posts: circles in their own grid
+const pGrid = new Map();
+function addPost(p) { posts.push(p); addGrid(pGrid, [p.x - p.r - 1.5, p.y - p.r - 1.5, p.x + p.r + 1.5, p.y + p.r + 1.5], p); }
+const postsNear = (x, y) => pGrid.get(key(Math.floor(x / CELL), Math.floor(y / CELL))) || [];
+function postFree(x, y, d) { for (const p of postsNear(x, y)) if (Math.hypot(p.x - x, p.y - y) < d + p.r) return false; return true; }
+
 const carCircles = c => { const fx = Math.cos(c.h), fy = Math.sin(c.h);
   return [-1.4, 0, 1.4].map(o => [c.x + fx * o, c.y + fy * o]); };
 function clampToMap(o, m) {
@@ -202,8 +217,10 @@ function clampToMap(o, m) {
   if (o.y < P.minY + m) { o.y = P.minY + m; if (o.vy < 0) o.vy *= -0.3; }
   if (o.y > P.maxY - m) { o.y = P.maxY - m; if (o.vy > 0) o.vy *= -0.3; }
 }
+const isMine = c => c === player.car && player.mode === 'car';
+function hitFx(c, strength) { if (isMine(c)) { cam.shake = Math.max(cam.shake, Math.min(strength * 0.12, 1.4)); if (strength > 3.5) bump(strength); } }
 function carVsBuildings(c) {
-  const fx = Math.cos(c.h), fy = Math.sin(c.h), mine = c === player.car && player.mode === 'car';
+  const fx = Math.cos(c.h), fy = Math.sin(c.h);
   for (let it = 0; it < 2; it++) for (const o of [-1.45, 0, 1.45]) for (const side of [-0.45, 0.45]) {
     const cx = c.x + fx * o - fy * side, cy = c.y + fy * o + fx * side;
     const push = collideCircle(cx, cy, 0.55); if (!push) continue;
@@ -211,9 +228,18 @@ function carVsBuildings(c) {
     const nx = push[0] / l, ny = push[1] / l;
     c.x += push[0]; c.y += push[1];
     const vn = c.vx * nx + c.vy * ny;
-    if (vn < 0) { c.vx -= 1.3 * vn * nx; c.vy -= 1.3 * vn * ny; c.vx *= .92; c.vy *= .92;
-      if (mine) { cam.shake = Math.max(cam.shake, Math.min(-vn * 0.12, 1.4)); if (-vn > 4) bump(-vn); }
+    if (vn < 0) { c.vx -= 1.3 * vn * nx; c.vy -= 1.3 * vn * ny; c.vx *= .92; c.vy *= .92; hitFx(c, -vn);
       c.h += (o > 0 ? 1 : -1) * Math.sign(fx * -ny + fy * nx) * Math.min(-vn, 15) * 0.004; }
+  }
+  // trees and lamps
+  for (const [cx, cy] of carCircles(c)) for (const p of postsNear(cx, cy)) {
+    if (p.broken) continue;
+    const dx = cx - p.x, dy = cy - p.y, d = Math.hypot(dx, dy), R = 0.95 + p.r;
+    if (d >= R || d < 1e-6) continue;
+    const nx = dx / d, ny = dy / d, vn = c.vx * nx + c.vy * ny, sp = Math.hypot(c.vx, c.vy);
+    if (p.lamp && sp > 5) { p.broken = true; p.fall = Math.atan2(c.vy, c.vx); c.vx *= 0.8; c.vy *= 0.8; hitFx(c, sp * 0.4); continue; }
+    c.x += nx * (R - d); c.y += ny * (R - d);
+    if (vn < 0) { c.vx -= 1.3 * vn * nx; c.vy -= 1.3 * vn * ny; c.vx *= .9; c.vy *= .9; hitFx(c, -vn); }
   }
   clampToMap(c, 1.6);
 }
@@ -228,28 +254,36 @@ function carVsCar(a, b) {
     const vrel = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
     if (vrel < 0) { const j = -1.3 * vrel / 2; a.vx += j * nx; a.vy += j * ny; b.vx -= j * nx; b.vy -= j * ny;
       a.h += (Math.random() - .5) * Math.min(-vrel, 12) * 0.01;
-      if (player.mode === 'car' && (a === player.car || b === player.car)) {
-        cam.shake = Math.max(cam.shake, Math.min(-vrel * 0.12, 1.4)); if (-vrel > 3) bump(-vrel); } }
+      hitFx(a, -vrel); hitFx(b, -vrel);
+      for (const c of [a, b]) if (c.ai && -vrel > 3) c.ai.angry = 3; }
   }
 }
-function pedVsWorld() {
-  for (let it = 0; it < 2; it++) {
-    const push = collideCircle(ped.x, ped.y, PED_R);
-    if (push) { ped.x += push[0]; ped.y += push[1]; }
-    for (const c of cars) {
-      if (Math.abs(c.x - ped.x) > 4 || Math.abs(c.y - ped.y) > 4) continue;
-      for (const [cx, cy] of carCircles(c)) {
-        const dx = ped.x - cx, dy = ped.y - cy, d = Math.hypot(dx, dy);
-        if (d < 0.95 + PED_R && d > 1e-6) { const k = (0.95 + PED_R - d) / d; ped.x += dx * k; ped.y += dy * k;
-          const cv = Math.hypot(c.vx, c.vy); if (cv > 3) { ped.vx += dx / d * cv * 0.6; ped.vy += dy / d * cv * 0.6; } }
-      }
+function pushOutOfCars(p, r) {           // p: any pedestrian; returns the car that hit it hard, if any
+  let hitBy = null;
+  for (const c of cars) {
+    if (Math.abs(c.x - p.x) > 4 || Math.abs(c.y - p.y) > 4) continue;
+    for (const [cx, cy] of carCircles(c)) {
+      const dx = p.x - cx, dy = p.y - cy, d = Math.hypot(dx, dy);
+      if (d < 0.95 + r && d > 1e-6) { const k = (0.95 + r - d) / d; p.x += dx * k; p.y += dy * k;
+        const cv = Math.hypot(c.vx, c.vy); if (cv > 3) { p.vx += dx / d * cv * 0.6 + c.vx * 0.5; p.vy += dy / d * cv * 0.6 + c.vy * 0.5; hitBy = c; } }
     }
   }
-  clampToMap(ped, 0.5);
+  return hitBy;
+}
+function pedVsStatic(p, r) {
+  const push = collideCircle(p.x, p.y, r);
+  if (push) { p.x += push[0]; p.y += push[1]; }
+  for (const q of postsNear(p.x, p.y)) { if (q.broken) continue;
+    const dx = p.x - q.x, dy = p.y - q.y, d = Math.hypot(dx, dy);
+    if (d < r + q.r && d > 1e-6) { const k = (r + q.r - d) / d; p.x += dx * k; p.y += dy * k; } }
+}
+function pedVsPed(a, b) {
+  const dx = a.x - b.x, dy = a.y - b.y, d = Math.hypot(dx, dy);
+  if (d < 2 * PED_R && d > 1e-6) { const k = (2 * PED_R - d) / d / 2; a.x += dx * k; a.y += dy * k; b.x -= dx * k; b.y -= dy * k; }
 }
 function freeSpot(x, y) {
   if (x < P.minX + 1 || x > P.maxX - 1 || y < P.minY + 1 || y > P.maxY - 1) return false;
-  if (collideCircle(x, y, PED_R + 0.05)) return false;
+  if (collideCircle(x, y, PED_R + 0.05) || !postFree(x, y, PED_R)) return false;
   for (const c of cars) for (const [cx, cy] of carCircles(c)) if (Math.hypot(x - cx, y - cy) < 0.95 + PED_R) return false;
   return true;
 }
@@ -262,10 +296,10 @@ function stepCar(c, inp, dt) {
   const S = SURF[surfaceAt(c.x, c.y)];
   const thr = inp.up, brk = inp.down, hb = inp.hand;
   c.braking = false;
-  if (thr) { if (vf < -0.5) { vf = Math.min(0, vf + 14 * dt); c.braking = true; }
-             else vf += 8.5 * S.acc * Math.max(0, 1 - Math.max(vf, 0) / 42) * dt; }
-  if (brk) { if (vf > 0.5) { vf = Math.max(0, vf - 15 * S.brake * dt); c.braking = true; }
-             else if (vf > -10) vf -= 5 * S.acc * dt; }
+  if (thr) { if (vf < -0.5) { vf = Math.min(0, vf + 14 * thr * dt); c.braking = true; }
+             else vf += 8.5 * thr * S.acc * Math.max(0, 1 - Math.max(vf, 0) / 42) * dt; }
+  if (brk) { if (vf > 0.5) { vf = Math.max(0, vf - 15 * brk * S.brake * dt); c.braking = true; }
+             else if (vf > -10) vf -= 5 * brk * S.acc * dt; }
   if (!thr && !brk) vf -= Math.sign(vf) * Math.min(Math.abs(vf), (inp === NO_INPUT ? 3 : 1.1) * dt);
   vf -= vf * S.drag * dt + 0.0024 * vf * Math.abs(vf) * dt;
   let grip = S.grip;
@@ -280,7 +314,7 @@ function stepCar(c, inp, dt) {
   c.reverse = vf < -0.3 && inp !== NO_INPUT;
   carVsBuildings(c);
   // skid marks from the rear wheels
-  const slide = Math.abs(vr) > 2.4 && sp > 3, lock = c.braking && sp > 7;
+  const slide = Math.abs(vr) > 2.4 && sp > 3, lock = c.braking && sp > 7 && brk > 0.8;
   const nfx = Math.cos(c.h), nfy = Math.sin(c.h);
   const w = [[-1.35, -0.75], [-1.35, 0.75]].map(([o, s]) => [c.x + nfx * o - nfy * s, c.y + nfy * o + nfx * s]);
   if ((slide || lock || (hb && sp > 3)) && c.lw) {
@@ -291,6 +325,9 @@ function stepCar(c, inp, dt) {
   return vf;
 }
 function stepPed(dt) {
+  if (ped.down > 0) {                       // knocked over by a car
+    ped.down -= dt; ped.x += ped.vx * dt; ped.y += ped.vy * dt; ped.vx *= Math.exp(-dt * 3); ped.vy *= Math.exp(-dt * 3);
+    pedVsStatic(ped, PED_R); clampToMap(ped, 0.5); return; }
   let ix = keys.right - keys.left, iy = keys.down - keys.up, run = keys.run;
   if (joy.on) { ix = joy.x; iy = joy.y; run = Math.hypot(ix, iy) > 0.85; }
   const m = Math.hypot(ix, iy); if (m > 1) { ix /= m; iy /= m; }
@@ -300,17 +337,230 @@ function stepPed(dt) {
   ped.vx += (ix * sp - ped.vx) * k; ped.vy += (iy * sp - ped.vy) * k;
   ped.x += ped.vx * dt; ped.y += ped.vy * dt;
   const v = Math.hypot(ped.vx, ped.vy);
-  if (m > 0.1) { let d = Math.atan2(iy, ix) - ped.h; d = Math.atan2(Math.sin(d), Math.cos(d)); ped.h += d * Math.min(1, dt * 14); }
+  if (m > 0.1) ped.h += angDiff(Math.atan2(iy, ix), ped.h) * Math.min(1, dt * 14);
   ped.walk += v * dt * 3.2;
-  pedVsWorld();
+  pedVsStatic(ped, PED_R);
+  const hit = pushOutOfCars(ped, PED_R);
+  if (hit && Math.hypot(hit.vx, hit.vy) > 7) { ped.down = 2.2; hint('Auć!', 1.5); }
+  for (const n of npcs) pedVsPed(ped, n);
+  clampToMap(ped, 0.5);
 }
 function step(dt) {
   for (const c of cars) {
-    const driving = player.mode === 'car' && c === player.car;
-    if (driving || c.vx || c.vy) stepCar(c, driving ? keys : NO_INPUT, dt);
+    if (player.mode === 'car' && c === player.car) stepCar(c, keys, dt);
+    else if (c.ai) { aiDrive(c, dt); stepCar(c, c.inp, dt); }
+    else if (c.vx || c.vy) stepCar(c, NO_INPUT, dt);
   }
   for (let i = 0; i < cars.length; i++) for (let j = i + 1; j < cars.length; j++) carVsCar(cars[i], cars[j]);
+  for (const n of npcs) stepNpc(n, dt);
   if (player.mode === 'foot') stepPed(dt);
+}
+
+// ---------------------------------------------------------------- road graph + traffic AI
+const TRAFFIC = new Set(['tertiary', 'unclassified', 'residential', 'living_street']);
+const G = {nodes: [], adj: [], edges: []};
+function buildGraph() {
+  const idx = new Map();
+  const nid = (x, y) => { const k = x + ',' + y; let i = idx.get(k);
+    if (i === undefined) { i = G.nodes.length; G.nodes.push({x, y}); G.adj.push([]); idx.set(k, i); } return i; };
+  const inside = (x, y) => x > P.minX + 8 && x < P.maxX - 8 && y > P.minY + 8 && y < P.maxY - 8;
+  for (const r of roads) { if (!TRAFFIC.has(r.c)) continue;
+    for (let i = 0; i + 3 < r.p.length; i += 2) {
+      const x1 = r.p[i], y1 = r.p[i + 1], x2 = r.p[i + 2], y2 = r.p[i + 3];
+      if (!inside(x1, y1) || !inside(x2, y2) || (x1 === x2 && y1 === y2)) continue;
+      const a = nid(x1, y1), b = nid(x2, y2), e = {r};
+      G.adj[a].push({to: b, e}); G.adj[b].push({to: a, e}); G.edges.push([a, b, r]); } }
+}
+const laneOff = r => Math.min(r.w / 4, 1.7);
+function edgeGeom(a, b) {
+  const A = G.nodes[a], B = G.nodes[b], dx = B.x - A.x, dy = B.y - A.y, len = Math.hypot(dx, dy) || 1e-6;
+  return {A, B, ux: dx / len, uy: dy / len, len};
+}
+function edgeRoad(a, b) { for (const n of G.adj[a]) if (n.to === b) return n.e.r; return null; }
+function lanePoint(a, b, t) {     // t in metres from a, on the right-hand lane
+  const g = edgeGeom(a, b), r = edgeRoad(a, b), o = r ? laneOff(r) : 1.4;
+  return [g.A.x + g.ux * t - g.uy * o, g.A.y + g.uy * t + g.ux * o];
+}
+function chooseNext(a, b) {
+  const opts = G.adj[b].filter(n => n.to !== a);
+  if (!opts.length) return a;                                   // dead end: U-turn
+  const g = edgeGeom(a, b);                                     // prefer going roughly straight
+  const w = opts.map(n => { const h = edgeGeom(b, n.to); return 0.35 + Math.max(0, g.ux * h.ux + g.uy * h.uy); });
+  let s = Math.random() * w.reduce((p, q) => p + q, 0);
+  for (let i = 0; i < opts.length; i++) if ((s -= w[i]) <= 0) return opts[i].to;
+  return opts[opts.length - 1].to;
+}
+function speedFor(r) { return r.c === 'tertiary' ? 13.5 : r.c === 'living_street' ? 6 : 9.5; }
+function aiDrive(c, dt) {
+  const ai = c.ai, inp = c.inp;
+  let g = edgeGeom(ai.a, ai.b);
+  let t = (c.x - g.A.x) * g.ux + (c.y - g.A.y) * g.uy;
+  if (t > g.len - 1.5) { ai.a = ai.b; ai.b = ai.next; ai.next = chooseNext(ai.a, ai.b); g = edgeGeom(ai.a, ai.b); t = (c.x - g.A.x) * g.ux + (c.y - g.A.y) * g.uy; }
+  const sp = Math.hypot(c.vx, c.vy), L = 4.5 + sp * 0.45, rem = g.len - t;
+  const tp = L < rem ? lanePoint(ai.a, ai.b, t + L) : lanePoint(ai.b, ai.next, Math.min(L - rem, edgeGeom(ai.b, ai.next).len));
+  // lost the lane (pushed away)? snap to the nearest edge
+  const lp = lanePoint(ai.a, ai.b, Math.max(0, Math.min(g.len, t)));
+  if (Math.hypot(lp[0] - c.x, lp[1] - c.y) > 14) { snapToGraph(c); return; }
+  // target speed: road, corners, obstacles
+  const r = edgeRoad(ai.a, ai.b) || {c: 'residential'};
+  let vt = speedFor(r);
+  const h2 = edgeGeom(ai.b, ai.next), turn = Math.acos(Math.max(-1, Math.min(1, g.ux * h2.ux + g.uy * h2.uy)));
+  if (rem < 18) vt = Math.min(vt, turn > 2.5 ? 3 : turn > 1.1 ? 4.5 : turn > 0.5 ? 7 : vt);
+  const fx = Math.cos(c.h), fy = Math.sin(c.h);
+  const look = 5 + sp * 1.3;
+  const check = (ox, oy, rad) => { const dx = ox - c.x, dy = oy - c.y, al = dx * fx + dy * fy, lat = Math.abs(-dx * fy + dy * fx);
+    if (al > 0 && al < look && lat < rad) vt = Math.min(vt, Math.max(0, (al - 4.2) * 0.9)); };
+  if (!(ai.ignore > 0)) {
+    for (const o of cars) if (o !== c && Math.abs(o.x - c.x) < 30 && Math.abs(o.y - c.y) < 30) check(o.x, o.y, 2.0);
+    for (const n of npcs) if (!n.down && Math.abs(n.x - c.x) < 25 && Math.abs(n.y - c.y) < 25) check(n.x, n.y, 1.6);
+    if (player.mode === 'foot') check(ped.x, ped.y, 1.8);
+  }
+  if (ai.angry > 0) { ai.angry -= dt; vt = Math.min(vt, 2); }
+  // stuck: wait, then push through; if still stuck, back up
+  if (vt > 1 && sp < 0.6) ai.stuck += dt; else if (sp > 2) ai.stuck = 0;
+  if (ai.stuck > 4 && !(ai.ignore > 0)) ai.ignore = 2.5;
+  if (ai.ignore > 0) ai.ignore -= dt;
+  if (ai.stuck > 7) { ai.rev = 1.6; ai.stuck = 0; }
+  const want = Math.atan2(tp[1] - c.y, tp[0] - c.x), d = angDiff(want, c.h);
+  if (ai.rev > 0) { ai.rev -= dt; inp.up = 0; inp.down = 1; inp.right = d > 0 ? -1 : 1; inp.left = 0; return; }
+  inp.left = 0; inp.right = Math.max(-1, Math.min(1, d * 2.4)); inp.hand = 0;
+  const vf = c.vx * fx + c.vy * fy;
+  if (vf < vt - 0.4) { inp.up = Math.min(1, (vt - vf) * 0.6 + 0.15); inp.down = 0; }
+  else if (vf > vt + 0.4) { inp.up = 0; inp.down = Math.min(1, (vf - vt) * 0.35 + (vt < 0.5 ? 0.5 : 0)); }
+  else { inp.up = 0.12; inp.down = 0; }
+}
+function snapToGraph(c) {
+  let best = null, bd = 1e18;
+  for (const [a, b] of G.edges) { const A = G.nodes[a], B = G.nodes[b];
+    const [x, y] = closestOnSeg(c.x, c.y, A.x, A.y, B.x, B.y), d = (x - c.x) ** 2 + (y - c.y) ** 2;
+    if (d < bd) { bd = d; best = [a, b]; } }
+  if (!best) return;
+  let [a, b] = best; const g = edgeGeom(a, b);
+  if (Math.cos(c.h) * g.ux + Math.sin(c.h) * g.uy < 0) [a, b] = [b, a];
+  c.ai = {a, b, next: chooseNext(a, b), stuck: 0, ignore: 0, rev: 0, angry: 0};
+}
+function spawnTraffic(car, near, minD, maxD) {     // put a car on a random lane, out of sight
+  for (let k = 0; k < 60; k++) {
+    const [a0, b0] = G.edges[Math.floor(rnd() * G.edges.length)];
+    const [a, b] = rnd() < 0.5 ? [a0, b0] : [b0, a0];
+    const g = edgeGeom(a, b); if (g.len < 6) continue;
+    const [x, y] = lanePoint(a, b, g.len * 0.5), d = Math.hypot(x - near.x, y - near.y);
+    if (d < minD || d > maxD || inView(x, y, 12)) continue;
+    if (cars.some(o => o !== car && Math.hypot(o.x - x, o.y - y) < 14)) continue;
+    Object.assign(car, {x, y, h: Math.atan2(g.uy, g.ux), vx: g.ux * 5, vy: g.uy * 5, steer: 0, lw: null,
+      ai: {a, b, next: chooseNext(a, b), stuck: 0, ignore: 0, rev: 0, angry: 0}});
+    return true;
+  }
+  return false;
+}
+
+// ---------------------------------------------------------------- pedestrians (NPC)
+const WALK_ROADS = new Set(['residential', 'living_street', 'tertiary', 'service', 'unclassified', 'footway', 'path']);
+let walkRoads = [];
+function prepWalkRoads() {
+  walkRoads = roads.filter(r => WALK_ROADS.has(r.c)).map(r => { const cum = [0];
+    for (let i = 2; i < r.p.length; i += 2) cum.push(cum[cum.length - 1] + Math.hypot(r.p[i] - r.p[i - 2], r.p[i + 1] - r.p[i - 1]));
+    return {r, cum, len: cum[cum.length - 1]}; }).filter(w => w.len > 20);
+}
+function roadAt(w, s) {           // point + unit direction at distance s along a road
+  s = Math.max(0, Math.min(w.len - 1e-3, s)); let i = 1; while (w.cum[i] < s) i++;
+  const p = w.r.p, x1 = p[i * 2 - 2], y1 = p[i * 2 - 1], x2 = p[i * 2], y2 = p[i * 2 + 1], l = w.cum[i] - w.cum[i - 1] || 1e-6, t = (s - w.cum[i - 1]) / l;
+  return [x1 + (x2 - x1) * t, y1 + (y2 - y1) * t, (x2 - x1) / l, (y2 - y1) / l];
+}
+function walkTarget(n) {
+  const [x, y, ux, uy] = roadAt(n.w, n.s), o = (n.w.r.w / 2 + 1.1) * n.side;
+  return [x - uy * o, y + ux * o];
+}
+const builtUp = (x, y) => !!bGrid.get(key(Math.floor(x / CELL), Math.floor(y / CELL)));
+function spawnNpc(n, near, minD, maxD) {
+  for (let k = 0; k < 80; k++) {
+    const w = walkRoads[Math.floor(rnd() * walkRoads.length)], s = rnd() * w.len;
+    const tmp = {w, s, side: rnd() < 0.5 ? 1 : -1}, [x, y] = walkTarget(tmp), d = Math.hypot(x - near.x, y - near.y);
+    if (d < minD || d > maxD || inView(x, y, 6) || !builtUp(x, y)) continue;
+    if (x < P.minX + 5 || x > P.maxX - 5 || y < P.minY + 5 || y > P.maxY - 5) continue;
+    if (collideCircle(x, y, PED_R + 0.2) || !postFree(x, y, PED_R + 0.2) || surfaceAt(x, y) === 'water') continue;
+    Object.assign(n, tmp, {x, y, vx: 0, vy: 0, h: 0, dir: rnd() < 0.5 ? 1 : -1, speed: 1.1 + rnd() * 0.6, down: 0, panic: 0, pause: 0});
+    return true;
+  }
+  return false;
+}
+function makeNpc() {
+  const pick = a => a[Math.floor(rnd() * a.length)];
+  return {x: 0, y: 0, h: 0, vx: 0, vy: 0, walk: rnd() * 6, shirt: pick(SHIRTS), pants: pick(PANTS), hair: pick(HAIR), down: 0, panic: 0, pause: 0};
+}
+function stepNpc(n, dt) {
+  if (n.down > 0) {
+    n.down -= dt; n.x += n.vx * dt; n.y += n.vy * dt; n.vx *= Math.exp(-dt * 3); n.vy *= Math.exp(-dt * 3);
+    pedVsStatic(n, PED_R); clampToMap(n, 0.5);
+    if (n.down <= 0) { n.panic = 4; n.fleeH = Math.random() * 6.28; }
+    return; }
+  let tx, ty, sp;
+  // dodge cars that come at speed
+  for (const c of cars) { const cs = Math.hypot(c.vx, c.vy); if (cs < 6) continue;
+    const dx = n.x - c.x, dy = n.y - c.y; if (Math.abs(dx) > 20 || Math.abs(dy) > 20) continue;
+    const al = (dx * c.vx + dy * c.vy) / cs, lat = (-dx * c.vy + dy * c.vx) / cs;
+    if (al > 0 && al < cs * 1.3 && Math.abs(lat) < 2.6 && !(n.panic > 0.6)) { n.panic = 1.4; n.fleeH = Math.atan2(c.vy, c.vx) + (lat >= 0 ? 1.4 : -1.4); } }
+  if (n.panic > 0) {
+    n.panic -= dt; sp = 4.6; tx = n.x + Math.cos(n.fleeH) * 5; ty = n.y + Math.sin(n.fleeH) * 5;
+    if (n.panic <= 0) {                     // back to walking: continue from the nearest point of its road
+      let bs = 0, bd = 1e9; for (let s = 0; s < n.w.len; s += 3) { const [x, y] = roadAt(n.w, s), d = Math.hypot(x - n.x, y - n.y); if (d < bd) { bd = d; bs = s; } }
+      n.s = bs; if (bd > 40) spawnNpc(n, actor(), 70, 220); }
+  } else if (n.pause > 0) { n.pause -= dt; tx = n.x; ty = n.y; sp = 0; }
+  else {
+    n.s += n.dir * n.speed * dt;
+    if (n.s < 0 || n.s > n.w.len) { n.dir *= -1; n.s = Math.max(0, Math.min(n.w.len, n.s)); if (Math.random() < 0.5) n.side *= -1; }
+    if (Math.random() < dt * 0.03) n.pause = 1 + Math.random() * 3;
+    [tx, ty] = walkTarget(n); sp = n.speed;
+  }
+  const dx = tx - n.x, dy = ty - n.y, d = Math.hypot(dx, dy);
+  const wantX = d > 0.05 ? dx / d * Math.min(sp * (n.panic > 0 ? 1 : 1.6), d * 3) : 0, wantY = d > 0.05 ? dy / d * Math.min(sp * (n.panic > 0 ? 1 : 1.6), d * 3) : 0;
+  const k = Math.min(1, dt * 8); n.vx += (wantX - n.vx) * k; n.vy += (wantY - n.vy) * k;
+  n.x += n.vx * dt; n.y += n.vy * dt;
+  const v = Math.hypot(n.vx, n.vy); if (v > 0.2) n.h += angDiff(Math.atan2(n.vy, n.vx), n.h) * Math.min(1, dt * 10);
+  n.walk += v * dt * 3.2;
+  pedVsStatic(n, PED_R);
+  const hit = pushOutOfCars(n, PED_R);
+  if (hit && Math.hypot(hit.vx, hit.vy) > 4) { n.down = 3.5; if (isMine(hit)) bump(6); }
+  clampToMap(n, 0.5);
+}
+
+// ---------------------------------------------------------------- props: trees and street lamps
+function placeProps() {
+  seed = 777;
+  const ok = (x, y, r) => x > P.minX + 3 && x < P.maxX - 3 && y > P.minY + 3 && y < P.maxY - 3 && !collideCircle(x, y, r) && postFree(x, y, r);
+  const clearOfRoads = (x, y, r) => { for (let a = 0; a < 6.28; a += 1.05) { const s = surfaceAt(x + Math.cos(a) * r, y + Math.sin(a) * r); if (s === 'paved' || s === 'track' || s === 'water') return false; } return surfaceAt(x, y) !== 'paved' && surfaceAt(x, y) !== 'track'; };
+  // street lamps along village roads
+  for (const r of roads) { if (!['residential', 'tertiary', 'living_street', 'unclassified'].includes(r.c)) continue;
+    let acc = 10, side = 1;
+    for (let i = 0; i + 3 < r.p.length; i += 2) {
+      const x1 = r.p[i], y1 = r.p[i + 1], x2 = r.p[i + 2], y2 = r.p[i + 3], l = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / l, uy = (y2 - y1) / l;
+      for (let t = acc; t < l; t += 38) {
+        const o = (r.w / 2 + 0.8) * side, x = x1 + ux * t - uy * o, y = y1 + uy * t + ux * o;
+        side = -side;
+        if (!builtUp(x, y) || !ok(x, y, 1.2)) continue;
+        if ((sGrid.get(key(Math.floor(x / CELL), Math.floor(y / CELL))) || []).some(s => s.r !== r && s.r.d &&
+          Math.hypot(...((q) => [q[0] - x, q[1] - y])(closestOnSeg(x, y, s.x1, s.y1, s.x2, s.y2))) < s.r.w / 2 + 0.6)) continue;
+        addPost({x, y, r: 0.18, lamp: true, ang: Math.atan2(y1 + uy * t - y, x1 + ux * t - x), broken: false});
+      }
+      acc = (acc - l) % 38; if (acc < 0) acc += 38;
+    } }
+  // avenue trees along the main road outside the village
+  for (const r of roads) { if (r.c !== 'tertiary') continue;
+    for (let i = 0; i + 3 < r.p.length; i += 2) {
+      const x1 = r.p[i], y1 = r.p[i + 1], x2 = r.p[i + 2], y2 = r.p[i + 3], l = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / l, uy = (y2 - y1) / l;
+      for (let t = 4; t < l; t += 13) for (const side of [-1, 1]) {
+        const o = (r.w / 2 + 2.6) * side, x = x1 + ux * t - uy * o, y = y1 + uy * t + ux * o;
+        if (builtUp(x, y) || !ok(x, y, 2) || !clearOfRoads(x, y, 1.2)) continue;
+        addPost({x, y, r: 0.45, tree: true, R: 2.6 + rnd() * 0.9, tone: rnd()});
+      } } }
+  // garden and roadside trees in the village, a few in meadows
+  for (let k = 0; k < 14000; k++) {
+    const x = P.minX + rnd() * (P.maxX - P.minX), y = P.minY + rnd() * (P.maxY - P.minY);
+    const s = surfaceAt(x, y); if (s !== 'grass') continue;
+    const village = builtUp(x, y); if (rnd() > (village ? 0.55 : 0.035)) continue;
+    if (!ok(x, y, 2.2) || !clearOfRoads(x, y, 2.4)) continue;
+    addPost({x, y, r: 0.4, tree: true, R: 1.8 + rnd() * 1.8, tone: rnd()});
+  }
 }
 
 // ---------------------------------------------------------------- enter / exit
@@ -320,34 +570,43 @@ function nearestEnterable() {
   return best;
 }
 function hint(msg, t = 2.2) { hintMsg = msg; hintTimer = t; }
+function doorSpot(c) {
+  const fx = Math.cos(c.h), fy = Math.sin(c.h);
+  for (const [o, s] of [[-0.3, -1.55], [-0.3, 1.55], [3.0, 0], [-3.0, 0], [0.8, -1.7], [0.8, 1.7]]) {   // [forward, right]; driver door = left
+    const x = c.x + fx * o - fy * s, y = c.y + fy * o + fx * s;
+    if (freeSpot(x, y)) return [x, y];
+  }
+  return null;
+}
 function toggleVehicle() {
   if (!running) return;
   if (player.mode === 'car') {
     const c = player.car;
     if (Math.hypot(c.vx, c.vy) > EXIT_MAX_SPEED) { hint('Zwolnij, żeby wysiąść'); return; }
-    const fx = Math.cos(c.h), fy = Math.sin(c.h);
-    const tries = [[-0.3, -1.55], [-0.3, 1.55], [3.0, 0], [-3.0, 0], [0.8, -1.7], [0.8, 1.7]];   // [forward, right]; driver door = left
-    for (const [o, s] of tries) {
-      const x = c.x + fx * o - fy * s, y = c.y + fy * o + fx * s;
-      if (freeSpot(x, y)) {
-        Object.assign(ped, {x, y, vx: 0, vy: 0, h: Math.atan2(y - c.y, x - c.x)});
-        player.mode = 'foot'; player.last = c; c.braking = c.reverse = false; c.steer = 0; setMode(); return; }
-    }
-    hint('Nie ma miejsca, żeby wysiąść');
+    const spot = doorSpot(c); if (!spot) { hint('Nie ma miejsca, żeby wysiąść'); return; }
+    Object.assign(ped, {x: spot[0], y: spot[1], vx: 0, vy: 0, down: 0, h: Math.atan2(spot[1] - c.y, spot[0] - c.x)});
+    player.mode = 'foot'; player.last = c; c.braking = c.reverse = false; c.steer = 0; setMode();
   } else {
+    if (ped.down > 0) return;
     const c = nearestEnterable();
     if (!c) { hint('Podejdź bliżej do auta'); return; }
+    if (c.ai) {                                   // the driver jumps out and runs away
+      const spot = doorSpot(c), n = npcs.find(q => !inView(q.x, q.y, 0)) || null;
+      if (spot && n) { Object.assign(n, {x: spot[0], y: spot[1], vx: 0, vy: 0, down: 0, panic: 4, fleeH: Math.atan2(spot[1] - c.y, spot[0] - c.x)}); }
+      c.ai = null; c.inp = {up: 0, down: 0, left: 0, right: 0, hand: 0};
+      player.mode = 'car'; player.car = c; player.last = c; c.lw = null; setMode(); hint('Kierowca uciekł!', 1.8); return;
+    }
     player.mode = 'car'; player.car = c; player.last = c; c.lw = null; setMode();
   }
 }
 
 // ---------------------------------------------------------------- parked cars
 function placeParkedCars(n, avoidX, avoidY) {
-  let seed = 12345; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  seed = 12345;
   const pool = segs.filter(s => ['residential', 'living_street', 'tertiary', 'service'].includes(s.r.c) &&
     Math.hypot(s.x2 - s.x1, s.y2 - s.y1) > 14);
-  let color = 1;
-  for (let tries = 0; tries < 4000 && cars.length < n + 1; tries++) {
+  let color = 1; const first = cars.length;
+  for (let tries = 0; tries < 4000 && cars.length < first + n; tries++) {
     const s = pool[Math.floor(rnd() * pool.length)], t = 0.2 + rnd() * 0.6;
     const len = Math.hypot(s.x2 - s.x1, s.y2 - s.y1), dx = (s.x2 - s.x1) / len, dy = (s.y2 - s.y1) / len;
     const side = rnd() < 0.5 ? 1 : -1, off = s.r.w / 2 + 1.15;
@@ -367,6 +626,19 @@ function placeParkedCars(n, avoidX, avoidY) {
     const x = s0.x + fx * d, y = s0.y + fy * d, c = makeCar(x, y, s0.h, 1);
     if (!carCircles(c).some(([cx, cy]) => collideCircle(cx, cy, 1.1))) { cars.push(c); break; }
   }
+}
+function clearPostsUnderCars() {          // never start with a lamp or tree inside a parked car
+  for (const c of cars) for (const [cx, cy] of carCircles(c)) for (const p of postsNear(cx, cy))
+    if (Math.hypot(p.x - cx, p.y - cy) < 1.2 + p.r) p.broken = p.tree ? (p.gone = true) : true;
+}
+
+// ---------------------------------------------------------------- keep life around the player
+function inView(x, y, m) { const z = cam.z || 8;
+  return Math.abs(x - cam.x) < W / 2 / z + m && Math.abs(y - cam.y) < H / 2 / z + m; }
+function recycleWorld() {
+  const a = actor();
+  for (const c of cars) if (c.ai && !isMine(c) && Math.hypot(c.x - a.x, c.y - a.y) > 420 && !inView(c.x, c.y, 20)) spawnTraffic(c, a, 120, 320);
+  for (const n of npcs) if (Math.hypot(n.x - a.x, n.y - a.y) > 260 && !inView(n.x, n.y, 10)) spawnNpc(n, a, 60, 200);
 }
 
 // ---------------------------------------------------------------- audio
@@ -407,26 +679,34 @@ function drawCar(c) {
   if (c.braking || c.reverse) { ctx.fillStyle = c.reverse && !c.braking ? '#fff' : '#ff2a1a';
     ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 8;
     ctx.fillRect(-CAR_L / 2 + 0.05, -0.72, 0.18, 0.36); ctx.fillRect(-CAR_L / 2 + 0.05, 0.36, 0.18, 0.36); ctx.shadowBlur = 0; }
+  if (c.ai) { ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.arc(0.55, -0.38, 0.22, 0, 7); ctx.fill(); }   // driver's head
   ctx.restore();
 }
-function drawPed() {
-  const sw = Math.sin(ped.walk), moving = Math.hypot(ped.vx, ped.vy) > 0.2, S = 1.8;   // drawn 1.8x larger, like classic top-down games
-  ctx.save(); ctx.translate(ped.x, ped.y);
+function drawPerson(p, S) {
+  ctx.save(); ctx.translate(p.x, p.y);
+  if (p.down > 0) {                                                               // lying on the ground
+    ctx.rotate(p.h + 1.2); ctx.scale(S, S);
+    ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(0.06, 0.08, 0.5, 0.22, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = p.pants; ctx.beginPath(); ctx.roundRect(-0.5, -0.12, 0.35, 0.24, 0.08); ctx.fill();
+    ctx.fillStyle = p.shirt; ctx.beginPath(); ctx.roundRect(-0.18, -0.16, 0.42, 0.32, 0.1); ctx.fill();
+    ctx.fillStyle = p.hair; ctx.beginPath(); ctx.arc(0.33, 0, 0.11, 0, 7); ctx.fill();
+    ctx.restore(); return; }
+  const moving = Math.hypot(p.vx, p.vy) > 0.2, leg = moving ? Math.sin(p.walk) * 0.22 : 0;
   ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(0.12, 0.16, 0.3 * S, 0.3 * S, 0, 0, 7); ctx.fill();
-  ctx.rotate(ped.h); ctx.scale(S, S);
-  const leg = moving ? sw * 0.22 : 0;
-  ctx.fillStyle = '#2b3a55';                                                      // legs (jeans)
+  ctx.rotate(p.h); ctx.scale(S, S);
+  ctx.fillStyle = p.pants;
   ctx.beginPath(); ctx.roundRect(-0.07 + leg, -0.17, 0.2, 0.11, 0.05); ctx.fill();
   ctx.beginPath(); ctx.roundRect(-0.07 - leg, 0.06, 0.2, 0.11, 0.05); ctx.fill();
-  ctx.fillStyle = '#e8b48c';                                                      // arms swing opposite
+  ctx.fillStyle = '#e8b48c';
   ctx.beginPath(); ctx.arc(-leg * 0.8, -0.27, 0.06, 0, 7); ctx.fill();
   ctx.beginPath(); ctx.arc(leg * 0.8, 0.27, 0.06, 0, 7); ctx.fill();
-  ctx.fillStyle = '#e0322a'; ctx.strokeStyle = '#3a0705'; ctx.lineWidth = 0.03;  // shirt / shoulders
+  ctx.fillStyle = p.shirt; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 0.03;
   ctx.beginPath(); ctx.ellipse(0, 0, 0.14, 0.25, 0, 0, 7); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#4a2f1d'; ctx.beginPath(); ctx.arc(0.01, 0, 0.11, 0, 7); ctx.fill();   // head (hair)
-  ctx.fillStyle = '#e8b48c'; ctx.beginPath(); ctx.arc(0.07, 0, 0.05, 0, 7); ctx.fill();   // face
+  ctx.fillStyle = p.hair; ctx.beginPath(); ctx.arc(0.01, 0, 0.11, 0, 7); ctx.fill();
+  ctx.fillStyle = '#e8b48c'; ctx.beginPath(); ctx.arc(0.07, 0, 0.05, 0, 7); ctx.fill();
   ctx.restore();
 }
+const TREE_DARK = ['#2f5a26', '#355f2a', '#3b6a2c', '#466f2a'], TREE_LIGHT = ['#4f8a3a', '#57923f', '#63a043', '#78a83f'];
 function draw() {
   const z = cam.z, sx = (Math.random() - .5) * cam.shake * 6, sy = (Math.random() - .5) * cam.shake * 6;
   ctx.setTransform(DPR * z, 0, 0, DPR * z, DPR * (W / 2 - cam.x * z + sx), DPR * (H / 2 - cam.y * z + sy));
@@ -451,18 +731,38 @@ function draw() {
   for (const s of skids) if (visP(s[0], s[1])) { ctx.moveTo(s[0], s[1]); ctx.lineTo(s[2], s[3]); }
   ctx.stroke(); ctx.lineCap = 'round';
   for (const [x, y] of M.stops) if (visP(x, y)) { ctx.fillStyle = '#ffcf1a'; ctx.strokeStyle = '#000'; ctx.lineWidth = 0.2; ctx.fillRect(x - 0.9, y - 0.9, 1.8, 1.8); ctx.strokeRect(x - 0.9, y - 0.9, 1.8, 1.8); }
+  const vp = posts.filter(p => !p.gone && visP(p.x, p.y));
+  // knocked-over lamps lie on the ground
+  ctx.lineWidth = 0.22; ctx.strokeStyle = '#4b4f55';
+  for (const p of vp) if (p.lamp && p.broken) { ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + Math.cos(p.fall) * 5, p.y + Math.sin(p.fall) * 5); ctx.stroke(); }
   const vc = cars.filter(c => visP(c.x, c.y));
   ctx.fillStyle = 'rgba(0,0,0,.32)';
   for (const c of vc) { ctx.save(); ctx.translate(c.x + 0.55, c.y + 0.7); ctx.rotate(c.h); ctx.beginPath(); ctx.roundRect(-CAR_L / 2, -CAR_W / 2, CAR_L, CAR_W, 0.5); ctx.fill(); ctx.restore(); }
   const vb = buildings.filter(b => vis(b.bb));
   ctx.fillStyle = 'rgba(0,0,0,.3)'; for (const b of vb) ctx.fill(b.shadow);
+  ctx.fillStyle = 'rgba(0,0,0,.24)';                                             // tree shadows
+  for (const p of vp) if (p.tree) { ctx.beginPath(); ctx.arc(p.x + p.R * 0.45, p.y + p.R * 0.55, p.R * 0.95, 0, 7); ctx.fill(); }
   ctx.lineWidth = 0.25; ctx.strokeStyle = '#231d18';
   for (const b of vb) { ctx.fillStyle = ROOF[b.t] || ROOF.yes; ctx.fill(b.path); ctx.stroke(b.path); }
   for (const c of vc) drawCar(c);
+  for (const n of npcs) if (visP(n.x, n.y)) drawPerson(n, 1.7);
+  if (player.mode === 'foot') drawPerson(ped, 1.8);
+  // lamp posts (seen from above: pole cap + arm with the lamp over the road)
+  for (const p of vp) if (p.lamp && !p.broken) {
+    ctx.strokeStyle = '#3c4046'; ctx.lineWidth = 0.2; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + Math.cos(p.ang) * 1.3, p.y + Math.sin(p.ang) * 1.3); ctx.stroke();
+    ctx.fillStyle = '#2a2d31'; ctx.beginPath(); ctx.arc(p.x, p.y, 0.32, 0, 7); ctx.fill();
+    ctx.fillStyle = '#f3efd2'; ctx.strokeStyle = '#2a2d31'; ctx.lineWidth = 0.08; ctx.beginPath(); ctx.ellipse(p.x + Math.cos(p.ang) * 1.5, p.y + Math.sin(p.ang) * 1.5, 0.5, 0.26, p.ang, 0, 7); ctx.fill(); ctx.stroke();
+  }
+  // tree crowns on top of everything
+  for (const p of vp) if (p.tree) {
+    const i = Math.floor(p.tone * 4);
+    ctx.fillStyle = TREE_DARK[i]; ctx.beginPath(); ctx.arc(p.x, p.y, p.R, 0, 7); ctx.fill();
+    ctx.fillStyle = TREE_LIGHT[i]; ctx.beginPath(); ctx.arc(p.x - p.R * 0.22, p.y - p.R * 0.25, p.R * 0.62, 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.beginPath(); ctx.arc(p.x - p.R * 0.35, p.y - p.R * 0.38, p.R * 0.28, 0, 7); ctx.fill();
+  }
   if (player.mode === 'foot') {
-    drawPed();
     const c = nearestEnterable();
-    if (c) {                                                                      // bouncing marker over the car you can enter
+    if (c && ped.down <= 0) {                                                    // bouncing marker over the car you can enter
       const b = Math.sin(performance.now() / 160) * 0.35;
       ctx.save(); ctx.translate(c.x, c.y - 3.2 + b);
       ctx.fillStyle = '#ffcf1a'; ctx.strokeStyle = '#000'; ctx.lineWidth = 0.18;
@@ -502,8 +802,8 @@ function drawMinimap() {
   if (!miniOn || !miniImg) return;
   mctx.setTransform(1, 0, 0, 1, 0, 0); mctx.drawImage(miniImg, 0, 0);
   const k = miniScale * DPR, a = actor();
-  for (const c of cars) {                     // parked cars as dots, your last car highlighted
-    if (player.mode === 'car' && c === player.car) continue;
+  for (const c of cars) {                     // free cars as dots, your last car highlighted
+    if ((player.mode === 'car' && c === player.car) || c.ai) continue;
     const mine = c === player.last;
     mctx.fillStyle = mine ? '#ff3b30' : '#f4f4f0'; mctx.strokeStyle = '#000'; mctx.lineWidth = DPR;
     mctx.beginPath(); mctx.arc((c.x - P.minX) * k, (c.y - P.minY) * k, (mine ? 3.4 : 2.2) * DPR, 0, 7); mctx.fill(); mctx.stroke();
@@ -521,7 +821,8 @@ function updateHud(dt) {
   if (player.mode === 'car') speedEl.firstChild.nodeValue = Math.round(Math.abs(player.car.vf) * 3.6);
   let h = '';
   if ((hintTimer -= dt) > 0) h = hintMsg;
-  else if (running && player.mode === 'foot' && nearestEnterable()) h = isTouch ? 'Dotknij WSIĄDŹ' : 'E – wsiądź';
+  else if (running && player.mode === 'foot' && ped.down <= 0) { const c = nearestEnterable();
+    if (c) h = (isTouch ? 'Dotknij WSIĄDŹ' : 'E – wsiądź') + (c.ai ? ' (zabierz auto)' : ''); }
   if (hintEl.textContent !== h) { hintEl.textContent = h; hintEl.hidden = !h; }
   if ((streetTimer -= dt) > 0) return; streetTimer = 0.25;
   let best = null, bd = 1e9;
@@ -545,14 +846,15 @@ function setMode() {
   for (const k in keys) keys[k] = 0;
   joy.on = false; joy.x = joy.y = 0; $('knob').style.transform = '';
   for (const el of document.querySelectorAll('.tb.on')) el.classList.remove('on');
-  streetTimer = 0; hintTimer = 0;
+  streetTimer = 0; hintTimer = Math.min(hintTimer, 0.01);
 }
 
 // ---------------------------------------------------------------- loop
 let last = 0, acc = 0;
 function frame(t) {
   const dt = Math.min(0.05, (t - last) / 1000 || 0); last = t;
-  if (running) { acc += dt; while (acc >= 1 / 120) { step(1 / 120); acc -= 1 / 120; } }
+  if (running) { acc += dt; while (acc >= 1 / 120) { step(1 / 120); acc -= 1 / 120; }
+    if ((worldTimer -= dt) <= 0) { worldTimer = 1; recycleWorld(); } }
   const a = actor(), foot = player.mode === 'foot';
   const speed = Math.hypot(a.vx, a.vy);
   const look = foot ? 0.25 : Math.min(1, speed / 25) * 0.9;
@@ -614,27 +916,26 @@ $('go').addEventListener('click', start);
 
 // ---------------------------------------------------------------- boot
 const hot = window.claude?.hot;
-hot?.snapshot?.(() => ({v: 2, mode: player.mode, ci: cars.indexOf(player.car), li: cars.indexOf(player.last),
-  cars: cars.map(c => [c.x, c.y, c.h]), ped: [ped.x, ped.y, ped.h]}));
+hot?.snapshot?.(() => ({v: 3, mode: player.mode, car: [player.car.x, player.car.y, player.car.h], ped: [ped.x, ped.y, ped.h]}));
 function boot(saved) {
   resize(); makePatterns();
-  fetch('map.json?v=0.2.1').then(r => r.json()).then(m => {
-    prepare(m);
+  fetch('map.json?v=0.3').then(r => r.json()).then(m => {
+    prepare(m); buildGraph(); prepWalkRoads();
     const p = nearestRoadPoint(150, -520);
     cars.push(makeCar(p.x, p.y, p.h, 0));
     placeParkedCars(10, p.x, p.y);
+    placeProps(); clearPostsUnderCars();
     player.car = player.last = cars[0];
-    if (saved?.v === 2 && saved.cars?.length === cars.length) {
-      saved.cars.forEach(([x, y, h], i) => Object.assign(cars[i], {x, y, h}));
-      player.car = cars[saved.ci] || cars[0]; player.last = cars[saved.li] || player.car;
-      [ped.x, ped.y, ped.h] = saved.ped; player.mode = saved.mode === 'foot' ? 'foot' : 'car';
-    }
+    if (saved?.v === 3) { [cars[0].x, cars[0].y, cars[0].h] = saved.car; [ped.x, ped.y, ped.h] = saved.ped; player.mode = saved.mode === 'foot' ? 'foot' : 'car'; }
+    const a = actor(); cam.x = a.x; cam.y = a.y; cam.z = baseZoom(); W = innerWidth; H = innerHeight;
+    seed = 4242;
+    for (let i = 0; i < N_TRAFFIC; i++) { const c = makeCar(0, 0, 0, 2 + (i * 3) % 8); if (spawnTraffic(c, a, 40, 400)) cars.push(c); }
+    for (let i = 0; i < N_NPC; i++) { const n = makeNpc(); if (spawnNpc(n, a, 15, 220)) npcs.push(n); }
     setMode();
-    const a = actor(); cam.x = a.x; cam.y = a.y; cam.z = baseZoom();
     const go = $('go'); go.disabled = false; go.textContent = 'Jedź!'; go.focus();
     requestAnimationFrame(frame);
   }).catch(e => { console.error(e); $('go').textContent = 'Nie udało się wczytać mapy'; });
 }
 hot?.ready ? hot.ready(d => boot(d)) : boot(hot?.data ?? {});
-window.__game = {cars, ped, player, keys, joy, cam, respawn, toggleVehicle};
+window.__game = {cars, npcs, posts, ped, player, keys, joy, cam, respawn, toggleVehicle, G};
 }
