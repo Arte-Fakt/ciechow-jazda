@@ -8,6 +8,19 @@ wygenerowana automatycznie z danych [OpenStreetMap](https://www.openstreetmap.or
 
 ![Podgląd mapy z zaznaczonym obszarem grywalnym](map/ciechow_preview.png)
 
+## Co jest w wersji 0.15 – logo i sklep z bronią
+
+![Logo gry](game/logo.png)
+
+- Nowe **logo** na ekranie startowym: „CIECHÓW – jazda po wsi”.
+- **Sklep z bronią na Leśnej 33.** Podejdź pieszo pod drzwi (pomarańczowe kółko, tablica „BROŃ”) i wciśnij E (na telefonie WEJDŹ). Otwiera się okno z bronią; kupić możesz to, na co starcza punktów, potem dokupujesz amunicję.
+  - Pistolet 8000 pkt, strzelba 20 000, pistolet maszynowy 35 000, granatnik 80 000.
+  - Strzał: Ctrl albo X, zmiana broni: Q. Na telefonie przyciski STRZAŁ i BROŃ.
+  - Lekkie automatyczne celowanie w najbliższy cel przed tobą.
+  - Za zniszczone auto i potwory są punkty. Dorośli trafieni przewracają się i wstają, bez punktów, za to rośnie poziom poszukiwania.
+  - Dzieci nigdy nie są trafiane, a przy szkole, przedszkolu i obok dzieci broń nie strzela.
+  - Broń i amunicja zapisują się razem z postępem.
+
 ## Co jest w wersji 0.14 – rowery, ulice i rozdział 2
 
 - **Rowerzyści** jeżdżą skrajem dróg, a co jakiś czas przemykają **kukiriniarze** na elektrycznych hulajnogach. Potrącenie: rowerzysta 2000 pkt, hulajnoga 3000 pkt (× mnożnik).

@@ -35,6 +35,13 @@ body.touch #speed{bottom:auto;top:calc(max(12px,env(safe-area-inset-top)) + 54px
 #start{position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(ellipse at center,rgba(10,14,8,.55),rgba(10,14,8,.88));z-index:5;padding:16px}
 #card{max-width:460px;width:100%;background:#151a12;border:3px solid #000;border-radius:16px;padding:26px 24px 22px;box-shadow:0 16px 50px rgba(0,0,0,.6),inset 0 0 0 2px #2c3524}
 #card h1{font:clamp(34px,8vw,48px)/1.05 "Russo One",Impact,sans-serif;margin:0;color:var(--acc);text-shadow:0 3px 0 #000}
+.logo{display:grid;justify-items:center;margin:-4px 0 6px!important;transform:rotate(-3deg)}
+.logo .l1{display:grid;font:clamp(52px,14vw,76px)/.95 "Russo One",Impact,sans-serif;letter-spacing:.02em;transform:skewX(-8deg);filter:drop-shadow(0 0 16px rgba(255,160,30,.35))}
+.logo .l1>span{grid-area:1/1}
+.logo .lb{color:#000;-webkit-text-stroke:9px #000;text-shadow:0 6px 0 #000}
+.logo .lf{position:relative;text-shadow:none;background:linear-gradient(180deg,#fff6b8 0%,#ffd21f 42%,#ff9a1a 78%,#e8601a 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.logo .l2{margin-top:6px;font:clamp(15px,4vw,20px)/1 "Russo One",sans-serif;letter-spacing:.28em;color:#fff;background:#d8231b;border:3px solid #000;padding:6px 12px 6px 16px;transform:rotate(2deg) skewX(-10deg);box-shadow:0 4px 0 #000}
+.logo .l3{font:16px/1 "Russo One",sans-serif;letter-spacing:.2em;color:#ffcf1a;text-shadow:0 2px 0 #000;margin-bottom:4px}
 #card p{margin:10px 0 16px;color:#d7dccf}
 #card ul{list-style:none;margin:0 0 20px;padding:0;display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:15px}
 #card kbd{font:13px "Russo One",sans-serif;background:#2b3324;border:1px solid #000;border-bottom-width:3px;border-radius:6px;padding:2px 7px;color:#fff;white-space:nowrap}
@@ -55,6 +62,10 @@ body.touch #hint{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 160px);font
 body.foot #speed{display:none}
 body.touch.foot #joy{display:grid}
 body.foot #tE{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 170px)}
+#tF,#tW{display:none}
+body.foot.armed #tF{display:grid;right:16px;bottom:calc(max(18px,env(safe-area-inset-bottom)) + 10px);width:96px;height:96px;font-size:17px;background:rgba(200,40,30,.75)}
+body.foot.armed #tW{display:grid;right:122px;bottom:calc(max(18px,env(safe-area-inset-bottom)) + 24px);width:70px;height:52px;border-radius:14px;font-size:14px}
+#weap{display:block;font:700 14px Barlow,sans-serif;color:#ff8a3a}#weap[hidden]{display:none}
 body.foot #tL,body.foot #tR,body.foot #tG,body.foot #tB,body.foot #tH{display:none}
 body.touch.foot #hint{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 236px)}
 #score{top:calc(max(12px,env(safe-area-inset-top)) + var(--mh,0px) + 64px);right:14px;text-align:right;line-height:1}
@@ -111,7 +122,7 @@ body.touch #banner{top:54%}
 <div class="hud" id="speed">0<span>km/h</span><i id="hpb"><b></b></i></div>
 <div class="hud" id="help">↑↓←→ / WASD jazda i chodzenie · E wsiądź / wysiądź · Shift bieg · Spacja ręczny (pieszo: bieg) · R powrót na drogę · M mapa · N dźwięk</div>
 <div class="hud" id="hint" hidden></div>
-<div class="hud" id="score"><span id="pts">0</span><span id="mult">×1</span><small id="goal">cel 100 000</small><span id="wanted"></span><small id="lives">♥ 5</small><small id="clock">☀ 7:00</small><small id="army" hidden></small></div>
+<div class="hud" id="score"><span id="pts">0</span><span id="mult">×1</span><small id="goal">cel 100 000</small><span id="wanted"></span><small id="lives">♥ 5</small><small id="clock">☀ 7:00</small><small id="army" hidden></small><small id="weap" hidden></small></div>
 <div id="mbox" hidden><div id="mtitle"></div><div id="mtext"></div><div id="mtime"></div></div>
 <div id="banner" hidden></div>
 <div id="shop" hidden></div>
@@ -123,11 +134,13 @@ body.touch #banner{top:54%}
   <div class="tb" id="tB" data-k="down">▼</div>
   <div class="tb" id="tH" data-k="hand">RĘCZNY</div>
   <div class="tb" id="tE">WYSIĄDŹ</div>
+  <div class="tb" id="tF">STRZAŁ</div>
+  <div class="tb" id="tW">BROŃ</div>
   <div id="joy"><div id="knob"></div></div>
 </div>
 <div id="start">
   <div id="card">
-    <h1>Ciechów</h1>
+    <h1 class="logo" aria-label="Ciechów – jazda po wsi"><span class="l3" aria-hidden="true">★ ★ ★ ★ ★</span><span class="l1" aria-hidden="true"><span class="lb">CIECHÓW</span><span class="lf">CIECHÓW</span></span><span class="l2" aria-hidden="true">JAZDA PO WSI</span></h1>
     <p>Jazda i spacer po wsi zbudowanej z prawdziwej mapy. <b>Dzwoniące budki telefoniczne</b> dają zlecenia: wysiądź i podejdź do budki. Za misje dostajesz punkty, a każda wykonana podnosi mnożnik. Zielona budka stoi pod kościołem.</p>
     <ul>
       <li><kbd>↑ / W</kbd></li><li>gaz</li>
@@ -137,12 +150,14 @@ body.touch #banner{top:54%}
       <li><kbd>E</kbd></li><li>wsiądź / wysiądź</li>
       <li><kbd>Shift</kbd></li><li>bieg (pieszo; Spacja też)</li>
       <li><kbd>R</kbd></li><li>powrót na najbliższą drogę</li>
+      <li><kbd>Ctrl / X</kbd></li><li>strzał (pieszo, broń z Leśnej 33)</li>
+      <li><kbd>Q</kbd></li><li>zmiana broni</li>
     </ul>
     <button id="go" disabled>Ładowanie mapy…</button>
     <button id="newgame" type="button">Nowa gra (kasuje postęp)</button>
     <p class="note">Na telefonie te same przyciski w aucie i pieszo; pieszo RĘCZNY zmienia się w BIEG. Dane mapy: © OpenStreetMap contributors (ODbL).</p>
   </div>
 </div>
-<script src="game.js?v=0.14"></script>
+<script src="game.js?v=0.15"></script>
 </body>
 </html>
