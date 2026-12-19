@@ -513,7 +513,7 @@ function step(dt) {
   for (const n of npcs) stepNpc(n, dt);
   stepLocals(dt); stepRiders(dt);
   if (player.mode === 'foot') stepPed(dt);
-  if (running) { stepMissions(dt); stepPolice(dt); stepShop(); stepPickups(dt); stepDayNight(dt); stepBonus(dt); stepHaunt(dt); stepGunShop(); stepDealer(dt); stepHomes(dt); }
+  if (running) { stepMissions(dt); stepPolice(dt); stepShop(); stepPickups(dt); stepDayNight(dt); stepBonus(dt); stepHaunt(dt); stepGunShop(); stepDealer(dt); stepHomes(dt); stepCall(dt); }
   stepArms(dt);
   if (running) { stepStats(dt); stepPackages(); stepRamps(dt); stepBlocks(dt); stepVillagers(dt); stepPin(); }
 }
@@ -1490,6 +1490,32 @@ function startMission(b) {
   Object.assign(m, {k: b.k, booth: b, i: 0, t: m.time});
   mission = m; banner(m.title, `${m.from}: „${m.brief}”`, 6, DIFF[b.k].col);
   [660, 880].forEach((f, i) => beep(f, 0.15, 'square', 0.05, i * 0.15)); mboxT = 0;
+}
+// ---- random phone calls: a job offer pops up now and then, take it or leave it, no need to drive to a booth
+const call = {m: null, b: null, t: 0, next: 50 + Math.random() * 60};
+function offerCall() {
+  const open = booths.filter(b => unlocked(b.k)); if (!open.length) return;
+  const b = open[Math.floor(Math.random() * open.length)];
+  const list = MISSIONS[b.k].concat(prog.goal >= 1 ? MISSIONS2[b.k] : [], prog.goal >= 2 ? MISSIONS3[b.k] : []);
+  let m; try { m = list[Math.floor(Math.random() * list.length)](); } catch (e) { return; }
+  call.m = m; call.b = b; call.t = 15;
+  $('callFrom').textContent = m.from; $('callTxt').textContent = '„' + m.brief + '”';
+  $('callPay').textContent = 'Nagroda: ' + fmt(DIFF[b.k].base * prog.mult) + ' pkt'; $('callTime').textContent = m.title + ' · ' + Math.round(m.time) + ' s';
+  $('call').style.borderTopColor = DIFF[b.k].col; $('call').hidden = false; unlockMouse();
+  [1300, 1300, 1500].forEach((f, i) => beep(f, 0.08, 'square', 0.04, i * 0.13));
+}
+function answerCall(yes) {
+  const m = call.m, b = call.b; if (!m) return; call.m = null; $('call').hidden = true;
+  call.next = 70 + Math.random() * 110;
+  if (!yes || mission) { m.onEnd?.(); hint('Odrzucone. Zadzwonią jeszcze.', 1.6); return; }
+  Object.assign(m, {k: b.k, booth: b, i: 0, t: m.time}); mission = m; mboxT = 0;
+  banner(m.title, `${m.from}: „${m.brief}”`, 5, DIFF[b.k].col); [660, 880].forEach((f, i) => beep(f, 0.15, 'square', 0.05, i * 0.15));
+}
+function stepCall(dt) {
+  if (call.m) { if ((call.t -= dt) <= 0 || mission) { const m = call.m; call.m = null; $('call').hidden = true; m.onEnd?.(); call.next = 60 + Math.random() * 90; if (!mission) hint('Nieodebrane połączenie', 1.6); }
+    else $('callT').textContent = Math.ceil(call.t) + ' s'; return; }
+  if (mission || gunShop.open || dealer.open || menuOpen || bigOn || ramp?.on) return;
+  if ((call.next -= dt) <= 0) offerCall();
 }
 function endMission(ok) {
   const m = mission; mission = null; m.booth.wait = ok ? 4 : 10; m.onEnd?.();
@@ -4011,6 +4037,8 @@ const KEYMAP = {ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', Arro
 addEventListener('keydown', e => {
   if (KEYMAP[e.code]) { keys[KEYMAP[e.code]] = 1; e.preventDefault(); }
   if (e.repeat) return;
+  if (call.m && (e.code === 'Digit1' || e.code === 'Numpad1')) { answerCall(true); return; }
+  if (call.m && (e.code === 'Digit2' || e.code === 'Numpad2')) { answerCall(false); return; }
   if (!$('how').hidden) { if (e.code === 'Escape') howOpen(false); return; }
   if (!running && (e.code === 'Enter' || e.code === 'Space') && !$('go').disabled) { start(); return; }
   if (e.code === 'KeyE' || e.code === 'KeyF' || e.code === 'Enter') toggleVehicle();
@@ -4100,6 +4128,7 @@ $('bSnd').addEventListener('click', toggleSound);
 $('bRes').addEventListener('click', () => { cam.px = cam.py = 0; respawn(); });
 function start() { $('start').classList.add('hide'); running = true; if (!ac) startAudio(); else ac.resume?.(); hint(player.mode === 'foot' ? (isTouch ? 'WSIĄDŹ – wsiadasz do auta obok' : 'E – wsiądź do auta obok') : (isTouch ? 'WYSIĄDŹ – wyjście z auta' : 'E – wysiądź z auta'), 3); }
 $('go').addEventListener('click', start);
+$('callYes').addEventListener('click', () => answerCall(true)); $('callNo').addEventListener('click', () => answerCall(false));
 const howOpen = v => { $('how').hidden = !v; if (!v) $('howbtn').focus(); else $('howx').focus(); };
 $('howbtn').addEventListener('click', () => howOpen(true));
 $('howx').addEventListener('click', () => howOpen(false)); $('howgo').addEventListener('click', () => howOpen(false));
@@ -4137,5 +4166,5 @@ function boot(saved) {
   }).catch(e => { console.error(e); $('go').textContent = 'Nie udało się wczytać mapy'; });
 }
 hot?.ready ? hot.ready(d => boot(d)) : boot(hot?.data ?? {});
-window.__game = {dealer, buyCar, homeSpots, superC, sellHot, get buildings() { return buildings; }, streetOf, pkgs, RAMPS, ramp, blocks, copShots, NAMED, SET, openBig, openMenu, get pin() { return pin; }, set pin(v) { pin = v; }, get bigOn() { return bigOn; }, get menuOpen() { return menuOpen; }, onCarKill, startRamp, set wanted(v) { wanted = v; }, gunShop, buyArm, shootArm, bullets, cycleArm, get shotKey() { return shotKey; }, set shotKey(v) { shotKey = v; }, shopAction, riders, streetLabels: () => streetLabels, haunt, monsters, awaken, KINDS, spawnBonus, explode, get bonusVeh() { return bonusVeh; }, get jets() { return jets; }, makeCar, joy, drunks, get clock() { return clock; }, set clock(v) { clock = v; }, isNight, locals, balls, get zombie() { return zombie; }, cars, npcs, posts, pickups, police, addWanted, get wanted() { return wanted; }, damage, booths, prog, get mission() { return mission; }, startMission, PLACE, wrecks, get yard() { return yard; }, ped, player, keys, cam, respawn, toggleVehicle, G, get __labels() { return labels; }};
+window.__game = {call, offerCall, answerCall, dealer, buyCar, homeSpots, superC, sellHot, get buildings() { return buildings; }, streetOf, pkgs, RAMPS, ramp, blocks, copShots, NAMED, SET, openBig, openMenu, get pin() { return pin; }, set pin(v) { pin = v; }, get bigOn() { return bigOn; }, get menuOpen() { return menuOpen; }, onCarKill, startRamp, set wanted(v) { wanted = v; }, gunShop, buyArm, shootArm, bullets, cycleArm, get shotKey() { return shotKey; }, set shotKey(v) { shotKey = v; }, shopAction, riders, streetLabels: () => streetLabels, haunt, monsters, awaken, KINDS, spawnBonus, explode, get bonusVeh() { return bonusVeh; }, get jets() { return jets; }, makeCar, joy, drunks, get clock() { return clock; }, set clock(v) { clock = v; }, isNight, locals, balls, get zombie() { return zombie; }, cars, npcs, posts, pickups, police, addWanted, get wanted() { return wanted; }, damage, booths, prog, get mission() { return mission; }, startMission, PLACE, wrecks, get yard() { return yard; }, ped, player, keys, cam, respawn, toggleVehicle, G, get __labels() { return labels; }};
 }

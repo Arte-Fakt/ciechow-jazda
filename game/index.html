@@ -127,6 +127,16 @@ body.touch #mbox{top:calc(max(12px,env(safe-area-inset-top)) + 96px)}
 body.touch #hpb{margin-left:0}
 #banner{position:fixed;left:50%;top:17%;transform:translateX(-50%);width:min(560px,92vw);text-align:center;background:rgba(10,12,10,.82);border:3px solid #000;border-radius:14px;padding:12px 18px 14px;pointer-events:none;box-shadow:0 10px 30px rgba(0,0,0,.5);z-index:3}
 #banner[hidden]{display:none}
+#call{position:fixed;left:50%;top:max(70px,12vh);transform:translateX(-50%);width:min(440px,94vw);z-index:8;background:rgba(16,18,15,.96);border:3px solid #000;border-top:6px solid #5fd38a;border-radius:14px;padding:12px 14px;color:#eee;font:15px/1.4 Barlow,sans-serif;box-shadow:0 12px 34px rgba(0,0,0,.6);animation:callin .3s ease-out}
+@keyframes callin{from{transform:translate(-50%,-30px);opacity:0}}
+#call .ch{display:flex;align-items:center;gap:10px} #call .ch small{display:block;color:#aaa} #call .ch b{font:18px "Russo One",sans-serif}
+#call .ring{font-size:28px;animation:ring .5s infinite alternate} @keyframes ring{from{transform:rotate(-14deg)}to{transform:rotate(14deg)}}
+#callT{margin-left:auto;color:#aaa;font-weight:700}
+#call p{margin:8px 0}
+#call .cr{display:flex;justify-content:space-between;font-weight:700;color:#ffcf1a}
+#call .cb{display:flex;gap:8px;margin-top:10px} #call .cb button{flex:1;height:46px;border:3px solid #000;border-radius:10px;font:16px "Russo One",sans-serif;cursor:pointer;box-shadow:0 3px 0 #000}
+#call .cb small{font:12px Barlow,sans-serif;opacity:.7}
+#callYes{background:#5fd38a} #callNo{background:#d9d4c8}
 #shop{position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(520px,94vw);max-height:62vh;overflow:auto;background:rgba(16,18,15,.94);border:3px solid #000;border-top:6px solid #ffb020;border-radius:14px;padding:10px 14px 12px;z-index:4;box-shadow:0 12px 34px rgba(0,0,0,.6);touch-action:pan-y}
 #shop[hidden]{display:none}
 body:not(.touch) #shop{left:14px;transform:none;bottom:auto;top:calc(max(12px,env(safe-area-inset-top)) + 64px);width:min(430px,38vw);max-height:calc(100vh - 140px)}
@@ -168,6 +178,9 @@ body.touch #banner{top:54%}
 <div id="mbox" hidden><div id="mtitle"></div><div id="mtext"></div><div id="mtime"></div></div>
 <div id="banner" hidden></div>
 <div id="shop" hidden></div>
+<div id="call" hidden role="dialog" aria-label="Telefon"><div class="ch"><span class="ring">📞</span><div><small>Dzwoni telefon</small><b id="callFrom"></b></div><span id="callT"></span></div>
+<p id="callTxt"></p><div class="cr"><span id="callPay"></span><span id="callTime"></span></div>
+<div class="cb"><button id="callYes">Wchodzę w to <small>(1)</small></button><button id="callNo">Rezygnuję <small>(2)</small></button></div></div>
 <div id="attr">© OpenStreetMap contributors</div>
 <div id="touch">
   <div class="tb" id="tL" data-k="left">◀</div>
@@ -223,7 +236,7 @@ body.touch #banner{top:54%}
 </ul>
 <h3>Cel gry</h3>
 <ul>
-<li>Zlecenia dają dzwoniące budki telefoniczne – wysiądź i podejdź do budki. Strzałka u góry ekranu prowadzi do celu. Każda misja daje punkty i podnosi mnożnik.</li>
+<li>Zlecenia dają dzwoniące budki telefoniczne – wysiądź i podejdź do budki. Co jakiś czas ktoś też dzwoni do ciebie z ofertą: <b>Wchodzę w to</b> (<kbd>1</kbd>) albo <b>Rezygnuję</b> (<kbd>2</kbd>). Strzałka u góry ekranu prowadzi do celu. Każda misja daje punkty i podnosi mnożnik.</li>
 <li>Po zdobyciu 100 000 i 250 000 punktów odblokowujesz kolejne rozdziały z nowymi misjami.</li>
 <li>Na mapie ukryto 15 paczek – każda daje nagrodę, komplet daje dużą premię.</li>
 <li>Rajdy zniszczenia: wjedź w znacznik i rozbij jak najwięcej aut w limicie czasu.</li>
@@ -249,6 +262,6 @@ body.touch #banner{top:54%}
 <li>Gra zapisuje się sama. „Nowa gra” kasuje postęp.</li>
 </ul>
 </div><div class="bot"><button id="howgo">Rozumiem – wracam</button></div></div>
-<script src="game.js?v=0.20"></script>
+<script src="game.js?v=0.21"></script>
 </body>
 </html>
