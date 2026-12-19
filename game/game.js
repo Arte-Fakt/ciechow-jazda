@@ -2664,7 +2664,7 @@ const big = $('big'), bctx = big.getContext('2d');
 const bv = {cx: 0, cy: 0, z: 1}, bptr = new Map(); let bdrag = null, bpinch = null, bsel = null;
 const BIG_FILL = {farmland: '#d9d29a', forest: '#3f6b35', residential: '#a9c47f', industrial: '#b4b0a6', water: '#5b95cf', grass: '#8fb86a', meadow: '#a7c77c', cemetery: '#7fa36a', park: '#86b866'};
 const KIND_DESC = {church: 'kościół – tu kręci się ksiądz', school: 'szkoła – pani dyrektor i dzieci; tu się nie strzela', kindergarten: 'przedszkole – tu się nie strzela', shop: 'sklep – pani kierowniczka, wieczorem pijaczki, w okolicy pani zombi',
-  community: 'świetlica – pan sołtys', workshop: 'warsztat – naprawa, lakier i tuning za punkty', gunshop: 'sklep z bronią – wejdź pieszo i wciśnij E', dealer: 'komis – kradzione wypasione auta i motory za punkty; podejdź pieszo do budki i wciśnij E', haunt: 'nawiedzony dom – czasem wychodzą potwory', pitch: 'boisko', industrial: 'zakład'};
+  community: 'świetlica – pan sołtys', workshop: 'warsztat – naprawa, lakier i tuning za punkty', gunshop: 'sklep z bronią – wejdź pieszo i wciśnij E', dealer: 'Komis u Franka, Leśna 39 – kradzione wypasione auta i motory za punkty; podejdź pieszo do budki i wciśnij E', haunt: 'nawiedzony dom – czasem wychodzą potwory', pitch: 'boisko', industrial: 'zakład'};
 function openBig() { unlockMouse();
   if (bigOn) return closeBig();
   bigOn = true; big.hidden = false; $('bigui').hidden = false; bsel = null; $('biginfo').hidden = true;
@@ -3000,7 +3000,7 @@ function setupDealer() {
   if (collideCircle(dealer.office.x, dealer.office.y, 0.6)) dealer.office = {x: rp.x + nx * (off + 0.5) - ux * 20, y: rp.y + ny * (off + 0.5) - uy * 20};
   dealer.sign = {x: rp.x + nx * (rp.s.r.w / 2 + 1.2) - ux * 20, y: rp.y + ny * (rp.s.r.w / 2 + 1.2) - uy * 20};
   addPost({x: dealer.sign.x, y: dealer.sign.y, r: 0.22, hauntSign: true});
-  labels.push({x: dealer.office.x, y: dealer.office.y, text: 'Komis – Leśna', k: 'dealer', color: '#5fd3ff'});
+  labels.push({x: dealer.office.x, y: dealer.office.y, text: 'Komis u Franka – Leśna 39', k: 'dealer', color: '#5fd3ff'});
   for (const s of dealer.spots) stockSpot(s);
 }
 function stockSpot(s) {
@@ -3015,7 +3015,7 @@ function closeDealer() { dealer.open = false; $('shop').hidden = true; }
 function renderDealer() {
   const el = $('shop'); el.innerHTML = '';
   const h = document.createElement('div'); h.className = 'shead';
-  h.innerHTML = '<b style="color:#5fd3ff">KOMIS · LEŚNA</b><span></span><button class="sx" aria-label="Wyjdź z komisu">Wyjdź ✕</button>';
+  h.innerHTML = '<b style="color:#5fd3ff">KOMIS U FRANKA · LEŚNA 39</b><span></span><button class="sx" aria-label="Wyjdź z komisu">Wyjdź ✕</button>';
   h.querySelector('span').textContent = 'Masz ' + fmt(prog.score) + ' pkt'; h.querySelector('.sx').onclick = closeDealer; el.append(h);
   const n = document.createElement('div'); n.className = 'srow'; n.innerHTML = '<small>Towar „z pewnego źródła”. Kupione auto od razu jest twoje i zostaje w zapisie gry. Co jakiś czas ktoś coś kupuje, a na plac przyjeżdża nowy towar.</small>'; el.append(n);
   if (hotAtDealer()) { const r = document.createElement('div'); r.className = 'srow';
@@ -3042,7 +3042,7 @@ function buyCar(s) {
 function stepDealer(dt) {
   if (!dealer.office) return;
   if (dealer.open && !nearDealer()) closeDealer();
-  if (!dealer.open && nearDealer() && hintTimer <= 0) hint(isTouch ? 'Komis – naciśnij WEJDŹ' : 'E – wejdź do komisu', 0.5);
+  if (!dealer.open && nearDealer() && hintTimer <= 0) hint(isTouch ? 'Komis – naciśnij WEJDŹ' : 'E – wejdź do komisu u Franka', 0.5);
   const near = nearDealer() || nearGunShop(); if (near !== gunShop.wasNear) { gunShop.wasNear = near; $('tE').textContent = near ? 'WEJDŹ' : player.mode === 'foot' ? 'WSIĄDŹ' : 'WYSIĄDŹ'; }
   for (const s of dealer.spots) {
     if (s.car && (s.car.dead || (!s.car.forSale && Math.hypot(s.car.x - s.x, s.car.y - s.y) > 4))) { if (s.car.forSale) s.car.forSale = 0; s.car = null; s.wait = 30; }
@@ -3083,8 +3083,8 @@ function drawDealerTop(visP) {
     if (!dealerSignImg) { const c = document.createElement('canvas'), S = 40; c.width = 4.6 * S; c.height = 1.3 * S; const g = c.getContext('2d'); g.scale(S, S);
       g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(0.15, 0.2, 4.4, 1.05); g.fillStyle = '#10232c'; g.beginPath(); g.roundRect(0.05, 0.05, 4.4, 1.05, 0.12); g.fill();
       g.strokeStyle = '#5fd3ff'; g.lineWidth = 0.07; g.beginPath(); g.roundRect(0.13, 0.13, 4.24, 0.89, 0.08); g.stroke();
-      g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '0.5px "Russo One", sans-serif'; g.fillStyle = '#5fd3ff'; g.fillText('KOMIS', 2.25, 0.44);
-      g.font = '700 0.24px Barlow, sans-serif'; g.fillStyle = '#e8e4da'; g.fillText('AUTA · MOTORY · OKAZJE', 2.25, 0.82); dealerSignImg = c; }
+      g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '0.5px "Russo One", sans-serif'; g.fillStyle = '#5fd3ff'; g.fillText('U FRANKA', 2.25, 0.44);
+      g.font = '700 0.24px Barlow, sans-serif'; g.fillStyle = '#e8e4da'; g.fillText('KOMIS · LEŚNA 39', 2.25, 0.82); dealerSignImg = c; }
     ctx.fillStyle = '#2a2d31'; ctx.beginPath(); ctx.arc(s.x, s.y, 0.2, 0, 7); ctx.fill();
     ctx.save(); ctx.translate(s.x, s.y - 0.4); ctx.rotate(-0.05); ctx.drawImage(dealerSignImg, -2.3, -0.65, 4.6, 1.3); ctx.restore();
   }
@@ -3143,7 +3143,7 @@ function stepHomes(dt) {
   if (!superC.car && (superC.t -= dt) <= 0) placeHotCar();
   const h = superC.car;
   if (h && !h.taken && player.mode === 'foot' && Math.hypot(h.x - ped.x, h.y - ped.y) < 12 && !superC.told) { superC.told = true; hint('Kluczyki w stacyjce! Bierz to auto – w komisie dadzą za nie ' + fmt(HOT_PRICE) + ' pkt', 4); }
-  if (h && player.car === h && !h.taken) { h.taken = true; banner('SUPER AUTO!', 'Masz je za darmo. Zostaw je przy komisie na Leśnej i sprzedaj (E przy budce) albo jeździj, ile chcesz.', 5, '#5fd3ff'); }
+  if (h && player.car === h && !h.taken) { h.taken = true; banner('SUPER AUTO!', 'Masz je za darmo. Zostaw je u Franka na Leśnej 39 i sprzedaj (E przy budce) albo jeździj, ile chcesz.', 5, '#5fd3ff'); }
 }
 const HOT_PRICE = 70000, HOT_OFFERS = [{kind: 'racer', name: 'Wyścigówka GT', tune: {eng: 3, tyre: 2, stripes: 1, spoiler: 1}}, {kind: 'sport', name: 'Sportowe po tuningu', tune: {eng: 3, tyre: 2, spoiler: 1, tint: 1}}, {kind: 'suv', name: 'Terenówka wyprawowa', tune: {eng: 3, armor: 2}}];
 function placeHotCar() {

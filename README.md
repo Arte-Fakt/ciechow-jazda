@@ -244,6 +244,6 @@ Każdy push na gałąź `main` automatycznie publikuje katalog `game/` na GitHub
 ## 0.19 – auta przy domach i super auto
 
 - Przy części domów jednorodzinnych parkują auta mieszkańców. Losowo odjeżdżają w trasę, a inne przyjeżdżają i parkują.
-- Gdzieś we wsi zawsze stoi super auto z kluczykami w stacyjce (błyszczy się). Możesz je ukraść za darmo i sprzedać w komisie na Leśnej za 70 000 pkt: zaparkuj przy komisie, podejdź do budki i wciśnij E. Po sprzedaży kolejne pojawi się w innym miejscu.
+- Gdzieś we wsi zawsze stoi super auto z kluczykami w stacyjce (błyszczy się). Możesz je ukraść za darmo i sprzedać w komisie u Franka (Leśna 39) za 70 000 pkt: zaparkuj przy komisie, podejdź do budki i wciśnij E. Po sprzedaży kolejne pojawi się w innym miejscu.
 
 
