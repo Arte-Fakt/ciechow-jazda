@@ -170,6 +170,8 @@ const KINDS = {
   tractor: {L: 4.0, W: 2.1, top: 9, acc: 4.5, offroad: 1, mass: 3, name: 'Traktor', desc: 'wolny, ale po polu jedzie jak po asfalcie'},
   racer:   {L: 4.6, W: 2.0, top: 66, acc: 14, grip: 1.25, offPenalty: true, name: 'Wyścigówka', desc: 'najszybsza na asfalcie'},
   quad:    {L: 2.2, W: 1.3, top: 78, kmh: 150, acc: 22, grip: 1.0, offroad: 1, mass: 0.7, name: 'Kład', desc: 'w lesie i w polu jedzie jak po asfalcie'},
+  bike:    {L: 1.8, W: 0.6, top: 13, kmh: 35, acc: 5, grip: 0.9, offroad: 0.4, mass: 0.15, name: 'Rower', desc: 'cichy i zwinny'},
+  escoot:  {L: 1.2, W: 0.55, top: 15, kmh: 45, acc: 7, grip: 0.85, offroad: 0.3, mass: 0.12, name: 'Hulajnoga elektryczna', desc: 'zwykła hulajnoga'},
   kukirin: {L: 1.3, W: 0.6, top: 98, kmh: 200, acc: 36, grip: 0.9, offroad: 0.6, mass: 0.2, name: 'Kukirin', desc: 'hulajnoga elektryczna'},
   moto:    {L: 2.2, W: 0.8, top: 60, acc: 15, grip: 0.95, offroad: 0.5, mass: 0.4, name: 'Motor', desc: 'zrywny i zwinny'},
   heli:    {L: 9.6, W: 2.6, top: 34, fly: true, armor: 0.3, gun: 'rocket', bonus: true, name: 'Śmigłowiec', desc: 'lata nad wszystkim, odpala rakiety'},
@@ -196,7 +198,19 @@ function makeKindSprite(kind, ci, t) {
   const lights = (fx, w0, h0) => { g.fillStyle = '#fff6c8'; rr(fx, 0.18, w0, h0, 0.06); g.fill(); rr(fx, Wd - 0.18 - h0, w0, h0, 0.06); g.fill();
     g.fillStyle = '#6d0d0a'; rr(0.05, 0.2, 0.15, h0, 0.05); g.fill(); rr(0.05, Wd - 0.2 - h0, 0.15, h0, 0.05); g.fill(); };
   const wheel = (x, y, w, h) => { g.fillStyle = '#111'; rr(x, y, w, h, Math.min(w, h) * 0.3); g.fill(); };
-  if (kind === 'quad') {
+  if (kind === 'bike') {
+    g.fillStyle = '#111'; rr(0.0, 0.24, 0.6, 0.12, 0.06); g.fill(); rr(1.2, 0.24, 0.6, 0.12, 0.06); g.fill();
+    g.strokeStyle = mid; g.lineWidth = 0.1; g.beginPath(); g.moveTo(0.3, 0.3); g.lineTo(1.5, 0.3); g.stroke();
+    g.strokeStyle = '#333'; g.lineWidth = 0.06; g.beginPath(); g.moveTo(1.4, 0.02); g.lineTo(1.4, 0.58); g.stroke();
+    g.fillStyle = '#2a2b2e'; g.beginPath(); g.ellipse(0.8, 0.3, 0.22, 0.26, 0, 0, 7); g.fill();
+    g.fillStyle = '#7a5a3a'; g.beginPath(); g.arc(0.9, 0.3, 0.13, 0, 7); g.fill();
+  } else if (kind === 'escoot') {
+    g.fillStyle = '#111'; rr(0.02, 0.2, 0.24, 0.14, 0.06); g.fill(); rr(0.95, 0.2, 0.24, 0.14, 0.06); g.fill();
+    g.fillStyle = '#2a2b2e'; rr(0.1, 0.17, 0.95, 0.2, 0.07); g.fill(); g.fillStyle = mid; rr(0.15, 0.2, 0.8, 0.14, 0.05); g.fill();
+    g.strokeStyle = '#333'; g.lineWidth = 0.06; g.beginPath(); g.moveTo(1.05, 0.0); g.lineTo(1.05, 0.55); g.stroke();
+    g.fillStyle = '#3a3f46'; g.beginPath(); g.ellipse(0.58, 0.27, 0.19, 0.24, 0, 0, 7); g.fill();
+    g.fillStyle = '#7a5a3a'; g.beginPath(); g.arc(0.63, 0.27, 0.12, 0, 7); g.fill();
+  } else if (kind === 'quad') {
     for (const [x, y] of [[0.05, -0.02], [0.05, 0.92], [1.5, -0.02], [1.5, 0.92]]) wheel(x, y, 0.62, 0.4);
     body(0.3, 0.22, 1.65, 0.86, 0.3); g.fillStyle = '#1a1a1a'; rr(0.55, 0.42, 0.6, 0.46, 0.12); g.fill();
     g.fillStyle = 'rgba(0,0,0,.35)'; rr(1.55, 0.25, 0.45, 0.8, 0.1); g.fill();
@@ -957,7 +971,10 @@ function toggleVehicle() {
     player.mode = 'foot'; player.last = c; c.braking = c.reverse = false; c.steer = 0; setMode();
   } else {
     if (ped.down > 0) return;
-    const c = nearestEnterable();
+    const rd = riders.find(r => !r.gone && !r.flee && Math.hypot(r.x - ped.x, r.y - ped.y) < 2.6);
+    const c0 = nearestEnterable();
+    if (rd && (!c0 || Math.hypot(rd.x - ped.x, rd.y - ped.y) < Math.hypot(c0.x - ped.x, c0.y - ped.y))) { takeRide(rd); return; }
+    const c = c0;
     if (!c) { hint(cars.some(q => q.forSale && Math.hypot(q.x - ped.x, q.y - ped.y) < 4) ? 'To auto jest na sprzedaż – kup je w budce komisu (E)' : 'Podejdź bliżej do auta'); return; }
     if (c.ai) {                                   // the driver jumps out and runs away
       const spot = doorSpot(c), n = npcs.find(q => !inView(q.x, q.y, 0)) || null;
@@ -969,6 +986,17 @@ function toggleVehicle() {
     player.mode = 'car'; player.car = c; player.last = c; c.lw = null; setMode();
     if (K(c).desc && !K(c).bonus) hint(K(c).name + ' – ' + K(c).desc, 2.5);
   }
+}
+
+// take a bicycle or an e-scooter from its rider (E on foot): the rider runs off on foot
+function takeRide(r) {
+  const kind = r.kind === 'scooter' ? 'escoot' : 'bike', ci = Math.max(0, ['#e0322a', '#2f6fd6', '#eeeeea', '#f2c230', '#2f8f4e', '#2a2b2e', '#c0c0c0'].indexOf(r.frame));
+  const c = makeCar(r.x, r.y, r.h, ci, kind); cars.push(c); r.gone = true;
+  const n = npcs.find(q => !inView(q.x, q.y, 0));
+  if (n) Object.assign(n, {x: r.x + Math.cos(r.h + 1.6) * 1.2, y: r.y + Math.sin(r.h + 1.6) * 1.2, vx: 0, vy: 0, down: 0, panic: 4, fleeH: r.h + 1.6, shirt: r.shirt, pants: r.pants, hair: r.hair});
+  scream(n || r); addWanted(0.3); stat('rides');
+  player.mode = 'car'; player.car = c; player.last = c; c.lw = null; setMode();
+  hint(kind === 'bike' ? 'Zabrałeś rower!' : 'Zabrałeś hulajnogę!', 1.8);
 }
 
 // ---------------------------------------------------------------- parked cars
@@ -3357,6 +3385,7 @@ function setupMiniGames() {
 }
 const nearMG = () => player.mode === 'foot' && !(ped.down > 0) && mg.spots.find(s => Math.hypot(s.x - ped.x, s.y - ped.y) < 2.4);
 function stepMGWorld() {
+  if (player.mode === 'foot' && hintTimer <= 0 && !(ped.down > 0)) { const r = riders.find(r => !r.gone && !r.flee && Math.hypot(r.x - ped.x, r.y - ped.y) < 2.6); if (r) hint((isTouch ? 'WSIĄDŹ' : 'E') + (r.kind === 'scooter' ? ' – zabierz hulajnogę' : ' – zabierz rower'), 0.4); }
   const s = nearMG(); if (s && hintTimer <= 0) { const cd = mgCool(s.k);
     hint(cd > 0 ? `${MGAMES[s.k].name} – zagrasz za ${Math.ceil(cd)} s` : `${isTouch ? 'WEJDŹ' : 'E'} – mini gra: ${MGAMES[s.k].name} (wpisowe ${fmt(MG_FEE)})`, 0.5); }
 }

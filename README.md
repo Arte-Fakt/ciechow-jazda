@@ -232,6 +232,10 @@ Każdy push na gałąź `main` automatycznie publikuje katalog `game/` na GitHub
 - Co jakiś czas ktoś kupuje auto i odjeżdża, a na plac przyjeżdża nowy towar.
 - Nowe pojazdy: Wyścigówka i Motor.
 
+## 0.27 – zabieranie rowerów i hulajnóg
+
+- Pieszo przy rowerzyście albo kimś na hulajnodze wciśnij E: właściciel ucieka pieszo, a ty jedziesz (rower ok. 35 km/h, hulajnoga ok. 45 km/h). Lekko podnosi poziom pościgu.
+
 ## 0.26 – kład u Franka
 
 - W komisie u Franka zawsze stoi Kład (40 000 pkt): ok. 150 km/h, a w lesie, w polu i po trawie jedzie tak samo jak po asfalcie.
