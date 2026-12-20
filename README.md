@@ -232,6 +232,10 @@ Każdy push na gałąź `main` automatycznie publikuje katalog `game/` na GitHub
 - Co jakiś czas ktoś kupuje auto i odjeżdża, a na plac przyjeżdża nowy towar.
 - Nowe pojazdy: Wyścigówka i Motor.
 
+## 0.64 – czarny rynek w 3D
+
+- Polana w lesie bez drzew, namiot moro, lada ze sprzedawcą, skrzynki, beczki, siatka maskująca i migające ognisko ze światłem.
+
 ## 0.63 – czarny rynek
 
 - Głęboko w lesie (punkt najdalej od dróg) obozowisko z namiotem i ogniskiem – czarny rynek (E).

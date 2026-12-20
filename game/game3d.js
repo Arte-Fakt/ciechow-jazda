@@ -296,6 +296,7 @@ function buildForest() {
     for (let y = Math.max(y0, P.minY - M); y < Math.min(y1, P.maxY + M); y += S) for (let x = Math.max(x0, P.minX - M); x < Math.min(x1, P.maxX + M); x += S) {
       const px = x + (rnd3() - .5) * S * 0.9, py = y + (rnd3() - .5) * S * 0.9;
       if (!inPolyF(a.p, px, py)) continue;
+      if (g.BM && g.BM.spot && Math.hypot(px - g.BM.spot.x, py - g.BM.spot.y) < 13) continue;     // the black-market clearing
       const sf = g.surfaceAt(px, py); if (sf === 'paved' || sf === 'track' || sf === 'water' || g.collideCircle(px, py, 2)) continue;
       forestPts.push([px, py, 2.2 + rnd3() * 1.8, rnd3()]); } }
   const crown = new THREE.ConeGeometry(1, 2.4, 7); crown.translate(0, 1.2, 0);        // mix of pines (cones) look
@@ -703,6 +704,29 @@ function updateFishing() {
   fFloat.position.set(bx, wl + dip, by); fFloat.scale.setScalar(F.mode === 'spin' ? 0.55 : 1);
   const pos = fLine.geometry.attributes.position; pos.setXYZ(0, tip.x, tip.y, tip.z); pos.setXYZ(1, bx, wl + dip + 0.25, by); pos.needsUpdate = true;
 }
+let bmBuilt = false, bmFire = null, bmLight = null;
+function buildBlackMarket() {                       // camo tent, crates, barrels, campfire, a jeep wreck and a seller
+  bmBuilt = true; const S = g.BM && g.BM.spot; if (!S) return; const y0 = hAt(S.x, S.y), G = new THREE.Group(); G.position.set(S.x, y0, S.y); scene.add(G);
+  const put = (geo, m, x, y, z, ry = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.y = ry; o.castShadow = true; G.add(o); return o; };
+  const camo = mat('#4a5530'), camo2 = mat('#3a4426'), wood = mat('#6b4a2a'), olive = mat('#5a6a3a'), dark = mat('#222');
+  const tent = new THREE.Shape(); tent.moveTo(-2.2, 0); tent.lineTo(0, 2.6); tent.lineTo(2.2, 0); tent.closePath();   // A-frame tent 7 m long
+  const tg = new THREE.ExtrudeGeometry(tent, {depth: 7, bevelEnabled: false}); tg.translate(0, 0, -3.5); const t = put(tg, camo, 0, 0, 0, Math.PI / 2);
+  put(box(0.08, 2.7, 0.08), wood, -3.55, 1.35, 0); put(box(0.08, 2.7, 0.08), wood, 3.55, 1.35, 0);
+  put(box(5, 0.05, 2.2), camo2, 0, 0.03, 3.4);                                         // tarp on the ground in front
+  put(box(2.2, 0.9, 0.8), wood, 0, 0.45, 2.6); put(box(2.3, 0.06, 0.9), mat('#8a6a42'), 0, 0.92, 2.6);   // counter
+  for (const [x, z, r] of [[4.5, 2.5, 0.2], [5.2, 1.2, 0.5], [-4.6, 2.6, -0.3], [4.7, -1.6, 0.1], [5.4, -2.6, 0.7]]) { put(box(1.2, 0.8, 0.8), olive, x, 0.4, z, r);
+    put(box(0.4, 0.02, 0.2), mat('#e8d020'), x, 0.81, z, r); }
+  put(box(1.2, 0.8, 0.8), olive, 4.6, 1.2, 2.4, 0.4);
+  for (const [x, z] of [[-5, -2], [-5.6, -1.2], [-4.6, -1]]) { const b = put(new THREE.CylinderGeometry(0.32, 0.32, 0.9, 12), mat('#3d5a3a'), x, 0.45, z); }
+  const ring = new THREE.Group(); for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28; const st = new THREE.Mesh(new THREE.DodecahedronGeometry(0.18), mat('#777')); st.position.set(Math.cos(a) * 0.6, 0.1, Math.sin(a) * 0.6); ring.add(st); }
+  ring.position.set(-5.5, 0, 2.5); G.add(ring);
+  for (const a of [0, 1.2, 2.4]) put(box(0.9, 0.1, 0.1), wood, -5.5, 0.12, 2.5, a);
+  bmFire = put(new THREE.ConeGeometry(0.35, 0.9, 8), new THREE.MeshBasicMaterial({color: '#ff7a1a', transparent: true, opacity: 0.9}), -5.5, 0.5, 2.5);
+  bmLight = new THREE.PointLight(0xff8a3a, 2, 14); bmLight.position.set(S.x - 5.5, y0 + 1.2, S.y + 2.5); scene.add(bmLight);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) put(box(0.08, 2.2, 0.08), wood, sx * 4.2, 1.1, 4.3 + sz * 0.01);   // camo net on poles
+  const net = put(new THREE.PlaneGeometry(8.4, 3, 1, 1), new THREE.MeshLambertMaterial({color: '#4a5a30', side: THREE.DoubleSide, transparent: true, opacity: 0.8}), 0, 2.2, 4.3); net.rotation.x = -Math.PI / 2;
+}
+function updateBlackMarket() { if (!bmFire) return; const t = performance.now() / 1000; bmFire.scale.set(1 + Math.sin(t * 13) * 0.1, 1 + Math.sin(t * 9) * 0.18, 1 + Math.cos(t * 11) * 0.1); bmLight.intensity = 1.6 + Math.sin(t * 17) * 0.4; }
 let pbBuilt = false, pbBalls = null;
 function buildPaintball() {
   pbBuilt = true; const P = g.PB;
@@ -749,6 +773,7 @@ function updatePeople(a) {
   else { const c = g.player.car, cm = carMeshes.get(c); if (cm && cm.userData.riderOn) { Object.assign(proxy, g.ped, {x: c.x, y: c.y, h: c.h, vx: 0, vy: 0, down: 0}); show(proxy, 1.8, RIDE[c.kind] || RIDE.bike); const pm = people.get(proxy); if (pm && c.z) pm.position.y += c.z; } }
   for (const c of g.kartRace ? g.kartRace.npcs : []) if (!c.dead) show(c.kartNpc.drv, 1.7, RIDE.kart);
   for (const m of g.monsters || []) if (!m.dead && m.x !== undefined) show(m, 2.2);
+  if (!bmBuilt) buildBlackMarket(); updateBlackMarket(); if (g.BM && g.BM.seller) show(g.BM.seller, 1.75);
   if (g.PB) { if (!pbBuilt) buildPaintball(); for (const p of g.pb.players) show(p, 1.7); updatePaintballs(); }
   for (const [p, m] of people) if (!seen.has(p)) { scene.remove(m); people.delete(p); }
   for (const [r, m] of bikes) if (r.gone || Math.abs(r.x - a.x) > 140 || Math.abs(r.y - a.y) > 140) { scene.remove(m); bikes.delete(r); }

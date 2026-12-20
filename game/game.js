@@ -4872,7 +4872,7 @@ function draw2D() {
   ctx.fillStyle = 'rgba(0,0,0,.32)';
   if (GROUND !== 2) for (const c of vc) { const k = K(c); if (k.fly) continue; ctx.save(); ctx.translate(c.x + 0.55 + (c.z || 0) * 0.8, c.y + 0.7 + (c.z || 0) * 1.1); ctx.rotate(c.h); ctx.beginPath(); ctx.roundRect(-k.L / 2, -k.W / 2, k.L, k.W, 0.5); ctx.fill(); ctx.restore(); }
   const vb = buildings.filter(b => vis(b.bb));
-  drawDecals(vis); drawDealerGround(vis); drawLakeGround(vis); drawKartGround(vis); drawBikeParkGround(vis); drawAirGround(vis); drawPBGround(vis); drawCredits(vis); drawWearSpots(visP); drawBMGround(vis);
+  drawDecals(vis); drawDealerGround(vis); drawLakeGround(vis); drawKartGround(vis); drawBikeParkGround(vis); drawAirGround(vis); drawPBGround(vis); drawCredits(vis); drawWearSpots(visP); drawBMGround(vis); if (BM.seller && !GROUND && visP(BM.seller.x, BM.seller.y)) drawPerson(BM.seller, 1.75);
   ctx.fillStyle = 'rgba(0,0,0,.3)'; for (const b of vb) if (!b.destroyed) ctx.fill(b.shadow);
   ctx.fillStyle = 'rgba(0,0,0,.24)';                                             // tree shadows
   for (const p of vp) if (p.tree) { ctx.beginPath(); ctx.arc(p.x + p.R * 0.45, p.y + p.R * 0.55, p.R * 0.95, 0, 7); ctx.fill(); }
@@ -5174,7 +5174,7 @@ function toggle3D(force) {
   if (!on) { if (r3mod) r3mod.off(); document.body.classList.remove('r3'); return; }
   if (!P) return;
   hint('Ładuję 3D…', 2);
-  import('./game3d.js?v=0.63').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
+  import('./game3d.js?v=0.64').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
     .catch(e => { console.error(e); SET.r3d = false; saveSet(); updateBtn3D(); hint('Twoje urządzenie nie obsługuje 3D', 3); });
 }
 function updateBtn3D() { const b = $('btn3d'); if (b) b.textContent = SET.r3d ? '🧊 TRYB 3D: WŁ.' : '🧊 TRYB 3D (TEST): WYŁ.'; }
@@ -5724,9 +5724,11 @@ function bmSetup() {                                 // the forest point farthes
     for (let y = Math.max(y0, P.minY + 40); y < Math.min(y1, P.maxY - 40); y += 12) for (let x = Math.max(x0, P.minX + 40); x < Math.min(x1, P.maxX - 40); x += 12) {
       if (!inPoly(a.p, x, y) || collideCircle(x, y, 3)) continue; const r = nearestRoadPoint(x, y), d = Math.hypot(r.x - x, r.y - y); if (d > bd) { bd = d; best = {x, y}; } } }
   BM.spot = best || {x: P.minX + 60, y: P.minY + 60};
+  for (const q of posts) if (q.tree && Math.hypot(q.x - BM.spot.x, q.y - BM.spot.y) < 13) q.gone = true;
   labels.push({x: BM.spot.x, y: BM.spot.y - 4, text: 'Czarny rynek', k: 'bm', color: '#9a9a9a'});
+  BM.seller = {x: BM.spot.x, y: BM.spot.y + 1.9, h: Math.PI / 2, vx: 0, vy: 0, walk: 0, down: 0, shirt: '#3a4426', pants: '#2a2a22', hair: '#1a1a1a', skin: '#d79c74'};
 }
-const nearBM = () => BM.spot && player.mode === 'foot' && !(ped.down > 0) && Math.hypot(ped.x - BM.spot.x, ped.y - BM.spot.y) < 4;
+const nearBM = () => BM.spot && player.mode === 'foot' && !(ped.down > 0) && Math.hypot(ped.x - BM.spot.x, ped.y - (BM.spot.y + 4.5)) < 3.5;
 function openBM() { unlockMouse(); BM.open = true; renderBM(); $('shop').hidden = false; beep(300, 0.15, 'sawtooth', 0.04); }
 function closeBM() { BM.open = false; $('shop').hidden = true; }
 function renderBM() {
