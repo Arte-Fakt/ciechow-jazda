@@ -232,6 +232,12 @@ Każdy push na gałąź `main` automatycznie publikuje katalog `game/` na GitHub
 - Co jakiś czas ktoś kupuje auto i odjeżdża, a na plac przyjeżdża nowy towar.
 - Nowe pojazdy: Wyścigówka i Motor.
 
+## 0.36 – realistyczne pojazdy w 3D
+
+- Auta mają prawdziwe sylwetki (sedan, terenówka, sportowe, wyścigówka z lotką, autobus, ciężarówka z kontenerem, monster truck), szyby, słupki, zderzaki, grill, tablice, lusterka, reflektory i tylne światła (świecą nocą, stop przy hamowaniu).
+- Koła z oponą i felgą kręcą się w czasie jazdy. Lakier metaliczny odbija niebo, wraki są matowe i ciemne.
+- Radiowóz: biały z niebieskim pasem i kogutem. Nowe modele traktora, kładu, motocykla, roweru, hulajnóg, czołgu i helikoptera.
+
 ## 0.35 – cmentarz i las w 3D
 
 - Cmentarz w 3D: rzędy grobów z płytą, pomnikiem albo krzyżem i zniczem/kwiatami, z alejkami co kilka rzędów, ustawione wzdłuż muru.
