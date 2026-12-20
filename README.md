@@ -232,6 +232,16 @@ Każdy push na gałąź `main` automatycznie publikuje katalog `game/` na GitHub
 - Co jakiś czas ktoś kupuje auto i odjeżdża, a na plac przyjeżdża nowy towar.
 - Nowe pojazdy: Wyścigówka i Motor.
 
+## 0.30 – mądrzejsi mieszkańcy
+
+- Boisko: drużyny grają w ustawieniu – bramkarz w bramce, do piłki biegnie 1 zawodnik z drużyny (drugi asekuruje), reszta trzyma pozycje i przesuwa się z akcją. Strzały na bramkę przeciwnika i podania do przodu.
+- Auta mają cele (dom, Dino, kościół, szkoła, przedszkole, zakłady, wyjazd ze wsi) i jadą najkrótszą trasą; parkują przy domach, zatrzymują się przy krawężniku, wyjeżdżają ze wsi.
+- Skrzyżowania: pierwszeństwo drogi głównej i prawej ręki. Wyprzedzanie zaparkowanych / stojących aut, gdy przeciwny pas wolny.
+- Zajechanie drogi graczowi → klakson i czasem okrzyk kierowcy. Auta zjeżdżają na bok przed radiowozem na sygnale; uciekają od strzałów i wybuchów.
+- Piesi chodzą w konkretne miejsca i „wchodzą” do budynków, przechodzą przez ulicę po sprawdzeniu, czy nic nie jedzie, uciekają przed bronią w ręku i strzałami.
+- Świadkowie: poszukiwanie rośnie tylko, gdy ktoś to widział. Ludzie pamiętają gracza; ksiądz, nauczycielka, żul i dzieci komentują.
+- Rytm dnia i tygodnia: liczba ludzi i aut zależy od godziny, w niedzielę rano do kościoła; zegar pokazuje dzień tygodnia.
+
 ## 0.29 – cztery mini gry w Dino
 
 - Kasjerka usunięta. Przy Dino stoją 4 znaczki 🎮: Układanie na półkach (produkt → właściwy dział, 1–4), Łap promocje (koszyk łapie produkty z metką PROMOCJA, omija zgniłe jajka i przeterminowany jogurt), Wydaj resztę (monety i banknoty, 1–8, WYDAJ/COFNIJ), Kolejka do kasy (kierowanie klientów do 3 kas, 1–3).
