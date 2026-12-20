@@ -18,8 +18,35 @@ const mat = (hex, basic) => { const k = hex + (basic ? 'b' : ''); let m = matCac
   if (!m) { m = basic ? new THREE.MeshBasicMaterial({color: hex}) : new THREE.MeshLambertMaterial({color: hex}); matCache.set(k, m); } return m; };
 const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; };
 
-export function init() {
+// ------------------------------------------------------------ real terrain (game/terrain.json, from tools/fetch_terrain.py)
+let T = null;
+async function loadTerrain() {
+  try { T = await (await fetch('terrain.json?v=1')).json(); } catch (e) { T = null; return; }
+  let h = Float32Array.from(T.h); const nx = T.nx, ny = T.ny;
+  for (let pass = 0; pass < 2; pass++) {             // smooth away trees and roofs that sneak into the elevation data
+    const o = new Float32Array(h.length);
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { let s = 0, n = 0;
+      for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const a = i + di, b = j + dj; if (a >= 0 && b >= 0 && a < nx && b < ny) { s += h[b * nx + a]; n++; } }
+      o[j * nx + i] = s / n; }
+    h = o; }
+  T.h = h;
+}
+export function hAt(x, y) {
+  if (!T) return 0;
+  let fx = (x - T.x0) / T.step, fy = (y - T.y0) / T.step;
+  fx = Math.max(0, Math.min(T.nx - 1.001, fx)); fy = Math.max(0, Math.min(T.ny - 1.001, fy));
+  const i = Math.floor(fx), j = Math.floor(fy), ax = fx - i, ay = fy - j, h = T.h, n = T.nx;
+  return h[j * n + i] * (1 - ax) * (1 - ay) + h[j * n + i + 1] * ax * (1 - ay) + h[(j + 1) * n + i] * (1 - ax) * ay + h[(j + 1) * n + i + 1] * ax * ay;
+}
+function groundGeo(size, seg) { const geo = new THREE.PlaneGeometry(size, size, seg, seg); geo.rotateX(-Math.PI / 2); return geo; }
+function liftGeo(geo, cx, cy, add) {                 // geometry is centred at 0; vertices follow the terrain around (cx, cy)
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) p.setY(i, hAt(cx + p.getX(i), cy + p.getZ(i)) + add);
+  p.needsUpdate = true; geo.computeBoundingSphere();
+}
+export async function init() {
   if (g.G3) { g.G3.on = true; cvs.style.display = ''; return g.G3; }
+  await loadTerrain();
   cvs = document.createElement('canvas'); cvs.id = 'r3';
   cvs.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;display:block';
   const cv = document.getElementById('cv'); cv.parentNode.insertBefore(cvs, cv);
@@ -46,10 +73,11 @@ function buildGround() {
   const fc = document.createElement('canvas'); fc.width = fc.height = px;
   g.drawGround3D(fc.getContext('2d'), cx, cy, px / size, px, true);
   const ft = new THREE.CanvasTexture(fc); ft.colorSpace = THREE.SRGBColorSpace; ft.anisotropy = 4;
-  farMesh = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({map: ft, depthWrite: false}));
-  farMesh.rotation.x = -Math.PI / 2; farMesh.position.set(cx, 0, cy); farMesh.renderOrder = -2; scene.add(farMesh);
+  const fg = groundGeo(size, 240); liftGeo(fg, cx, cy, 0);
+  farMesh = new THREE.Mesh(fg, new THREE.MeshBasicMaterial({map: ft}));
+  farMesh.position.set(cx, 0, cy); farMesh.renderOrder = -2; scene.add(farMesh);
   const out = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000), new THREE.MeshBasicMaterial({color: 0x56703f, depthWrite: false}));
-  out.rotation.x = -Math.PI / 2; out.position.set(cx, -0.05, cy); out.renderOrder = -3; scene.add(out);
+  out.rotation.x = -Math.PI / 2; out.position.set(cx, -0.5, cy); out.renderOrder = -3; scene.add(out);
   nearCv = document.createElement('canvas'); nearCv.width = nearCv.height = NEAR_PX; nearCtx = nearCv.getContext('2d');
   maskCv = document.createElement('canvas'); maskCv.width = maskCv.height = NEAR_PX;
   const m = maskCv.getContext('2d'), e = NEAR_PX * 0.1;
@@ -57,14 +85,13 @@ function buildGround() {
   for (const [x0, y0, x1, y1] of [[0, 0, e, 0], [NEAR_PX, 0, NEAR_PX - e, 0], [0, 0, 0, e], [0, NEAR_PX, 0, NEAR_PX - e]]) {
     const gr = m.createLinearGradient(x0, y0, x1, y1); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,1)'); m.fillStyle = gr; m.fillRect(0, 0, NEAR_PX, NEAR_PX); }
   nearTex = new THREE.CanvasTexture(nearCv); nearTex.colorSpace = THREE.SRGBColorSpace; nearTex.anisotropy = 8;
-  nearMesh = new THREE.Mesh(new THREE.PlaneGeometry(NEAR_M, NEAR_M), new THREE.MeshBasicMaterial({map: nearTex, transparent: true, depthWrite: false}));
-  nearMesh.rotation.x = -Math.PI / 2; nearMesh.renderOrder = -1; scene.add(nearMesh);
+  nearMesh = new THREE.Mesh(groundGeo(NEAR_M, 64), new THREE.MeshBasicMaterial({map: nearTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4})); nearMesh.renderOrder = -1; scene.add(nearMesh);
 }
 function updateNear(cx, cy) {
   const ppm = NEAR_PX / NEAR_M; cx = Math.round(cx * ppm) / ppm; cy = Math.round(cy * ppm) / ppm;
   g.drawGround3D(nearCtx, cx, cy, ppm, NEAR_PX, false);
   nearCtx.setTransform(1, 0, 0, 1, 0, 0); nearCtx.globalCompositeOperation = 'destination-in'; nearCtx.drawImage(maskCv, 0, 0); nearCtx.globalCompositeOperation = 'source-over';
-  nearTex.needsUpdate = true; nearMesh.position.set(cx, 0.02, cy);
+  nearTex.needsUpdate = true; nearMesh.position.set(cx, 0, cy); liftGeo(nearMesh.geometry, cx, cy, 0.12);
 }
 
 // ------------------------------------------------------------ buildings
@@ -105,6 +132,13 @@ function wallH(b) {
   return l * 3 + 0.3;
 }
 function bParts(b, idx) {
+  let hmin = 1e9, hb = 0; { let n0 = 0; for (let i = 0; i < b.p.length; i += 2) { const v = hAt(b.p[i], b.p[i + 1]); hmin = Math.min(hmin, v); hb += v; n0++; } hb /= n0; }
+  b.hb3 = hb;
+  const parts = bParts0(b, idx);
+  for (const k of ['W', 'Pn', 'Rf']) { const a = parts[k].p; for (let i = 1; i < a.length; i += 3) a[i] = a[i] === 0 ? hmin - 0.4 : a[i] + hb; }
+  return parts;
+}
+function bParts0(b, idx) {
   const W = {p: [], u: [], c: []}, Pn = {p: [], u: [], c: []}, Rf = {p: [], u: [], c: []};
   const hsh = (idx * 2654435761 >>> 0) / 4294967296, pal = WALLS[b.k] || WALLS.house, wc = new THREE.Color(pal[Math.floor(hsh * pal.length)]);
   const walls = PLAIN.has(b.k) ? Pn : W, H = wallH(b), p = b.p;
@@ -198,7 +232,7 @@ function buildPosts() {
   for (const m of [trees, trunks, lampPoles, lampArms, lampHeads, booths3]) { m.frustumCulled = false; scene.add(m); }
   updatePosts();
 }
-function setI(m, i, x, y, z, ry, sx, sy, sz) { tmpP.set(x, y, z); tmpQ.setFromAxisAngle(UP, ry); tmpS.set(sx, sy, sz); tmpM.compose(tmpP, tmpQ, tmpS); m.setMatrixAt(i, tmpM); }
+function setI(m, i, x, y, z, ry, sx, sy, sz) { tmpP.set(x, y + hAt(x, z), z); tmpQ.setFromAxisAngle(UP, ry); tmpS.set(sx, sy, sz); tmpM.compose(tmpP, tmpQ, tmpS); m.setMatrixAt(i, tmpM); }
 function updatePosts() {
   const {tr, lp, bo} = posts3;
   tr.forEach((p, i) => { const on = !p.gone && !p.broken ? 1 : 0, R = p.R || 2.5, th = 1.6 + R * 0.5;
@@ -270,7 +304,9 @@ function updateCars(a, k) {
     if (m && m.userData.sig !== sig) { scene.remove(m); m = null; }
     if (!m) { m = carMesh(c); carMeshes.set(c, m); scene.add(m); }
     seen.add(c);
-    m.position.set(c.x, g.K(c).fly ? (c.alt || 0) * 6 : 0, c.y); m.rotation.y = -c.h;
+    const fx = Math.cos(c.h), fy = Math.sin(c.h), L2 = g.K(c).L / 2, W2 = g.K(c).W / 2;
+    const pf = Math.atan2(hAt(c.x + fx * L2, c.y + fy * L2) - hAt(c.x - fx * L2, c.y - fy * L2), 2 * L2), pr = Math.atan2(hAt(c.x - fy * W2, c.y + fx * W2) - hAt(c.x + fy * W2, c.y - fx * W2), 2 * W2);
+    m.position.set(c.x, hAt(c.x, c.y) + (g.K(c).fly ? (c.alt || 0) * 6 : 0), c.y); m.rotation.set(-pr, -c.h, pf, 'YXZ');
     m.userData.body.color.set(c.dead ? '#2a2622' : c.cop ? '#f4f4f4' : g.CAR_COLORS[(c.color | 0) % g.CAR_COLORS.length][0]);
     if (m.userData.rotor) m.userData.rotor.rotation.y += 0.9;
     if (m.userData.bar) { const on = (c.police && g.wanted >= 1) || (c.block && !c.dead), f = Math.floor(performance.now() / 160) % 2; m.userData.bar.material.color.set(on ? (f ? '#3d7bff' : '#ff2a2a') : '#33405a'); }
@@ -300,7 +336,7 @@ function personMesh(p) {
 }
 function placePerson(m, p, S, seat) {
   const u = m.userData, sc = S / 1.7;
-  m.position.set(p.x, seat || 0, p.y); m.rotation.y = -p.h; m.scale.setScalar(sc);
+  m.position.set(p.x, (p === g.ewa ? (g.ewa.b.hb3 || 0) : hAt(p.x, p.y)) + (seat || 0), p.y); m.rotation.y = -p.h; m.scale.setScalar(sc);
   if (p.down > 0) { u.inner.rotation.z = -Math.PI / 2; u.inner.position.set(-0.1, 0.2, 0); u.l1.rotation.z = u.l2.rotation.z = u.a1.rotation.z = u.a2.rotation.z = 0; return; }
   u.inner.rotation.z = 0; u.inner.position.set(0, 0, 0);
   if (p === g.ewa) { const t = p.t || 0; u.l1.rotation.z = Math.sin(t * 3) * 0.2; u.l2.rotation.z = -Math.sin(t * 3) * 0.2; u.a1.rotation.x = 2.6 + Math.sin(t * 2) * 0.3; u.a2.rotation.x = -2.6 - Math.sin(t * 2.3) * 0.3; u.a1.rotation.z = u.a2.rotation.z = 0; return; }
@@ -319,7 +355,7 @@ function updatePeople(a) {
   for (const n of g.locals) if (!n.gone) show(n, n.S || 1.7);
   for (const r of g.riders) if (!r.gone) { show(r, 1.7, r.down > 0 ? 0 : 0.95);
     let m = bikes.get(r); if (!m) { m = carMesh({kind: r.kind === 'scooter' ? 'escoot' : 'bike', color: r.kind === 'scooter' ? 4 : 1}); bikes.set(r, m); scene.add(m); }
-    m.position.set(r.x, 0, r.y); m.rotation.set(r.down > 0 ? Math.PI / 2 : 0, -(r.down > 0 ? (r.fall || r.h) : r.h), 0, 'YXZ'); }
+    m.position.set(r.x, hAt(r.x, r.y), r.y); m.rotation.set(r.down > 0 ? Math.PI / 2 : 0, -(r.down > 0 ? (r.fall || r.h) : r.h), 0, 'YXZ'); }
   if (g.ewa && g.ewa.on) show(g.ewa, 2.1, (g.ewa.b.top3 || 5) + 0.05);
   if (g.player.mode === 'foot') show(g.ped, 1.8);
   else { const c = g.player.car, cm = carMeshes.get(c); if (cm && cm.userData.riderOn) { Object.assign(proxy, g.ped, {x: c.x, y: c.y, h: c.h, vx: 0, vy: 0, down: 0}); show(proxy, 1.8, 0.95); } }
@@ -338,20 +374,20 @@ function buildMisc() {
 function updateMisc(a) {
   const balls = g.balls;
   while (ballMeshes.length < balls.length) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 8), mat('#ffffff')); scene.add(m); ballMeshes.push(m); }
-  balls.forEach((b, i) => { ballMeshes[i].position.set(b.x, 0.2, b.y); ballMeshes[i].rotation.z = -(b.spin || 0); });
+  balls.forEach((b, i) => { ballMeshes[i].position.set(b.x, hAt(b.x, b.y) + 0.2, b.y); ballMeshes[i].rotation.z = -(b.spin || 0); });
   let n = 0;
   for (const f of g.fx) { if (n >= fxPool.length) break; if (f.t < 0 || Math.abs(f.x - a.x) > 150 || Math.abs(f.y - a.y) > 150) continue;
     const s = fxPool[n++], q = Math.min(1, f.t / f.T), r = f.r0 + (f.r1 - f.r0) * q;
-    s.visible = true; s.position.set(f.x, 0.5 + r * 0.6 + (f.add ? 0 : q * 4), f.y); s.scale.setScalar(r * 2.2);
+    s.visible = true; s.position.set(f.x, hAt(f.x, f.y) + 0.5 + r * 0.6 + (f.add ? 0 : q * 4), f.y); s.scale.setScalar(r * 2.2);
     s.material.color.setRGB(...f.col.split(',').map(v => v / 255)); s.material.opacity = (f.a ?? 1) * (1 - q); s.material.blending = f.add ? THREE.AdditiveBlending : THREE.NormalBlending; }
   for (; n < fxPool.length; n++) fxPool[n].visible = false;
   const c = g.player.mode === 'foot' && !(g.ped.down > 0) ? g.nearestEnterable() : null;
-  enterMark.visible = !!c; if (c) enterMark.position.set(c.x, 3.2 + Math.sin(performance.now() / 160) * 0.3, c.y);
+  enterMark.visible = !!c; if (c) enterMark.position.set(c.x, hAt(c.x, c.y) + 3.2 + Math.sin(performance.now() / 160) * 0.3, c.y);
 }
 
 // ------------------------------------------------------------ camera, light, render
 function project(x, y, h) {
-  const v = tmpP.set(x, h, y), d = new THREE.Vector3(); camera.getWorldDirection(d);
+  const v = tmpP.set(x, h + hAt(x, y), y), d = new THREE.Vector3(); camera.getWorldDirection(d);
   const front = d.dot(v.clone().sub(camera.position)) > 0;
   v.project(camera);
   return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight, front];
@@ -370,6 +406,7 @@ function render() {
     const far2 = view === 1, dist = foot ? (far2 ? 9 : 4.6) : (far2 ? 16 : 8 + Math.min(sp, 40) * 0.1), hgt = foot ? (far2 ? 6 : 2.4) : (far2 ? 8.5 : 3.4);
     px = a.x - dx * dist; pz = a.y - dy * dist; py = hgt; lx = a.x + dx * 6; lz = a.y + dy * 6; ly = foot ? 1.3 : 1.0; groundAhead = far2 ? 30 : 38;
   }
+  const ha = hAt(a.x, a.y); py += ha; ly += ha; py = Math.max(py, hAt(px, pz) + 1.2);
   const k = first ? 1 : Math.min(1, dt * (view === 2 ? 6 : 7));
   camPos.lerp(tmpP.set(px, py, pz), k); camLook.lerp(new THREE.Vector3(lx, ly, lz), k);
   if (first) { camPos.set(px, py, pz); camLook.set(lx, ly, lz); }

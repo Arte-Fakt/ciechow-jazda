@@ -2459,7 +2459,7 @@ function stepEwa(dt) {
   ewaGain.gain.value = d > 90 ? 0 : 0.85 * (1 - d / 90) ** 1.5;
 }
 function drawEwaName() {             // screen space, above her head
-  if (!ewa.on) return;
+  if (!ewa.on || Math.hypot(ewa.x - actor().x, ewa.y - actor().y) > (G3 && G3.on ? 160 : 1e9)) return;
   const q = scr(ewa.x, ewa.y, (ewa.b.top3 || 5) + 2.4); if (!q[2] || q[0] < -80 || q[0] > W + 80 || q[1] < -20 || q[1] > H + 20) return;
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.font = '700 14px Barlow, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = '#000';
   const t = '♪ ' + ewa.name + ' ♪'; ctx.strokeText(t, q[0], q[1] - 18); ctx.fillStyle = '#ff8ac4'; ctx.fillText(t, q[0], q[1] - 18);
@@ -4854,7 +4854,7 @@ function toggle3D(force) {
   if (!on) { if (r3mod) r3mod.off(); document.body.classList.remove('r3'); return; }
   if (!P) return;
   hint('Ładuję 3D…', 2);
-  import('./game3d.js?v=0.32').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
+  import('./game3d.js?v=0.33').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
     .catch(e => { console.error(e); SET.r3d = false; saveSet(); updateBtn3D(); hint('Twoje urządzenie nie obsługuje 3D', 3); });
 }
 function updateBtn3D() { const b = $('btn3d'); if (b) b.textContent = SET.r3d ? '🧊 TRYB 3D: WŁ.' : '🧊 TRYB 3D (TEST): WYŁ.'; }

@@ -232,6 +232,12 @@ Każdy push na gałąź `main` automatycznie publikuje katalog `game/` na GitHub
 - Co jakiś czas ktoś kupuje auto i odjeżdża, a na plac przyjeżdża nowy towar.
 - Nowe pojazdy: Wyścigówka i Motor.
 
+## 0.33 – prawdziwy teren w 3D
+
+- Tryb 3D ma rzeźbę terenu z prawdziwych danych wysokościowych (Terrarium / AWS Open Data: SRTM, EU-DEM i inne), siatka co 8 m, lekko wygładzona. Na mapie różnica wysokości to ok. 32 m (118–150 m n.p.m.), najwyżej na wschodnim skraju.
+- Ziemia, drogi, budynki, drzewa, latarnie, auta (przechylają się na zboczach), ludzie i kamera idą za terenem. Fizyka jazdy zostaje płaska.
+- Dane: `game/terrain.json`, skrypt `tools/fetch_terrain.py`.
+
 ## 0.32 – Ewa Makowiec
 
 - Na dachu Dino, od strony Średzkiej, stoi Ewa Makowiec i bez przerwy śpiewa (`sounds/ewa1.mp3`, w pętli, głośniej im bliżej, słychać do ok. 90 m). Widać ją w 2D i 3D, z podpisem nad głową.
