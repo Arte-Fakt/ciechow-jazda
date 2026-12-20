@@ -991,7 +991,7 @@ function stepNpc(n, dt) {
   n.walk += v * dt * 3.2;
   pedVsStatic(n, PED_R);
   const hit = pushOutOfCars(n, PED_R);
-  if (hit && Math.hypot(hit.vx, hit.vy) > 4) { if (!(n.down > 0)) scream(n); if (isMine(hit) && !(n.down > 0)) { addWantedSeen(1, n.x, n.y, n); n.fear = 3; } n.down = 3.5; if (isMine(hit)) bump(6); }
+  if (hit && Math.hypot(hit.vx, hit.vy) > (hit.kind === 'tank' ? 1.2 : 4)) { if (!(n.down > 0)) scream(n); if (isMine(hit) && !(n.down > 0)) { if (!tankRunOver(hit)) addWantedSeen(1, n.x, n.y, n); n.fear = 3; } n.down = 3.5; if (isMine(hit)) bump(6); }
   clampToMap(n, 0.5);
 }
 
@@ -1133,8 +1133,8 @@ function stepLocal(n, dt) {
     if (n.kid) {                     // children never get run over: they bounce off and run away
       scream(n); n.panic = 1.6; n.fleeH = Math.atan2(n.y - hit.y, n.x - hit.x);
       if (isMine(hit)) { hit.vx *= 0.6; hit.vy *= 0.6; if ((ewwT -= 0.5) < 0) { ewwT = 3; hint('Uważaj na dzieci!', 1.8); } }
-    } else if (Math.hypot(hit.vx, hit.vy) > 4) {
-      if (!(n.down > 0)) { scream(n);
+    } else if (Math.hypot(hit.vx, hit.vy) > (hit.kind === 'tank' ? 1.2 : 4)) {
+      if (!(n.down > 0)) { scream(n); tankRunOver(hit);
         if (n.drunk) { if (isMine(hit) && (n.hits = (n.hits || 0) + 1) <= 3) addScore(1000 * prog.mult, n.x, n.y, 'Pijaczek'); }
         else if (isMine(hit)) addWantedSeen(1, n.x, n.y, n); }
       n.down = n.drunk ? 4.5 : 3.5; if (isMine(hit)) bump(6); }
@@ -2017,6 +2017,12 @@ function makePoliceSprite() {
   g.fillStyle = '#1f4fb4'; g.beginPath(); g.roundRect(3.45, 0.55, 0.6, 0.8, 0.1); g.fill();            // bonnet badge
   g.fillStyle = '#222'; g.fillRect(1.75, 0.32, 0.32, 1.26);                                            // light bar
   return c;
+}
+function tankRunOver(c) {                          // running someone over in a tank: everybody sees it, the police come at once
+  if (!isMine(c) || c.kind !== 'tank') return false;
+  const was = Math.floor(wanted); addWanted(Math.max(2, 3.001 - wanted));
+  if (was < 3) banner('POLICJA!', 'Przejechałeś kogoś czołgiem – cała wieś dzwoni na 112!', 3, '#ff5a4a');
+  return true;
 }
 function addWanted(n) {
   const before = Math.floor(wanted); wanted = Math.min(4.99, wanted + n); unseen = 0;
@@ -5099,7 +5105,7 @@ function toggle3D(force) {
   if (!on) { if (r3mod) r3mod.off(); document.body.classList.remove('r3'); return; }
   if (!P) return;
   hint('Ładuję 3D…', 2);
-  import('./game3d.js?v=0.59').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
+  import('./game3d.js?v=0.60').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
     .catch(e => { console.error(e); SET.r3d = false; saveSet(); updateBtn3D(); hint('Twoje urządzenie nie obsługuje 3D', 3); });
 }
 function updateBtn3D() { const b = $('btn3d'); if (b) b.textContent = SET.r3d ? '🧊 TRYB 3D: WŁ.' : '🧊 TRYB 3D (TEST): WYŁ.'; }
