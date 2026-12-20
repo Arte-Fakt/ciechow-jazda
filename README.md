@@ -232,6 +232,12 @@ Każdy push na gałąź `main` automatycznie publikuje katalog `game/` na GitHub
 - Co jakiś czas ktoś kupuje auto i odjeżdża, a na plac przyjeżdża nowy towar.
 - Nowe pojazdy: Wyścigówka i Motor.
 
+## 0.55 – B-52 z bombą atomową
+
+- Na lotnisku B-52 Stratofortress za 5 000 000 pkt. Spacja zrzuca bombę atomową (raz na 30 s).
+- Błysk, grzyb, fala uderzeniowa przez całą wieś: wszystkie budynki, które da się zniszczyć, padają (szkoła, przedszkole, kościół, kaplica, warsztat Grzechu i inne chronione stoją). Dorośli przewracają się i wstają, dzieci uciekają. Przy szkole i dzieciach zrzut jest zablokowany.
+- Budynki powoli odbudowują się poza zasięgiem wzroku.
+
 ## 0.52 – święta
 
 - Śnieg na całej mapie (pola, łąki, las, dachy, korony drzew), padające płatki śniegu.

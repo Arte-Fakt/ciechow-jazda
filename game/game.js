@@ -201,6 +201,7 @@ const KINDS = {
   f16:     {L: 15, W: 2.6, top: 200, acc: 24, fly: true, plane: {vTO: 62, vStall: 42, fw: 1.6}, gun: 'rocket', bonus: true, armor: 0.2, name: 'F-16', desc: 'myśliwiec z rakietami'},
   f22:     {L: 18.9, W: 3.6, top: 240, acc: 30, fly: true, plane: {vTO: 62, vStall: 38, fw: 2.6}, gun: 'rocket', bonus: true, armor: 0.12, name: 'F-22 Raptor', desc: 'najszybszy myśliwiec, rakiety'},
   apache:  {L: 14.7, W: 3.2, top: 48, fly: true, armor: 0.15, gun: 'rocket', gun2: 'mg', bonus: true, name: 'AH-64 Apache', desc: 'śmigłowiec szturmowy: rakiety (Spacja) i karabin (Ctrl / X / lewy przycisk myszy)'},
+  b52:     {L: 30, W: 5, top: 165, acc: 8, fly: true, plane: {vTO: 62, vStall: 46, fw: 3.2}, gun: 'nuke', bonus: true, armor: 0.2, name: 'B-52 Stratofortress', desc: 'ciężki bombowiec z bombą atomową – Spacja zrzuca atomówkę (raz na 30 s)'},
   b2:      {L: 21, W: 4.5, top: 175, acc: 10, fly: true, plane: {vTO: 64, vStall: 44, fw: 3.4}, gun: 'bomb', bonus: true, armor: 0.12, name: 'B-2 Spirit', desc: 'bombowiec – latające skrzydło, Spacja zrzuca bomby'},
   heli:    {L: 9.6, W: 2.6, top: 34, fly: true, armor: 0.3, gun: 'rocket', bonus: true, name: 'Śmigłowiec', desc: 'lata nad wszystkim, odpala rakiety'},
 };
@@ -594,7 +595,7 @@ function step(dt) {
   for (const n of npcs) stepNpc(n, dt);
   stepLocals(dt); stepRiders(dt);
   if (player.mode === 'foot') stepPed(dt);
-  if (running) { stepMissions(dt); stepPolice(dt); stepShop(); stepPickups(dt); stepDayNight(dt); stepBonus(dt); stepHaunt(dt); stepGunShop(); stepDealer(dt); stepFishing(dt); stepBurning(dt); stepKarting(dt); stepPaintball(dt); stepBoost(dt); stepAirport(dt); stepHomes(dt); stepCall(dt); stepMGWorld(); }
+  if (running) { stepMissions(dt); stepPolice(dt); stepShop(); stepPickups(dt); stepDayNight(dt); stepBonus(dt); stepHaunt(dt); stepGunShop(); stepDealer(dt); stepFishing(dt); stepBurning(dt); stepKarting(dt); stepPaintball(dt); stepNuke(dt); stepBoost(dt); stepAirport(dt); stepHomes(dt); stepCall(dt); stepMGWorld(); }
   stepArms(dt); stepEwa(dt);
   if (running) { stepLife(dt); stepStats(dt); stepPackages(); stepRamps(dt); stepBlocks(dt); stepVillagers(dt); stepPin(); }
 }
@@ -2808,12 +2809,15 @@ const GUNS = {
   rocket:   {speed: 60, range: 120, R: 4.8, reload: 0.4, muzzle: 2.0},
   howitzer: {speed: 0, range: 80, R: 10, reload: 2.3, muzzle: 4.2, lob: 1.7},
   bomb:     {speed: 0, range: 22, R: 11, reload: 0.55, muzzle: 0, lob: 1.1},
+  nuke:     {speed: 0, range: 30, R: 30, reload: 30, muzzle: 0, lob: 2.6},
 };
 function fire(c) {
   const g = GUNS[K(c).gun], fx0 = Math.cos(c.h), fy0 = Math.sin(c.h);
   if (isMine(c) && (noFireZone(c.x, c.y) || noFireZone(c.x + fx0 * (g.range || 40) * 0.6, c.y + fy0 * (g.range || 40) * 0.6))) { c.reload = 0.6; hint('Tu są dzieci – tu się nie strzela', 1.5); return; }
-  if (K(c).gun === 'bomb') { c.reload = g.reload; const v = Math.hypot(c.vx, c.vy), tx = c.x + c.vx * g.lob * 0.9, ty = c.y + c.vy * g.lob * 0.9;
-    shells.push({x: c.x, y: c.y, x0: c.x, y0: c.y, tx, ty, T: g.lob, t: 0, g, owner: c, mine: true, gun: 'bomb'}); beep(300, 0.25, 'sine', 0.04); beep(160, 0.4, 'sine', 0.03, 0.2); noise(c.x, c.y, 60); return; }
+  if (K(c).gun === 'bomb' || K(c).gun === 'nuke') { c.reload = g.reload;
+    if (K(c).gun === 'nuke' && noFireZone(c.x + c.vx * g.lob * 0.9, c.y + c.vy * g.lob * 0.9)) { c.reload = 0.6; hint('Tu są dzieci – tu się nie zrzuca', 1.5); return; }
+    if (K(c).gun === 'nuke') banner('☢ BOMBA ZRZUCONA', 'Uciekaj jak najdalej!', 2.4, '#ffcf1a'); const v = Math.hypot(c.vx, c.vy), tx = c.x + c.vx * g.lob * 0.9, ty = c.y + c.vy * g.lob * 0.9;
+    shells.push({x: c.x, y: c.y, x0: c.x, y0: c.y, tx, ty, T: g.lob, t: 0, g, owner: c, mine: true, gun: K(c).gun}); beep(300, 0.25, 'sine', 0.04); beep(160, 0.4, 'sine', 0.03, 0.2); noise(c.x, c.y, 60); return; }
   c.reload = g.reload; c.recoil = 1; if (isMine(c)) noise(c.x, c.y, 45);
   let sx = c.x + fx0 * g.muzzle, sy = c.y + fy0 * g.muzzle;
   if (K(c).gun === 'rocket') { c.side = -(c.side || 1); sx += -fy0 * c.side * 1.1; sy += fx0 * c.side * 1.1; }
@@ -2826,6 +2830,34 @@ function fire(c) {
     for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 3;
     const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = K(c).gun === 'rocket' ? 1800 : 600;
     const gg = ac.createGain(); gg.gain.value = 0.35; n.buffer = b; n.connect(f); f.connect(gg); gg.connect(master); n.start(); }
+}
+// ---- the atomic bomb (B-52): a flash, a mushroom cloud and a blast wave that flattens every building that can fall
+// (school, kindergarten, church, chapel, Grzechu and the other protected places stand; children always get away)
+const nukeS = {on: false, x: 0, y: 0, r: 0, t: 0, list: [], flash: 0};
+function nuke(x, y) {
+  Object.assign(nukeS, {on: true, x, y, r: 0, t: 0, flash: 1, t0: performance.now()});
+  nukeS.list = buildings.filter(b => !b.destroyed && !isProtected(b) && b.roof).map(b => [b, Math.hypot(b.roof.cx[0] - x, b.roof.cx[1] - y)]).sort((a, b) => a[1] - b[1]);
+  explode(x, y, 30, null, true); cam.shake = 3;
+  for (let i = 0; i < 70; i++) { const a = Math.random() * 6.28, sp = 4 + Math.random() * 22;
+    fx.push({x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, t: -Math.random() * 0.4, T: 4 + Math.random() * 5, r0: 8, r1: 26 + Math.random() * 14, col: i % 3 ? '120,110,100' : '255,140,40', a: 0.4, add: i % 3 === 0}); }
+  if (ac && sound) { const len = 4, n = ac.createBufferSource(), b = ac.createBuffer(1, ac.sampleRate * len, ac.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 1.5;
+    const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 140; const gg = ac.createGain(); gg.gain.value = 1.2; n.buffer = b; n.connect(f); f.connect(gg); gg.connect(master); n.start(); }
+  banner('☢ WYBUCH ATOMOWY', 'Fala uderzeniowa przechodzi przez całą wieś!', 4, '#ff5a1a');
+}
+function stepNuke(dt) {
+  if (!nukeS.on) return; const N = nukeS; N.t += dt; N.r += dt * 450; N.flash = Math.max(0, N.flash - dt * 0.45);
+  let n = 0; while (N.list.length && N.list[0][1] < N.r && n < 25) { destroyBuilding(N.list.shift()[0], true); n++; }
+  const knock = p => { if (p.gone || p.down > 0) return; const d = Math.hypot(p.x - N.x, p.y - N.y); if (d > N.r || d < N.r - 30) return;
+    if (p.kid) { p.panic = 3; return; } p.down = 4.5; const u = Math.atan2(p.y - N.y, p.x - N.x); p.vx = Math.cos(u) * 6; p.vy = Math.sin(u) * 6; };
+  for (const p of npcs) knock(p); for (const p of locals) knock(p); for (const p of drunks) knock(p);
+  for (const c of cars) { if (c.nuked === N.t0 || (K(c).fly && c.alt > 0.3)) continue; const d = Math.hypot(c.x - N.x, c.y - N.y); if (d < Math.min(N.r, 160)) { c.nuked = N.t0; damage(c, 400 * (1 - d / 160)); } }
+  if (Math.hypot(actor().x - N.x, actor().y - N.y) < N.r) cam.shake = Math.max(cam.shake, 0.6);
+  if (!N.list.length && N.r > 2500) N.on = false;
+}
+function drawNukeFlash() {
+  if (nukeS.flash <= 0) return; ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = `rgba(255,250,235,${Math.min(1, nukeS.flash * 1.4)})`; ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height); ctx.restore();
 }
 function stepShells(dt) {
   for (let i = shells.length - 1; i >= 0; i--) {
@@ -2844,7 +2876,7 @@ function stepShells(dt) {
         if (!hit) for (const n of locals) if (!n.down && !n.gone && !n.kid && Math.hypot(n.x - s.x, n.y - s.y) < 0.8) { hit = true; break; }
         if (!hit && s.x < P.minX || s.x > P.maxX || s.y < P.minY || s.y > P.maxY) hit = true; }
     }
-    if (hit) { shells.splice(i, 1); explode(s.x, s.y, s.g.R, s.owner, s.mine); }
+    if (hit) { shells.splice(i, 1); if (s.gun === 'nuke') nuke(s.x, s.y); else explode(s.x, s.y, s.g.R, s.owner, s.mine); }
   }
   for (let i = fx.length - 1; i >= 0; i--) { const p = fx[i]; p.t += dt; if (p.t >= p.T) { fx.splice(i, 1); continue; }
     if (p.t > 0) { p.x += p.vx * dt; p.y += p.vy * dt; const k = Math.exp(-dt * 2.5); p.vx *= k; p.vy *= k; } }
@@ -4697,7 +4729,7 @@ function draw() {
   if (G3 && G3.on) {                  // 3D: the ground comes from this same drawing, everything standing up from three.js
     G3.render();
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
-    drawSnowfall(); drawLabels(); drawEwaName(); drawGuide(); drawMinimap(); return;
+    drawSnowfall(); drawNukeFlash(); drawLabels(); drawEwaName(); drawGuide(); drawMinimap(); return;
   }
   draw2D();
 }
@@ -4797,7 +4829,7 @@ function draw2D() {
   ctx.rect(vx0, vy0, vx1 - vx0, vy1 - vy0); ctx.rect(P.minX, P.minY, P.maxX - P.minX, P.maxY - P.minY); ctx.fill('evenodd');
   ctx.lineWidth = 0.9; ctx.strokeStyle = '#fff'; ctx.strokeRect(P.minX, P.minY, P.maxX - P.minX, P.maxY - P.minY);
   ctx.setLineDash([2, 2]); ctx.strokeStyle = '#e02020'; ctx.strokeRect(P.minX, P.minY, P.maxX - P.minX, P.maxY - P.minY); ctx.setLineDash([]);
-  drawSnowfall(); drawLabels(); drawEwaName();
+  drawSnowfall(); drawNukeFlash(); drawLabels(); drawEwaName();
   drawGuide();
   drawMinimap();
 }
@@ -5037,7 +5069,7 @@ function toggle3D(force) {
   if (!on) { if (r3mod) r3mod.off(); document.body.classList.remove('r3'); return; }
   if (!P) return;
   hint('Ładuję 3D…', 2);
-  import('./game3d.js?v=0.54').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
+  import('./game3d.js?v=0.55').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
     .catch(e => { console.error(e); SET.r3d = false; saveSet(); updateBtn3D(); hint('Twoje urządzenie nie obsługuje 3D', 3); });
 }
 function updateBtn3D() { const b = $('btn3d'); if (b) b.textContent = SET.r3d ? '🧊 TRYB 3D: WŁ.' : '🧊 TRYB 3D (TEST): WYŁ.'; }
@@ -5088,8 +5120,8 @@ hot?.ready ? hot.ready(d => boot(d)) : boot(hot?.data ?? {});
 const AIR = {x: -600, y0: 170, y1: 770, w: 30, alt: 40};
 AIR.term = {x: -545, y: 440}; AIR.hangar = {x: -545, y: 330}; AIR.counter = {x: -567, y: 440};
 AIR.apron = {x0: -588, x1: -566, y0: 380, y1: 520};
-AIR.slots = [{x: -572, y: 395}, {x: -572, y: 425}, {x: -572, y: 470}, {x: -572, y: 505}, {x: -572, y: 545}, {x: -556, y: 600}];
-AIR.pad = {x0: -588, x1: -528, y0: 520, y1: 640}; AIR.heliSpawn = {x: -572, y: 560};
+AIR.slots = [{x: -572, y: 395}, {x: -572, y: 425}, {x: -572, y: 470}, {x: -572, y: 505}, {x: -572, y: 545}, {x: -556, y: 600}, {x: -556, y: 665}];
+AIR.pad = {x0: -588, x1: -528, y0: 520, y1: 700}; AIR.heliSpawn = {x: -572, y: 560};
 const onRunway = (x, y) => Math.abs(x - AIR.x) < AIR.w / 2 + 2 && y > AIR.y0 && y < AIR.y1;
 const PLANES = [
   {kind: 'cessna', price: 50000, name: 'Cessna 172', mil: false},
@@ -5098,12 +5130,14 @@ const PLANES = [
   {kind: 'f22', price: 500000, name: 'F-22 Raptor', mil: true},
   {kind: 'apache', price: 350000, name: 'AH-64 Apache', mil: true, heli: true},
   {kind: 'b2', price: 800000, name: 'B-2 Spirit', mil: true},
+  {kind: 'b52', price: 5000000, name: 'B-52 Stratofortress', mil: true},
 ];
 // shapes in metres: x forward from the centre, y to the right; wings/tails are half-outlines mirrored
 const PSHAPE = {
   cessna: {fw: 1.2, nose: 3.6, tailX: -4.1, wing: [[0.6, 0.5], [0.6, 5.5], [-0.9, 5.5], [-0.9, 0.5]], stab: [[-3.3, 0.3], [-3.3, 1.7], [-4.0, 1.7], [-4.1, 0.3]], col: ['#f4f4f0', '#c8282a', '#26333d'], fin: 1.6, high: true},
   b737:   {fw: 3.8, nose: 19, tailX: -19, wing: [[3, 1.9], [-6, 17.9], [-8, 17.9], [-6, 1.9]], stab: [[-14, 1.2], [-18.5, 6.5], [-19.5, 6.5], [-18, 1.2]], col: ['#f4f4f6', '#1f4fb0', '#26333d'], fin: 7, eng: [[0.5, 5.2], [0.5, -5.2]]},
   f16:    {fw: 1.6, nose: 7.5, tailX: -7, wing: [[1.5, 0.8], [-3.2, 4.9], [-4.5, 4.9], [-4.4, 0.8]], stab: [[-5.2, 0.7], [-6.8, 2.8], [-7.4, 2.8], [-7.2, 0.7]], col: ['#9aa3ab', '#6f7880', '#c9a830'], fin: 3},
+  b52:    {fw: 3.2, nose: 15, tailX: -15.5, wing: [[3.5, 1.5], [-5.5, 24], [-8.5, 24], [-3.5, 1.5]], stab: [[-11.5, 1], [-14.5, 7.5], [-16, 7.5], [-15, 1]], col: ['#8d9399', '#6f757b', '#26333d'], fin: 6, eng: [[0.5, 7.5], [0.5, -7.5], [-2.2, 13], [-2.2, -13], [-4.4, 18.5], [-4.4, -18.5]]},
   b2:     {fw: 3.4, nose: 10.5, tailX: -8, wing: [[10, 1.2], [-3, 26], [-6, 26], [-4, 19.5], [-9, 13.5], [-6, 8.5], [-10.5, 3], [-9.5, 1.2]], stab: [], col: ['#3d4045', '#2e3136', '#1c2228'], fin: 0},
   f22:    {fw: 2.6, nose: 9, tailX: -9, wing: [[3, 1.3], [-4, 6.8], [-6.2, 6.8], [-5.6, 1.3]], stab: [[-6.6, 1.2], [-8.6, 4.2], [-9.4, 4.2], [-9.2, 1.2]], col: ['#8a9096', '#70767c', '#c9a830'], fin: 2.6, twin: true},
 };
@@ -5868,5 +5902,5 @@ function drawFishHUD() {                             // screen space: the reelin
     banner('🎁 PREZENT OD TWÓRCÓW', '+1 000 000 pkt na zakupy. Wesołych Świąt!', 4, '#ffcf1a'); beep(880, 0.15); beep(1320, 0.2, 'sine', 0.05, 0.15); saveProgress(); };
   addEventListener('keydown', e => { if (e.key.length !== 1) return; typed = (typed + e.key.toLowerCase()).slice(-6); if (typed === 'milion') { typed = ''; gift(); } });
   document.getElementById('score')?.addEventListener('pointerdown', () => { const n = performance.now(); taps = n - tapT < 600 ? taps + 1 : 1; tapT = n; if (taps >= 7) { taps = 0; gift(); } }); }
-window.__game = {XMAS, isXTree, XCOL, P, PB, pb, startMission, booths, getMission: () => mission, riders, PLACE, boost, AIR, PSHAPE, airShop, openAirShop, takePlane, BP, rampAt, KART, kartRace, startKartRace, kNearest, LAKE, fishing, FISH, drawFishPic, onJetty, openFishShop, sfx, playSfx, mg, openMG, MGAMES, mgInp, call, offerCall, answerCall, dealer, buyCar, homeSpots, superC, sellHot, get buildings() { return buildings; }, streetOf, pkgs, RAMPS, ramp, blocks, copShots, NAMED, SET, openBig, openMenu, get pin() { return pin; }, set pin(v) { pin = v; }, get bigOn() { return bigOn; }, get menuOpen() { return menuOpen; }, onCarKill, startRamp, set wanted(v) { wanted = v; }, gunShop, buyArm, shootArm, bullets, cycleArm, get shotKey() { return shotKey; }, set shotKey(v) { shotKey = v; }, shopAction, riders, streetLabels: () => streetLabels, haunt, monsters, awaken, KINDS, spawnBonus, explode, get bonusVeh() { return bonusVeh; }, get jets() { return jets; }, makeCar, joy, drunks, get clock() { return clock; }, set clock(v) { clock = v; }, isNight, locals, balls, get zombie() { return zombie; }, cars, npcs, posts, pickups, police, addWanted, get wanted() { return wanted; }, damage, booths, prog, get mission() { return mission; }, startMission, PLACE, wrecks, get yard() { return yard; }, ped, player, keys, cam, respawn, toggleVehicle, G, get __labels() { return labels; }, K, CAR_COLORS, darkness, actor, fx, shells, nearestEnterable, missionTarget, drawGround3D, get P() { return P; }, get W() { return W; }, get H() { return H; }, get G3() { return G3; }, set G3(v) { G3 = v; }, get roads() { return roads; }, get pitches() { return pitches; }, TREE_DARK, TREE_LIGHT, get dt3() { return lastDt; }, ewa, get areas() { return areas; }, surfaceAt, collideCircle};
+window.__game = {nuke, nukeS, XMAS, isXTree, XCOL, P, PB, pb, startMission, booths, getMission: () => mission, riders, PLACE, boost, AIR, PSHAPE, airShop, openAirShop, takePlane, BP, rampAt, KART, kartRace, startKartRace, kNearest, LAKE, fishing, FISH, drawFishPic, onJetty, openFishShop, sfx, playSfx, mg, openMG, MGAMES, mgInp, call, offerCall, answerCall, dealer, buyCar, homeSpots, superC, sellHot, get buildings() { return buildings; }, streetOf, pkgs, RAMPS, ramp, blocks, copShots, NAMED, SET, openBig, openMenu, get pin() { return pin; }, set pin(v) { pin = v; }, get bigOn() { return bigOn; }, get menuOpen() { return menuOpen; }, onCarKill, startRamp, set wanted(v) { wanted = v; }, gunShop, buyArm, shootArm, bullets, cycleArm, get shotKey() { return shotKey; }, set shotKey(v) { shotKey = v; }, shopAction, riders, streetLabels: () => streetLabels, haunt, monsters, awaken, KINDS, spawnBonus, explode, get bonusVeh() { return bonusVeh; }, get jets() { return jets; }, makeCar, joy, drunks, get clock() { return clock; }, set clock(v) { clock = v; }, isNight, locals, balls, get zombie() { return zombie; }, cars, npcs, posts, pickups, police, addWanted, get wanted() { return wanted; }, damage, booths, prog, get mission() { return mission; }, startMission, PLACE, wrecks, get yard() { return yard; }, ped, player, keys, cam, respawn, toggleVehicle, G, get __labels() { return labels; }, K, CAR_COLORS, darkness, actor, fx, shells, nearestEnterable, missionTarget, drawGround3D, get P() { return P; }, get W() { return W; }, get H() { return H; }, get G3() { return G3; }, set G3(v) { G3 = v; }, get roads() { return roads; }, get pitches() { return pitches; }, TREE_DARK, TREE_LIGHT, get dt3() { return lastDt; }, ewa, get areas() { return areas; }, surfaceAt, collideCircle};
 }
