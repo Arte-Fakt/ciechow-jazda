@@ -61,7 +61,7 @@ const pathOf = (p, close) => { const q = new Path2D(); q.moveTo(p[0], p[1]);
   for (let i = 2; i < p.length; i += 2) q.lineTo(p[i], p[i + 1]); if (close) q.closePath(); return q; };
 
 function prepare(m) {
-  addLakeToMap(m);
+  addLakeToMap(m); addKartToMap(m);
   M = m; P = m.playable;
   roads = m.roads.map(r => ({...r, bb: bboxOf(r.p), path: pathOf(r.p)}))
     .sort((a, b) => ROAD_ORDER.indexOf(a.c) - ROAD_ORDER.indexOf(b.c));
@@ -112,6 +112,7 @@ function buildSurface() {
   for (const w of water) { g.strokeStyle = '#00ffff'; g.lineWidth = Math.max(w.w, 2); g.stroke(w.path); }
   for (const r of roads) { g.strokeStyle = PAVED.has(r.c) ? '#ff0000' : '#ffff00'; g.lineWidth = r.w + 1; g.stroke(r.path); }
   for (const J of [LAKE.jetty, LAKE.plat]) { g.fillStyle = '#ffff00'; g.fillRect(J.x0, J.y0, J.x1 - J.x0, J.y1 - J.y0); }
+  { const q = new Path2D(); q.moveTo(KART.X[0], KART.Y[0]); for (let i = 1; i < KART.N; i++) q.lineTo(KART.X[i], KART.Y[i]); q.closePath(); g.strokeStyle = '#ff0000'; g.lineWidth = 9; g.stroke(q); }
   surf = g.getImageData(0, 0, sw, sh).data;
 }
 const SURF = {
@@ -177,6 +178,7 @@ const KINDS = {
   bike:    {L: 1.8, W: 0.6, top: 13, kmh: 35, acc: 5, grip: 0.9, offroad: 0.4, mass: 0.15, name: 'Rower', desc: 'cichy i zwinny'},
   escoot:  {L: 1.2, W: 0.55, top: 15, kmh: 45, acc: 7, grip: 0.85, offroad: 0.3, mass: 0.12, name: 'Hulajnoga elektryczna', desc: 'zwykła hulajnoga'},
   kukirin: {L: 1.3, W: 0.6, top: 98, kmh: 200, acc: 36, grip: 0.9, offroad: 0.6, mass: 0.2, name: 'Kukirin', desc: 'hulajnoga elektryczna'},
+  kart:    {L: 1.9, W: 1.3, top: 52, kmh: 95, acc: 17, grip: 1.35, offPenalty: true, mass: 0.25, name: 'Gokart', desc: 'nisko, szybko, na tor'},
   ultrabee: {L: 2.0, W: 0.75, top: 210, topRoad: 150, kmh: 300, acc: 42, grip: 1.0, offroad: 1, mass: 0.35, name: 'Surron Ultra Bee T', desc: 'elektryczny cross: w terenie 300 km/h, na asfalcie 150 km/h'},
   moto:    {L: 2.2, W: 0.8, top: 60, acc: 15, grip: 0.95, offroad: 0.5, mass: 0.4, name: 'Motor', desc: 'zrywny i zwinny'},
   heli:    {L: 9.6, W: 2.6, top: 34, fly: true, armor: 0.3, gun: 'rocket', bonus: true, name: 'Śmigłowiec', desc: 'lata nad wszystkim, odpala rakiety'},
@@ -237,6 +239,13 @@ function makeKindSprite(kind, ci, t) {
     g.fillStyle = '#2a2b2e'; g.beginPath(); g.ellipse(1.0, 0.4, 0.32, 0.27, 0, 0, 7); g.fill();                 // rider's back
     g.fillStyle = mid; g.beginPath(); g.arc(1.3, 0.4, 0.17, 0, 7); g.fill(); g.fillStyle = '#26333d'; g.fillRect(1.36, 0.3, 0.08, 0.2);   // helmet
     g.fillStyle = '#fff6c8'; g.beginPath(); g.arc(2.12, 0.4, 0.07, 0, 7); g.fill();
+  } else if (kind === 'kart') {                      // go-kart from above: four fat tyres, nose cone, driver in a helmet
+    g.fillStyle = '#111'; for (const [x, y] of [[0.05, 0.0], [0.05, 1.0], [1.35, 0.05], [1.35, 0.95]]) { rr(x, y, 0.42, 0.3, 0.08); g.fill(); }
+    g.fillStyle = '#3a3d42'; rr(0.2, 0.25, 1.5, 0.8, 0.1); g.fill();
+    g.fillStyle = mid; g.beginPath(); g.moveTo(1.3, 0.3); g.lineTo(1.9, 0.45); g.lineTo(1.9, 0.85); g.lineTo(1.3, 1.0); g.closePath(); g.fill();
+    rr(0.35, 0.12, 0.9, 0.18, 0.06); g.fill(); rr(0.35, 1.0, 0.9, 0.18, 0.06); g.fill(); g.fillStyle = edge; rr(0.0, 0.3, 0.18, 0.7, 0.05); g.fill();
+    g.fillStyle = '#222'; g.beginPath(); g.ellipse(0.7, 0.65, 0.3, 0.27, 0, 0, 7); g.fill();
+    g.fillStyle = '#f4f4f0'; g.beginPath(); g.arc(0.85, 0.65, 0.18, 0, 7); g.fill(); g.fillStyle = mid; g.fillRect(0.75, 0.6, 0.2, 0.1);
   } else if (kind === 'ultrabee') {                  // slim electric dirt bike, knobby tyres
     g.fillStyle = '#111'; rr(0.0, 0.24, 0.55, 0.27, 0.12); g.fill(); rr(1.45, 0.25, 0.55, 0.25, 0.12); g.fill();
     g.fillStyle = 'rgba(255,255,255,.25)'; for (const x0 of [0.05, 1.5]) for (let i = 0; i < 5; i++) g.fillRect(x0 + i * 0.1, 0.25, 0.04, 0.25);
@@ -552,6 +561,7 @@ function step(dt) {
     if (player.mode === 'car' && c === player.car) { const v0 = Math.hypot(c.vx, c.vy); stepCar(c, c.dead ? NO_INPUT : keys, dt);
       if (c.kind === 'kukirin' && v0 > 160 / 3.6 && v0 - Math.hypot(c.vx, c.vy) > 12) { kukirinCrash(c); break; } }
     else if (c.police) { policeDrive(c, dt); stepCar(c, c.inp, dt); }
+    else if (c.kartNpc && !c.dead) { kartDrive(c, dt); stepCar(c, c.inp, dt); }
     else if (c.ai) { aiDrive(c, dt); stepCar(c, c.inp, dt); }
     else if (c.vx || c.vy) stepCar(c, NO_INPUT, dt);
   }
@@ -562,7 +572,7 @@ function step(dt) {
   for (const n of npcs) stepNpc(n, dt);
   stepLocals(dt); stepRiders(dt);
   if (player.mode === 'foot') stepPed(dt);
-  if (running) { stepMissions(dt); stepPolice(dt); stepShop(); stepPickups(dt); stepDayNight(dt); stepBonus(dt); stepHaunt(dt); stepGunShop(); stepDealer(dt); stepFishing(dt); stepBurning(dt); stepHomes(dt); stepCall(dt); stepMGWorld(); }
+  if (running) { stepMissions(dt); stepPolice(dt); stepShop(); stepPickups(dt); stepDayNight(dt); stepBonus(dt); stepHaunt(dt); stepGunShop(); stepDealer(dt); stepFishing(dt); stepBurning(dt); stepKarting(dt); stepHomes(dt); stepCall(dt); stepMGWorld(); }
   stepArms(dt); stepEwa(dt);
   if (running) { stepLife(dt); stepStats(dt); stepPackages(); stepRamps(dt); stepBlocks(dt); stepVillagers(dt); stepPin(); }
 }
@@ -1213,7 +1223,7 @@ function placeProps() {
 // ---------------------------------------------------------------- enter / exit
 function nearestEnterable() {
   let best = null, bd = ENTER_DIST;
-  for (const c of cars) { if (c.dead || c.forSale) continue; const d = Math.hypot(c.x - ped.x, c.y - ped.y) - Math.max(0, K(c).L / 2 - 2.2); if (d < bd) { bd = d; best = c; } }
+  for (const c of cars) { if (c.dead || c.forSale || c.kartNpc) continue; const d = Math.hypot(c.x - ped.x, c.y - ped.y) - Math.max(0, K(c).L / 2 - 2.2); if (d < bd) { bd = d; best = c; } }
   return best;
 }
 function hint(msg, t = 2.2) { hintMsg = msg; hintTimer = t; }
@@ -1921,7 +1931,7 @@ function drawGuide() {            // screen space: arrow to the target, score po
   for (const p of popups) { const q = scr(p.x, p.y, 2), sx = q[0], sy = q[1] - (1.8 - p.t) * 40; if (!q[2]) continue;
     ctx.globalAlpha = Math.min(1, p.t); ctx.font = '22px "Russo One", sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = '#000';
     ctx.strokeText(p.txt, sx, sy); ctx.fillStyle = '#5fd38a'; ctx.fillText(p.txt, sx, sy); ctx.globalAlpha = 1; }
-  drawFishHUD(); ctx.textAlign = 'left';
+  drawFishHUD(); drawKartHUD(); ctx.textAlign = 'left';
   let t = missionTarget(), col = '#ffcf1a', small = false;
   if (!t && pin) { t = [pin.x, pin.y]; col = '#ff3b5a'; }
   if (!t && bonusVeh && !bonusVeh.dead && bonusVeh.armyT === null && player.car !== bonusVeh) { t = [bonusVeh.x, bonusVeh.y]; col = '#ffcf1a'; }
@@ -2669,7 +2679,7 @@ function scream(n) {
 
 // ---------------------------------------------------------------- destruction: buildings, explosions, shells
 const PROTECTED_LB = new Set(['Szkoła Podstawowa', 'Przedszkole', 'Kościół', 'Kaplica', 'Grzechu Serwis']);
-const PROTECTED_K = new Set(['school', 'kindergarten', 'church', 'chapel', 'workshop', 'fishery']);
+const PROTECTED_K = new Set(['school', 'kindergarten', 'church', 'chapel', 'workshop', 'fishery', 'karting']);
 const isProtected = b => b.wreck || b.haunted || b.gunshop || PROTECTED_LB.has(b.lb) || PROTECTED_K.has(b.k);
 const shells = [], fx = [], decals = [];
 let lastSmash = -1e9;
@@ -3085,7 +3095,7 @@ let bigOn = false, pin = null, bigView = null;
 const big = $('big'), bctx = big.getContext('2d');
 const bv = {cx: 0, cy: 0, z: 1}, bptr = new Map(); let bdrag = null, bpinch = null, bsel = null;
 const BIG_FILL = {farmland: '#d9d29a', forest: '#3f6b35', residential: '#a9c47f', industrial: '#b4b0a6', water: '#5b95cf', grass: '#8fb86a', meadow: '#a7c77c', cemetery: '#7fa36a', park: '#86b866'};
-const KIND_DESC = {fishery: 'przystań wędkarska – darmowa wędka i skup ryb', church: 'kościół – tu kręci się ksiądz', school: 'szkoła – pani dyrektor i dzieci; tu się nie strzela', kindergarten: 'przedszkole – tu się nie strzela', shop: 'sklep – pani kierowniczka, wieczorem pijaczki, w okolicy pani zombi',
+const KIND_DESC = {karting: 'tor kartingowy – NPC jeżdżą cały czas, wyścig co 5 minut, gokarty do wypożyczenia', fishery: 'przystań wędkarska – darmowa wędka i skup ryb', church: 'kościół – tu kręci się ksiądz', school: 'szkoła – pani dyrektor i dzieci; tu się nie strzela', kindergarten: 'przedszkole – tu się nie strzela', shop: 'sklep – pani kierowniczka, wieczorem pijaczki, w okolicy pani zombi',
   community: 'świetlica – pan sołtys', workshop: 'warsztat – naprawa, lakier i tuning za punkty', gunshop: 'sklep z bronią – wejdź pieszo i wciśnij E', dealer: 'Komis u Franka, Leśna 39 – kradzione wypasione auta i motory za punkty; podejdź pieszo do budki i wciśnij E', haunt: 'nawiedzony dom – czasem wychodzą potwory', pitch: 'boisko', industrial: 'zakład'};
 function openBig() { unlockMouse();
   if (bigOn) return closeBig();
@@ -4498,7 +4508,7 @@ function drawLabels() {
     ctx.fillStyle = '#fff'; ctx.fillText(l.text, sx + 3, sy + 1);
   }
 }
-const LABEL_COLOR = {fishery: '#5fd3ff', church: '#b98cff', chapel: '#b98cff', school: '#5aa0ff', kindergarten: '#ff9a4a', shop: '#ff5a4a', community: '#5fd38a',
+const LABEL_COLOR = {karting: '#ffcf1a', fishery: '#5fd3ff', church: '#b98cff', chapel: '#b98cff', school: '#5aa0ff', kindergarten: '#ff9a4a', shop: '#ff5a4a', community: '#5fd38a',
   shelter: '#d9b27a', workshop: '#ffb020', industrial: '#c9c9c9', locker: '#ffd21a', cemetery: '#b0b0b0', pitch: '#5fd38a', statue: '#f0c63a'};
 const MINI_ICON = {church: 'K', school: 'S', kindergarten: 'P', shop: 'D', community: 'Ś', cemetery: 'C', pitch: 'B', industrial: 'Z', workshop: 'W'};
 
@@ -4617,7 +4627,7 @@ function draw2D() {
   ctx.fillStyle = 'rgba(0,0,0,.32)';
   if (GROUND !== 2) for (const c of vc) { const k = K(c); if (k.fly) continue; ctx.save(); ctx.translate(c.x + 0.55, c.y + 0.7); ctx.rotate(c.h); ctx.beginPath(); ctx.roundRect(-k.L / 2, -k.W / 2, k.L, k.W, 0.5); ctx.fill(); ctx.restore(); }
   const vb = buildings.filter(b => vis(b.bb));
-  drawDecals(vis); drawDealerGround(vis); drawLakeGround(vis);
+  drawDecals(vis); drawDealerGround(vis); drawLakeGround(vis); drawKartGround(vis);
   ctx.fillStyle = 'rgba(0,0,0,.3)'; for (const b of vb) if (!b.destroyed) ctx.fill(b.shadow);
   ctx.fillStyle = 'rgba(0,0,0,.24)';                                             // tree shadows
   for (const p of vp) if (p.tree) { ctx.beginPath(); ctx.arc(p.x + p.R * 0.45, p.y + p.R * 0.55, p.R * 0.95, 0, 7); ctx.fill(); }
@@ -4905,7 +4915,7 @@ function toggle3D(force) {
   if (!on) { if (r3mod) r3mod.off(); document.body.classList.remove('r3'); return; }
   if (!P) return;
   hint('Ładuję 3D…', 2);
-  import('./game3d.js?v=0.42').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
+  import('./game3d.js?v=0.43').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
     .catch(e => { console.error(e); SET.r3d = false; saveSet(); updateBtn3D(); hint('Twoje urządzenie nie obsługuje 3D', 3); });
 }
 function updateBtn3D() { const b = $('btn3d'); if (b) b.textContent = SET.r3d ? '🧊 TRYB 3D: WŁ.' : '🧊 TRYB 3D (TEST): WYŁ.'; }
@@ -4931,7 +4941,7 @@ function boot(saved) {
     const p = startPoint();
     cars.push(makeCar(p.x, p.y, p.h, 0));
     placeParkedCars(10, p.x, p.y);
-    placeProps(); placeFurniture(); clearPostsUnderCars(); placePickups(); setupLocals(); setupHaunt(); setupGunShop(); setupDealer(); setupStreetLabels();
+    placeProps(); placeFurniture(); clearPostsUnderCars(); placePickups(); setupLocals(); setupHaunt(); setupGunShop(); setupDealer(); setupKarting(); setupStreetLabels();
     player.car = player.last = cars[0];
     if (prog.myCar) { const m = prog.myCar, c0 = cars[0]; if (KINDS[m.kind] && !KINDS[m.kind].bonus) c0.kind = m.kind; c0.color = m.color | 0; c0.tune = {...(m.tune || {})}; refreshSprite(c0); }
     if (prog.pos && !(saved?.v === 3)) { const q = prog.pos; [cars[0].x, cars[0].y, cars[0].h] = q.car; [ped.x, ped.y, ped.h] = q.ped; player.mode = q.mode === 'foot' ? 'foot' : 'car'; }
@@ -4950,6 +4960,155 @@ function boot(saved) {
   }).catch(e => { console.error(e); $('go').textContent = 'Nie udało się wczytać mapy'; });
 }
 hot?.ready ? hot.ready(d => boot(d)) : boot(hot?.data ?? {});
+// ---------------------------------------------------------------- the karting track south of the lake
+// A closed asphalt loop with kerbs. NPC karts lap it all the time; every 5 minutes there is a 3-lap race.
+// The player can take a free rental kart from the pit and join: be on the grid (or near it) when the countdown starts.
+const KART = {cx: -700, cy: 62, laps: 3, every: 300, grid: 6};
+{ const C = [[-62, -18], [-30, -26], [10, -27], [48, -26], [66, -12], [64, 8], [44, 18], [22, 10], [4, 22], [-18, 28], [-46, 26], [-64, 10]];
+  let p = C.map(([x, y]) => [KART.cx + x, KART.cy + y]);
+  for (let it = 0; it < 4; it++) { const q = []; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length];
+    q.push([a[0] * .75 + b[0] * .25, a[1] * .75 + b[1] * .25], [a[0] * .25 + b[0] * .75, a[1] * .25 + b[1] * .75]); } p = q; }
+  const X = [], Y = [], S = []; let acc = 0, carry = 0;                 // resample every 2 m
+  for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    for (let t = carry; t < l; t += 2) { X.push(a[0] + (b[0] - a[0]) * t / l); Y.push(a[1] + (b[1] - a[1]) * t / l); S.push(acc + t); }
+    carry = (carry - l) % 2; if (carry < 0) carry += 2; acc += l; }
+  KART.X = X; KART.Y = Y; KART.N = X.length; KART.len = acc;
+  KART.path = null; }
+const kIdx = i => ((i % KART.N) + KART.N) % KART.N;
+const kHead = i => Math.atan2(KART.Y[kIdx(i + 1)] - KART.Y[kIdx(i - 1)], KART.X[kIdx(i + 1)] - KART.X[kIdx(i - 1)]);
+function kNearest(x, y, hint) {
+  let best = 0, bd = 1e9; const from = hint == null ? 0 : hint - 25, to = hint == null ? KART.N : hint + 25;
+  for (let j = from; j < to; j++) { const i = kIdx(j), d = (KART.X[i] - x) ** 2 + (KART.Y[i] - y) ** 2; if (d < bd) { bd = d; best = i; } }
+  return [best, Math.sqrt(bd)];
+}
+const onTrack = (x, y) => kNearest(x, y)[1] < 6;
+function addKartToMap(m) {
+  const h = kHead(0), nx = -Math.sin(h), ny = Math.cos(h);                // pit hut on the outside of the start straight
+  const hx = KART.X[0] + nx * -14 - Math.cos(h) * 6, hy = KART.Y[0] + ny * -14 - Math.sin(h) * 6;
+  KART.pit = {x: hx, y: hy, h};
+  m.buildings.push({t: 'yes', l: 1, k: 'karting', lb: 'Tor kartingowy', p: [hx - 4, hy - 2.2, hx + 4, hy - 2.2, hx + 4, hy + 2.2, hx - 4, hy + 2.2]});
+}
+const KART_COLORS = [0, 1, 3, 4, 6, 7, 2, 5];
+const KART_NAMES = ['Szybki Zbyszek', 'Kasia Turbo', 'Mietek', 'Bartek Bolid', 'Pani Halinka', 'Młody Kowalski', 'Jurek', 'Ola'];
+const kartRace = {st: 'idle', next: 120, t: 0, racers: [], npcs: [], rentals: [], youIn: false, ann: false};
+function kartSlot(k) {                                // grid slot k: two columns behind the start line
+  const i = kIdx(-3 - Math.floor(k / 2) * 3), h = kHead(i), off = (k % 2 ? 1 : -1) * 1.8;
+  return {x: KART.X[i] - Math.sin(h) * off, y: KART.Y[i] + Math.cos(h) * off, h};
+}
+function setupKarting() {
+  for (let k = 0; k < 5; k++) { const i = kIdx(k * Math.floor(KART.N / 5)), h = kHead(i);
+    const c = makeCar(KART.X[i], KART.Y[i], h, KART_COLORS[k], 'kart'); c.kartNpc = {name: KART_NAMES[k], skill: 0.9 + Math.random() * 0.08, lane: (Math.random() - 0.5) * 2.4, ki: i,
+      drv: {shirt: SHIRTS[(k * 3) % SHIRTS.length], pants: '#222', hair: '#222', skin: '#e8b48c', x: 0, y: 0, h: 0}}; cars.push(c); kartRace.npcs.push(c); }
+  placeRentals();
+  labels.push({x: KART.pit.x, y: KART.pit.y - 4, text: 'Wypożyczalnia gokartów', k: 'karting', color: '#ffcf1a'});
+}
+function placeRentals() {
+  for (let k = 0; k < 2; k++) { let c = kartRace.rentals[k];
+    if (c && !c.dead && c !== player.car && Math.hypot(c.x - KART.pit.x, c.y - KART.pit.y) < 20) continue;
+    if (c && (c === player.car || c === player.last) && !c.dead) continue;
+    const h = KART.pit.h, x = KART.pit.x + Math.cos(h) * (k * 3 - 1.5) + Math.sin(h) * 4.5, y = KART.pit.y + Math.sin(h) * (k * 3 - 1.5) - Math.cos(h) * 4.5;
+    c = makeCar(x, y, h, 3 + k * 4, 'kart'); c.rental = true; cars.push(c); kartRace.rentals[k] = c; }
+}
+function kartDrive(c, dt) {
+  const A = c.kartNpc, inp = c.inp, R = kartRace;
+  if (R.st === 'count' && A.racing) { inp.up = inp.left = inp.right = 0; inp.down = 1; return; }
+  const [i] = kNearest(c.x, c.y, A.ki); A.ki = i;
+  const v = Math.hypot(c.vx, c.vy), look = kIdx(i + Math.round(3 + v * 0.25));
+  const h = kHead(look), lane = A.lane * (A.racing ? 1 : 0.6);
+  const tx = KART.X[look] - Math.sin(h) * lane, ty = KART.Y[look] + Math.cos(h) * lane;
+  let d = Math.atan2(ty - c.y, tx - c.x) - c.h; d = Math.atan2(Math.sin(d), Math.cos(d));
+  let curv = Math.abs(Math.atan2(Math.sin(kHead(i + 12) - kHead(i)), Math.cos(kHead(i + 12) - kHead(i))));
+  const vmax = (A.racing ? 31 * A.skill : 15) * (1 - Math.min(0.55, curv * 0.9));
+  inp.left = 0; inp.right = Math.max(-1, Math.min(1, d * 2.6)); inp.hand = 0;
+  inp.up = v < vmax ? 1 : 0; inp.down = v > vmax + 2 ? 0.6 : 0;
+  if (A.stuck = (v < 1 && inp.up ? (A.stuck || 0) + dt : 0), A.stuck > 2.5) { const [j] = kNearest(c.x, c.y); Object.assign(c, {x: KART.X[j], y: KART.Y[j], h: kHead(j), vx: 0, vy: 0}); A.ki = j; A.stuck = 0; }
+}
+function kartProg(r) {                                // laps done + position along the lap
+  const c = r.car, [i] = kNearest(c.x, c.y, r.ki); 
+  if (r.ki != null) { if (r.ki > KART.N * 0.8 && i < KART.N * 0.2) r.lap++; else if (r.ki < KART.N * 0.2 && i > KART.N * 0.8) r.lap--; }
+  r.ki = i; return r.lap * KART.N + i;
+}
+function stepKarting(dt) {
+  const R = kartRace, a = actor(), near = Math.hypot(a.x - KART.cx, a.y - KART.cy) < 450;
+  for (const c of R.npcs) { const d = c.kartNpc.drv; d.x = c.x; d.y = c.y; d.h = c.h; if (c.dead && (c.deadT = (c.deadT || 0) + dt) > 20 && !inView(c.x, c.y, 5)) { const [j] = kNearest(KART.pit.x, KART.pit.y);
+      Object.assign(c, {dead: false, hp: 100, x: KART.X[j], y: KART.Y[j], h: kHead(j), vx: 0, vy: 0, deadT: 0, burnT: undefined}); } }
+  if (R.st === 'idle') {
+    R.next -= dt;
+    if (R.next < 30 && !R.ann && near) { R.ann = true; hint('Za 30 s wyścig gokartów! Weź gokarta z wypożyczalni i stań na starcie', 4); beep(880, 0.08); }
+    if (R.next <= 0) startKartRace();
+  } else if (R.st === 'count') {
+    R.t -= dt; const n = Math.ceil(R.t);
+    if (n !== R.lastN) { R.lastN = n; if (n > 0 && R.youIn) beep(600, 0.12); }
+    if (R.youIn && player.car) { const s = R.youSlot; if (Math.hypot(player.car.x - s.x, player.car.y - s.y) > 1) Object.assign(player.car, {x: s.x, y: s.y, h: s.h, vx: 0, vy: 0}); }
+    if (R.t <= 0) { R.st = 'race'; R.t = 0; if (R.youIn) { beep(1200, 0.3); banner('START!', 'Trzy okrążenia. Powodzenia!', 1.5, '#5fd38a'); } for (const c of R.npcs) c.kartNpc.racing = true; }
+  } else if (R.st === 'race') {
+    R.t += dt;
+    for (const r of R.racers) { if (r.done) continue; r.p = kartProg(r);
+      if (r.lap >= KART.laps) { r.done = R.t; r.place = R.racers.filter(q => q.done).length;
+        if (r.you) finishYou(r); } }
+    if (R.youIn) { const me = R.racers.find(r => r.you); if (player.car !== me.car || me.car.dead) { R.youIn = false; me.done = 1e9; hint('Odpadłeś z wyścigu', 2); } }
+    const leader = R.racers.find(r => r.place === 1);
+    if (R.racers.every(r => r.done) || (leader && R.t - leader.done > 40) || R.t > 400) endKartRace();
+  }
+}
+function startKartRace() {
+  const R = kartRace; placeRentals();
+  R.racers = []; R.st = 'count'; R.t = 4; R.lastN = null; R.ann = false;
+  const pc = player.mode === 'car' && player.car && player.car.kind === 'kart' && !player.car.dead && !player.car.kartNpc ? player.car : null;
+  R.youIn = !!(pc && Math.hypot(pc.x - KART.X[0], pc.y - KART.Y[0]) < 120);
+  const all = [...R.npcs.filter(c => !c.dead)]; if (R.youIn) all.push(pc);
+  all.forEach((c, k) => { const s = kartSlot(k); Object.assign(c, {x: s.x, y: s.y, h: s.h, vx: 0, vy: 0});
+    if (c.kartNpc) { c.kartNpc.racing = true; c.kartNpc.ki = kNearest(s.x, s.y)[0]; c.kartNpc.skill = 0.86 + Math.random() * 0.12; }
+    R.racers.push({car: c, you: c === pc, lap: 0, ki: null, p: 0, done: 0, name: c.kartNpc ? c.kartNpc.name : 'Ty'}); if (c === pc) R.youSlot = s; });
+  for (const r of R.racers) kartProg(r);           // the grid is just behind the line: start on lap 0, not -1
+  for (const r of R.racers) r.lap = r.ki > KART.N * 0.5 ? -1 : 0;
+  if (R.youIn) banner('WYŚCIG GOKARTÓW', 'Trzy okrążenia, ' + R.racers.length + ' zawodników. Nagrody: 15 000 / 7 000 / 3 000 pkt.', 3.5, '#ffcf1a');
+  else if (Math.hypot(actor().x - KART.cx, actor().y - KART.cy) < 300) hint('Wyścig gokartów się zaczyna! (następny za 5 minut)', 2.5);
+}
+function finishYou(r) {
+  const prize = [15000, 7000, 3000][r.place - 1] || 0, tt = r.done.toFixed(1).replace('.', ',');
+  if (prize) addScore(prize, r.car.x, r.car.y, r.place + '. miejsce');
+  banner(r.place === 1 ? 'WYGRANA!' : r.place + '. MIEJSCE', 'Czas: ' + tt + ' s' + (prize ? ' · nagroda ' + fmt(prize) + ' pkt' : ' · bez nagrody'), 4, r.place === 1 ? '#ffcf1a' : '#5fd3ff');
+  stat('karts'); if (r.place === 1) stat('kartWins'); saveProgress(); beep(r.place === 1 ? 1320 : 880, 0.2);
+}
+function endKartRace() {
+  const R = kartRace; R.st = 'idle'; R.next = KART.every; R.youIn = false;
+  for (const c of R.npcs) c.kartNpc.racing = false;
+  const w = R.racers.filter(r => r.place).sort((a, b) => a.place - b.place)[0];
+  if (w && !w.you && Math.hypot(actor().x - KART.cx, actor().y - KART.cy) < 300) hint('Wyścig wygrał(a): ' + w.name, 2.5);
+}
+function drawKartGround(vis) {
+  if (!vis([KART.cx - 80, KART.cy - 40, KART.cx + 80, KART.cy + 40])) return;
+  if (!KART.path) { KART.path = new Path2D(); KART.path.moveTo(KART.X[0], KART.Y[0]); for (let i = 1; i < KART.N; i++) KART.path.lineTo(KART.X[i], KART.Y[i]); KART.path.closePath(); }
+  ctx.save(); ctx.lineJoin = ctx.lineCap = 'round';
+  ctx.strokeStyle = '#7c8a5a'; ctx.lineWidth = 13; ctx.stroke(KART.path);                  // gravel / grass run-off
+  ctx.strokeStyle = '#d23a2a'; ctx.lineWidth = 9.2; ctx.stroke(KART.path);                  // kerbs: red and white stripes
+  ctx.strokeStyle = '#f4f4f0'; ctx.setLineDash([1.6, 1.6]); ctx.stroke(KART.path); ctx.setLineDash([]);
+  ctx.strokeStyle = '#4d5054'; ctx.lineWidth = 8; ctx.stroke(KART.path);
+  ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = 0.15; ctx.setLineDash([2, 3]); ctx.stroke(KART.path); ctx.setLineDash([]);
+  const h = kHead(0), nx = -Math.sin(h), ny = Math.cos(h);                // chequered start/finish line
+  for (let r = 0; r < 2; r++) for (let j = -8; j < 8; j++) { ctx.fillStyle = (j + r) % 2 ? '#111' : '#fff';
+    const bx = KART.X[0] + nx * j * 0.5 + Math.cos(h) * r * 0.5, by = KART.Y[0] + ny * j * 0.5 + Math.sin(h) * r * 0.5;
+    ctx.save(); ctx.translate(bx, by); ctx.rotate(h); ctx.fillRect(0, 0, 0.5, 0.5); ctx.restore(); }
+  for (let k = 0; k < 8; k++) { const s = kartSlot(k); ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.h); ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 0.12;
+    ctx.beginPath(); ctx.moveTo(1.2, -0.8); ctx.lineTo(1.2, 0.8); ctx.stroke(); ctx.restore(); }
+  for (let i = 0; i < KART.N; i += 9) { const hh = kHead(i), d = 7.2; for (const sgn of [-1, 1]) {     // tyre walls
+      const x = KART.X[i] - Math.sin(hh) * d * sgn, y = KART.Y[i] + Math.cos(hh) * d * sgn; if (onTrack(x, y)) continue;
+      ctx.fillStyle = '#1c1c1c'; ctx.beginPath(); ctx.arc(x, y, 0.45, 0, 7); ctx.fill(); ctx.fillStyle = (i / 9) % 2 ? '#d23a2a' : '#f4f4f0'; ctx.beginPath(); ctx.arc(x, y, 0.2, 0, 7); ctx.fill(); } }
+  ctx.restore();
+}
+function drawKartHUD() {
+  const R = kartRace; if (!R.youIn || (R.st !== 'count' && R.st !== 'race')) return;
+  ctx.textAlign = 'center';
+  if (R.st === 'count') { const n = Math.ceil(R.t); ctx.font = '72px "Russo One", sans-serif'; ctx.lineWidth = 8; ctx.strokeStyle = '#000'; const t = n > 3 ? 'GOTOWI?' : String(n);
+    ctx.strokeText(t, W / 2, H * 0.4); ctx.fillStyle = n > 3 ? '#ffcf1a' : '#ff3b30'; ctx.fillText(t, W / 2, H * 0.4); return; }
+  const me = R.racers.find(r => r.you); if (!me || me.done) return;
+  const order = [...R.racers].sort((a, b) => (a.done && b.done) ? a.done - b.done : a.done ? -1 : b.done ? 1 : b.p - a.p), pos = order.indexOf(me) + 1;
+  const txt = 'Okrążenie ' + Math.max(1, Math.min(KART.laps, me.lap + 1)) + '/' + KART.laps + '  ·  Pozycja ' + pos + '/' + R.racers.length + '  ·  ' + R.t.toFixed(1).replace('.', ',') + ' s';
+  ctx.font = '20px "Russo One", sans-serif'; const w = ctx.measureText(txt).width + 30;
+  ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.beginPath(); ctx.roundRect(W / 2 - w / 2, 64, w, 36, 10); ctx.fill(); ctx.fillStyle = '#ffcf1a'; ctx.fillText(txt, W / 2, 89);
+}
+
 // ---------------------------------------------------------------- the lake and fishing
 // Jezioro Ciechowskie: an empty field west of the village, by the forest. Free rod at the angling hut,
 // cast with E on the shore or the jetty, strike when the float dips, reel with E, sell the catch at the hut.
@@ -5192,5 +5351,5 @@ function drawFishHUD() {                             // screen space: the reelin
   ctx.fillStyle = '#ffcf1a'; ctx.fillRect(x, y + 14, w * Math.max(0, F.t / 7), 3);
 }
 
-window.__game = {LAKE, fishing, FISH, drawFishPic, onJetty, openFishShop, sfx, playSfx, mg, openMG, MGAMES, mgInp, call, offerCall, answerCall, dealer, buyCar, homeSpots, superC, sellHot, get buildings() { return buildings; }, streetOf, pkgs, RAMPS, ramp, blocks, copShots, NAMED, SET, openBig, openMenu, get pin() { return pin; }, set pin(v) { pin = v; }, get bigOn() { return bigOn; }, get menuOpen() { return menuOpen; }, onCarKill, startRamp, set wanted(v) { wanted = v; }, gunShop, buyArm, shootArm, bullets, cycleArm, get shotKey() { return shotKey; }, set shotKey(v) { shotKey = v; }, shopAction, riders, streetLabels: () => streetLabels, haunt, monsters, awaken, KINDS, spawnBonus, explode, get bonusVeh() { return bonusVeh; }, get jets() { return jets; }, makeCar, joy, drunks, get clock() { return clock; }, set clock(v) { clock = v; }, isNight, locals, balls, get zombie() { return zombie; }, cars, npcs, posts, pickups, police, addWanted, get wanted() { return wanted; }, damage, booths, prog, get mission() { return mission; }, startMission, PLACE, wrecks, get yard() { return yard; }, ped, player, keys, cam, respawn, toggleVehicle, G, get __labels() { return labels; }, K, CAR_COLORS, darkness, actor, fx, shells, nearestEnterable, missionTarget, drawGround3D, get P() { return P; }, get W() { return W; }, get H() { return H; }, get G3() { return G3; }, set G3(v) { G3 = v; }, get roads() { return roads; }, get pitches() { return pitches; }, TREE_DARK, TREE_LIGHT, get dt3() { return lastDt; }, ewa, get areas() { return areas; }, surfaceAt, collideCircle};
+window.__game = {KART, kartRace, startKartRace, kNearest, LAKE, fishing, FISH, drawFishPic, onJetty, openFishShop, sfx, playSfx, mg, openMG, MGAMES, mgInp, call, offerCall, answerCall, dealer, buyCar, homeSpots, superC, sellHot, get buildings() { return buildings; }, streetOf, pkgs, RAMPS, ramp, blocks, copShots, NAMED, SET, openBig, openMenu, get pin() { return pin; }, set pin(v) { pin = v; }, get bigOn() { return bigOn; }, get menuOpen() { return menuOpen; }, onCarKill, startRamp, set wanted(v) { wanted = v; }, gunShop, buyArm, shootArm, bullets, cycleArm, get shotKey() { return shotKey; }, set shotKey(v) { shotKey = v; }, shopAction, riders, streetLabels: () => streetLabels, haunt, monsters, awaken, KINDS, spawnBonus, explode, get bonusVeh() { return bonusVeh; }, get jets() { return jets; }, makeCar, joy, drunks, get clock() { return clock; }, set clock(v) { clock = v; }, isNight, locals, balls, get zombie() { return zombie; }, cars, npcs, posts, pickups, police, addWanted, get wanted() { return wanted; }, damage, booths, prog, get mission() { return mission; }, startMission, PLACE, wrecks, get yard() { return yard; }, ped, player, keys, cam, respawn, toggleVehicle, G, get __labels() { return labels; }, K, CAR_COLORS, darkness, actor, fx, shells, nearestEnterable, missionTarget, drawGround3D, get P() { return P; }, get W() { return W; }, get H() { return H; }, get G3() { return G3; }, set G3(v) { G3 = v; }, get roads() { return roads; }, get pitches() { return pitches; }, TREE_DARK, TREE_LIGHT, get dt3() { return lastDt; }, ewa, get areas() { return areas; }, surfaceAt, collideCircle};
 }

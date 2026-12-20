@@ -232,6 +232,13 @@ Każdy push na gałąź `main` automatycznie publikuje katalog `game/` na GitHub
 - Co jakiś czas ktoś kupuje auto i odjeżdża, a na plac przyjeżdża nowy towar.
 - Nowe pojazdy: Wyścigówka i Motor.
 
+## 0.43 – tor kartingowy
+
+- Asfaltowy tor (ok. 310 m) z krawężnikami, oponami i szachownicą startu na polu na południe od jeziora; budynek toru i wypożyczalnia gokartów (2 darmowe gokarty).
+- Pięciu kierowców NPC jeździ po torze cały czas (treningowo), każdy z innym stylem.
+- Co 5 minut wyścig na 3 okrążenia: odliczanie, pola startowe, licznik okrążeń, pozycji i czasu. Gracz dołącza, jeśli siedzi w gokarcie przy torze, gdy rusza odliczanie; nagrody 15 000 / 7 000 / 3 000 pkt.
+- Gokart w 2D i 3D (niska rama, boczne osłony, kierownica, kierowca w kasku).
+
 ## 0.42 – płonące wraki
 
 - Zniszczone pojazdy naprawdę płoną: płomienie, czarny dym, po ok. pół minuty przygasają i dymią coraz jaśniej (w 2D i 3D).

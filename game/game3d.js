@@ -433,6 +433,14 @@ function carMesh(c) {
       for (let i = 0; i < 6; i++) { const w = wheel(0.3, 0.6); w.position.set(-L * 0.4 + i * L * 0.16, 0.32, sd * Wd * 0.42); grp.add(w); grp.userData.wheels.push([w, 0.3]); } }
     return grp;
   }
+  if (kind === 'kart') {                            // go-kart: low tray, side pods, nose, seat, steering wheel, fat tyres
+    const r = 0.17; add(box(L * 0.85, 0.06, Wd * 0.62), dark, 0, 0.12, 0); add(box(L * 0.32, 0.14, Wd * 0.5), body, L * 0.36, 0.2, 0);
+    for (const z of [-1, 1]) add(box(L * 0.45, 0.14, 0.14), body, 0, 0.2, z * Wd * 0.38);
+    add(box(0.12, 0.24, Wd * 0.85), smat('#1c1c1c'), -L * 0.49, 0.2, 0); add(box(0.3, 0.32, 0.42), dark, -0.25, 0.32, 0);
+    const sw = add(new THREE.TorusGeometry(0.13, 0.02, 6, 14), dark, 0.32, 0.55, 0); sw.rotation.y = Math.PI / 2; sw.rotation.x = 0.5;
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const w = wheel(r, sx < 0 ? 0.26 : 0.2); w.position.set(sx * L * 0.36, r, sz * (Wd / 2 - 0.12)); grp.add(w); grp.userData.wheels.push([w, r]); }
+    grp.userData.rider = true; return grp;
+  }
   if (kind === 'quad') {
     const r = 0.33; add(box(L * 0.7, 0.35, Wd * 0.55), body, 0, 0.6, 0); add(box(L * 0.3, 0.14, Wd * 0.42), dark, -0.15, 0.85, 0);
     add(box(L * 0.3, 0.12, Wd * 0.9), body, L * 0.33, 0.75, 0); add(box(L * 0.3, 0.12, Wd * 0.9), body, -L * 0.33, 0.75, 0); add(box(0.05, 0.05, Wd * 0.8), dark, L * 0.22, 1.05, 0);
@@ -521,7 +529,7 @@ function personMesh(p) {
   grp.userData = {l1, l2, a1, a2, inner};
   return grp;
 }
-const RIDE = {bike: {hip: 0.98}, moto: {hip: 0.9}, ultrabee: {hip: 1.02}, quad: {hip: 0.9}, escoot: {stand: true, deck: 0.21}, kukirin: {stand: true, deck: 0.21}, scooter: {stand: true, deck: 0.21}};
+const RIDE = {bike: {hip: 0.98}, moto: {hip: 0.9}, kart: {hip: 0.45}, ultrabee: {hip: 1.02}, quad: {hip: 0.9}, escoot: {stand: true, deck: 0.21}, kukirin: {stand: true, deck: 0.21}, scooter: {stand: true, deck: 0.21}};
 // guns in the hands (built along +x, origin at the grip / shoulder stock)
 const gunMeshes = {};
 function gunMesh(k) {
@@ -627,6 +635,7 @@ function updatePeople(a) {
   if (g.ewa && g.ewa.on) show(g.ewa, 2.1, (g.ewa.b.top3 || 5) + 0.05);
   if (g.player.mode === 'foot') show(g.ped, 1.8);
   else { const c = g.player.car, cm = carMeshes.get(c); if (cm && cm.userData.riderOn) { Object.assign(proxy, g.ped, {x: c.x, y: c.y, h: c.h, vx: 0, vy: 0, down: 0}); show(proxy, 1.8, RIDE[c.kind] || RIDE.bike); } }
+  for (const c of g.kartRace ? g.kartRace.npcs : []) if (!c.dead) show(c.kartNpc.drv, 1.7, RIDE.kart);
   for (const m of g.monsters || []) if (!m.dead && m.x !== undefined) show(m, 2.2);
   for (const [p, m] of people) if (!seen.has(p)) { scene.remove(m); people.delete(p); }
   for (const [r, m] of bikes) if (r.gone || Math.abs(r.x - a.x) > 140 || Math.abs(r.y - a.y) > 140) { scene.remove(m); bikes.delete(r); }
