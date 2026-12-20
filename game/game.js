@@ -562,7 +562,7 @@ function step(dt) {
   for (const n of npcs) stepNpc(n, dt);
   stepLocals(dt); stepRiders(dt);
   if (player.mode === 'foot') stepPed(dt);
-  if (running) { stepMissions(dt); stepPolice(dt); stepShop(); stepPickups(dt); stepDayNight(dt); stepBonus(dt); stepHaunt(dt); stepGunShop(); stepDealer(dt); stepFishing(dt); stepHomes(dt); stepCall(dt); stepMGWorld(); }
+  if (running) { stepMissions(dt); stepPolice(dt); stepShop(); stepPickups(dt); stepDayNight(dt); stepBonus(dt); stepHaunt(dt); stepGunShop(); stepDealer(dt); stepFishing(dt); stepBurning(dt); stepHomes(dt); stepCall(dt); stepMGWorld(); }
   stepArms(dt); stepEwa(dt);
   if (running) { stepLife(dt); stepStats(dt); stepPackages(); stepRamps(dt); stepBlocks(dt); stepVillagers(dt); stepPin(); }
 }
@@ -2037,7 +2037,7 @@ function policeDrive(c, dt) {
 function kukirinCrash(c) {
   const x = c.x, y = c.y; stat('crashes');
   for (let i = 0; i < 3; i++) beep(90 + i * 40, 0.25, 'sawtooth', 0.08, i * 0.05);
-  c.vx = c.vy = 0; player.mode = 'foot'; player.car = null; player.last = c;
+  c.vx = c.vy = 0; c.hp = 0; c.dead = true; c.burnT = 0; igniteBurst(c); player.mode = 'foot'; player.car = null; player.last = c;
   const k = PLACE.kosciol || {x, y};
   Object.assign(ped, {x: k.x, y: k.y, vx: 0, vy: 0, down: 0}); cam.px = cam.py = 0;
   setMode(); loseLife('ROZBITY KUKIRIN!', 'Ponad 160 km/h na hulajnodze to nie był dobry pomysł. Budzisz się pod kościołem.');
@@ -2088,10 +2088,39 @@ function stepPolice(dt) {
 }
 function damage(c, n) {
   if (c.dead || n <= 0) return; c.hp = (c.hp ?? 100) - n * (1 - 0.3 * (c.tune?.armor | 0)) * (K(c).armor ?? 1);
-  if (c.hp <= 0) { c.hp = 0; c.dead = true; c.ai = null; if (c.police) dropPolice(c);
+  if (c.hp <= 0) { c.hp = 0; c.dead = true; c.ai = null; c.burnT = 0; if (c.police) dropPolice(c); igniteBurst(c);
     if (isMine(c)) { hint(isTouch ? 'Auto rozbite – WYSIĄDŹ' : 'Auto rozbite – wysiądź (E)', 3); beep(110, 0.6, 'sawtooth', 0.07); } }
 }
+// burning wrecks: flames, black smoke and (for battery vehicles) sparks, as fx particles so 2D and 3D both show them
+const BATTERY = new Set(['ultrabee', 'kukirin', 'escoot', 'scooter']);
+function igniteBurst(c) {
+  const k = K(c), small = k.L < 2.6, n = BATTERY.has(c.kind) ? 26 : 12;
+  for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, s = 2 + Math.random() * (BATTERY.has(c.kind) ? 9 : 5);
+    fx.push({x: c.x, y: c.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, t: 0, T: 0.4 + Math.random() * 0.5, r0: small ? 0.12 : 0.25, r1: small ? 0.05 : 0.1, col: Math.random() < 0.5 ? '255,230,140' : '255,150,40', a: 1, add: true, h0: 0.6, rise: 1.5}); }
+  fx.push({x: c.x, y: c.y, vx: 0, vy: 0, t: 0, T: 0.35, r0: small ? 0.6 : 1.2, r1: small ? 1.8 : 3.2, col: '255,200,90', a: 0.9, add: true, h0: 0.5});
+  if (BATTERY.has(c.kind)) { beep(140, 0.3, 'sawtooth', 0.06); beep(2400, 0.05, 'square', 0.03, 0.05); beep(1900, 0.05, 'square', 0.03, 0.15);
+    if (isMine(c) || c === player.last) hint('Bateria się zapaliła! Uciekaj!', 2); }
+}
+function stepBurning(dt) {
+  const a = actor();
+  for (const c of cars) {
+    if (!c.dead || K(c).fly || Math.abs(c.x - a.x) > 140 || Math.abs(c.y - a.y) > 140) continue;
+    const k = K(c), small = k.L < 2.6, bat = BATTERY.has(c.kind), T = (c.burnT = (c.burnT ?? 30) + dt);
+    const hot = T < 30 ? 1 : T < 70 ? 1 - (T - 30) / 40 : 0, fx0 = Math.cos(c.h), fy0 = Math.sin(c.h);
+    c.fE = (c.fE || 0) + dt * (small ? 16 : 26) * hot;
+    while (c.fE > 1) { c.fE--; const u = (Math.random() - 0.5) * k.L * 0.7, v = (Math.random() - 0.5) * k.W * 0.6;
+      const r = Math.random(), col = r < 0.35 ? '255,210,80' : r < 0.75 ? '255,130,30' : '240,70,20';
+      fx.push({x: c.x + fx0 * u - fy0 * v, y: c.y + fy0 * u + fx0 * v, vx: 0.3 + (Math.random() - 0.5) * 0.6, vy: -0.4 + (Math.random() - 0.5) * 0.6, t: 0, T: 0.45 + Math.random() * 0.4,
+        r0: (small ? 0.22 : 0.4) * (0.7 + Math.random() * 0.6), r1: small ? 0.5 : 0.95, col, a: 0.95, add: true, h0: small ? 0.35 : 0.7, rise: small ? 1.3 : 2.2}); }
+    c.sE = (c.sE || 0) + dt * (2 + 4 * hot + (T < 150 ? 1.5 : 0));
+    while (c.sE > 1) { c.sE--; fx.push({x: c.x + (Math.random() - 0.5) * k.L * 0.4, y: c.y + (Math.random() - 0.5) * k.W * 0.4, vx: 0.8 + Math.random() * 0.4, vy: -0.6, t: 0, T: 2.2 + Math.random() * 1.2,
+      r0: small ? 0.35 : 0.6, r1: small ? 1.8 : 2.8, col: hot > 0.2 ? '35,32,30' : '90,88,84', a: 0.5, h0: small ? 0.8 : 1.4, rise: 5}); }
+    if (bat && hot > 0.3 && Math.random() < dt * 1.5) for (let i = 0; i < 6; i++) { const an = Math.random() * 6.28, sp = 2 + Math.random() * 4;     // battery cells popping
+      fx.push({x: c.x, y: c.y, vx: Math.cos(an) * sp, vy: Math.sin(an) * sp, t: 0, T: 0.3 + Math.random() * 0.3, r0: 0.08, r1: 0.04, col: '255,240,180', a: 1, add: true, h0: 0.5, rise: 1}); }
+  }
+}
 function drawSmoke(c) {
+  if (c.dead) return;                                 // wrecks burn with fx particles (stepBurning)
   if ((c.hp ?? 100) >= 35) return;
   const now = performance.now() / 1000, fx = Math.cos(c.h), fy = Math.sin(c.h), x0 = c.x + fx * 1.6, y0 = c.y + fy * 1.6;
   for (let i = 0; i < 4; i++) { const f = (now * 0.7 + i / 4 + (c.x % 1)) % 1;
@@ -4876,7 +4905,7 @@ function toggle3D(force) {
   if (!on) { if (r3mod) r3mod.off(); document.body.classList.remove('r3'); return; }
   if (!P) return;
   hint('Ładuję 3D…', 2);
-  import('./game3d.js?v=0.41').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
+  import('./game3d.js?v=0.42').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
     .catch(e => { console.error(e); SET.r3d = false; saveSet(); updateBtn3D(); hint('Twoje urządzenie nie obsługuje 3D', 3); });
 }
 function updateBtn3D() { const b = $('btn3d'); if (b) b.textContent = SET.r3d ? '🧊 TRYB 3D: WŁ.' : '🧊 TRYB 3D (TEST): WYŁ.'; }

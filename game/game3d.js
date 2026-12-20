@@ -489,7 +489,7 @@ function updateCars(a, k) {
     seen.add(c);
     const fx = Math.cos(c.h), fy = Math.sin(c.h), L2 = g.K(c).L / 2, W2 = g.K(c).W / 2;
     const pf = Math.atan2(hAt(c.x + fx * L2, c.y + fy * L2) - hAt(c.x - fx * L2, c.y - fy * L2), 2 * L2), pr = Math.atan2(hAt(c.x - fy * W2, c.y + fx * W2) - hAt(c.x + fy * W2, c.y - fx * W2), 2 * W2);
-    m.position.set(c.x, hAt(c.x, c.y) + (g.K(c).fly ? (c.alt || 0) * 6 : 0), c.y); m.rotation.set(-pr, -c.h, pf, 'YXZ');
+    m.position.set(c.x, hAt(c.x, c.y) + (g.K(c).fly ? (c.alt || 0) * 6 : 0), c.y); m.rotation.set(-pr + (c.dead && m.userData.rider ? 1.35 : 0), -c.h, pf, 'YXZ');
     m.userData.body.color.set(c.dead ? '#2a2622' : c.cop ? '#f4f4f4' : g.CAR_COLORS[(c.color | 0) % g.CAR_COLORS.length][0]);
     if (m.userData.wheels.length) { const sp = (c.vx * fx + c.vy * fy) * (g.dt3 || 0.016); for (const [w, r] of m.userData.wheels) w.rotation.z -= sp / r; }
     if (m.userData.rotor) m.userData.rotor.rotation.y += 0.9;
@@ -636,7 +636,7 @@ function updatePeople(a) {
 let glowTex;
 function buildMisc() {
   glowTex = texCanvas(64, 64, (x, w) => { const gr = x.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.5, 'rgba(255,255,255,.6)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, w, w); });
-  for (let i = 0; i < 160; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({map: glowTex, transparent: true, depthWrite: false})); s.visible = false; scene.add(s); fxPool.push(s); }
+  for (let i = 0; i < 260; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({map: glowTex, transparent: true, depthWrite: false})); s.visible = false; scene.add(s); fxPool.push(s); }
   enterMark = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.55, 4).rotateX(Math.PI), mat('#ffcf1a', true)); scene.add(enterMark);
 }
 function updateMisc(a) {
@@ -646,7 +646,7 @@ function updateMisc(a) {
   let n = 0;
   for (const f of g.fx) { if (n >= fxPool.length) break; if (f.t < 0 || Math.abs(f.x - a.x) > 150 || Math.abs(f.y - a.y) > 150) continue;
     const s = fxPool[n++], q = Math.min(1, f.t / f.T), r = f.r0 + (f.r1 - f.r0) * q;
-    s.visible = true; s.position.set(f.x, hAt(f.x, f.y) + 0.5 + r * 0.6 + (f.add ? 0 : q * 4), f.y); s.scale.setScalar(r * 2.2);
+    s.visible = true; s.position.set(f.x, hAt(f.x, f.y) + (f.h0 !== undefined ? f.h0 + (f.rise || 0) * q : 0.5 + r * 0.6 + (f.add ? 0 : q * 4)), f.y); s.scale.setScalar(r * 2.2);
     s.material.color.setRGB(...f.col.split(',').map(v => v / 255)); s.material.opacity = (f.a ?? 1) * (1 - q); s.material.blending = f.add ? THREE.AdditiveBlending : THREE.NormalBlending; }
   for (; n < fxPool.length; n++) fxPool[n].visible = false;
   const c = g.player.mode === 'foot' && !(g.ped.down > 0) ? g.nearestEnterable() : null;

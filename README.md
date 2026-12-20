@@ -232,6 +232,13 @@ Każdy push na gałąź `main` automatycznie publikuje katalog `game/` na GitHub
 - Co jakiś czas ktoś kupuje auto i odjeżdża, a na plac przyjeżdża nowy towar.
 - Nowe pojazdy: Wyścigówka i Motor.
 
+## 0.42 – płonące wraki
+
+- Zniszczone pojazdy naprawdę płoną: płomienie, czarny dym, po ok. pół minuty przygasają i dymią coraz jaśniej (w 2D i 3D).
+- Pojazdy na baterię (Surron Ultra Bee T, Kukirin, hulajnogi) przy zniszczeniu wybuchają snopem iskier, a w ogniu co chwilę strzelają ogniwa baterii.
+- Rozbity Kukirin (powyżej 160 km/h) zostaje na miejscu jako płonący wrak.
+- W 3D rozbite jednoślady przewracają się na bok.
+
 ## 0.41 – Surron Ultra Bee T u Franka
 
 - W komisie u Franka zawsze stoi elektryczny cross Surron Ultra Bee T (55 000 pkt).
