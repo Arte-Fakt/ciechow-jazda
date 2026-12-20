@@ -385,14 +385,21 @@ function carMesh(c) {
   const grp = new THREE.Group(), body = paint(c.cop ? '#f4f4f4' : mid), glass = M3.glass(), dark = M3.plastic();
   grp.userData.body = body; grp.userData.sig = kind + (c.color | 0) + (c.cop ? 'p' : ''); grp.userData.wheels = [];
   const add = (geo, m, x, y, z) => { const me = new THREE.Mesh(geo, m); me.position.set(x, y, z); grp.add(me); return me; };
-  const two = ['bike', 'escoot', 'kukirin', 'moto', 'scooter'].includes(kind);
+  const two = ['bike', 'escoot', 'kukirin', 'moto', 'ultrabee', 'scooter'].includes(kind);
   if (two) {
-    const r = kind === 'moto' ? 0.32 : kind === 'bike' ? 0.34 : 0.13, wb = L * 0.36;
-    for (const sx of [-1, 1]) { const w = wheel(r, kind === 'moto' ? 0.14 : 0.05); w.position.set(sx * wb, r, 0); grp.add(w); grp.userData.wheels.push([w, r]); }
+    const r = kind === 'moto' ? 0.32 : kind === 'ultrabee' ? 0.36 : kind === 'bike' ? 0.34 : 0.13, wb = L * 0.36;
+    for (const sx of [-1, 1]) { const w = wheel(r, kind === 'moto' ? 0.14 : kind === 'ultrabee' ? 0.12 : 0.05); w.position.set(sx * wb, r, 0); grp.add(w); grp.userData.wheels.push([w, r]); }
     if (kind === 'bike') {
       const tube = (x1, y1, x2, y2) => { const l = Math.hypot(x2 - x1, y2 - y1), m = add(new THREE.CylinderGeometry(0.025, 0.025, l, 6), body, (x1 + x2) / 2, (y1 + y2) / 2, 0); m.rotation.z = Math.atan2(y2 - y1, x2 - x1) - Math.PI / 2; };
       tube(-wb, r, 0, r + 0.05); tube(0, r + 0.05, wb * 0.8, r + 0.5); tube(-wb, r, -0.12, r + 0.55); tube(-0.12, r + 0.55, wb * 0.8, r + 0.5); tube(0, r + 0.05, -0.12, r + 0.55); tube(wb, r, wb * 0.8, r + 0.62);
       add(box(0.24, 0.05, 0.12), dark, -0.14, r + 0.62, 0); add(box(0.05, 0.05, 0.56), dark, wb * 0.8, r + 0.66, 0);
+    } else if (kind === 'ultrabee') {                  // electric dirt bike: battery block, long seat, tall forks, high fenders
+      add(box(0.42, 0.36, 0.24), smat('#2a2d31'), 0.02, 0.72, 0); add(box(0.55, 0.16, 0.22), body, 0.05, 0.98, 0);
+      add(box(0.62, 0.08, 0.2), dark, -0.3, 1.04, 0); add(box(0.5, 0.05, 0.16), body, -0.62, 0.98, 0);
+      for (const z of [-0.08, 0.08]) { const f = add(new THREE.CylinderGeometry(0.03, 0.03, 0.85, 8), M3.chrome(), wb * 0.88, 0.72, z); f.rotation.z = 0.35; }
+      add(box(0.36, 0.04, 0.14), body, wb * 1.0, 0.6, 0); add(box(0.05, 0.05, 0.72), dark, wb * 0.72, 1.16, 0);
+      add(box(0.04, 0.2, 0.22), smat('#f2f2f2'), wb * 0.86, 1.0, 0); add(box(0.06, 0.08, 0.1), smat('#fff6d0', {emissive: '#fff6d0', emissiveIntensity: 0.6}), wb * 0.9, 0.98, 0);
+      const sw = add(box(0.62, 0.05, 0.06), dark, -0.38, 0.48, 0.12); sw.rotation.z = 0.25;
     } else if (kind === 'moto') {
       add(box(L * 0.5, 0.34, 0.3), body, 0.05, 0.62, 0); add(box(L * 0.3, 0.12, 0.28), dark, -0.25, 0.86, 0); add(box(0.3, 0.26, 0.26), M3.chrome(), 0.05, 0.4, 0);
       add(box(0.06, 0.06, 0.7), M3.chrome(), wb * 0.85, 1.0, 0); add(box(0.08, 0.14, 0.14), smat('#fff6d0', {emissive: '#fff6d0', emissiveIntensity: 0.6}), L * 0.48, 0.85, 0);
@@ -514,7 +521,7 @@ function personMesh(p) {
   grp.userData = {l1, l2, a1, a2, inner};
   return grp;
 }
-const RIDE = {bike: {hip: 0.98}, moto: {hip: 0.9}, quad: {hip: 0.9}, escoot: {stand: true, deck: 0.21}, kukirin: {stand: true, deck: 0.21}, scooter: {stand: true, deck: 0.21}};
+const RIDE = {bike: {hip: 0.98}, moto: {hip: 0.9}, ultrabee: {hip: 1.02}, quad: {hip: 0.9}, escoot: {stand: true, deck: 0.21}, kukirin: {stand: true, deck: 0.21}, scooter: {stand: true, deck: 0.21}};
 // guns in the hands (built along +x, origin at the grip / shoulder stock)
 const gunMeshes = {};
 function gunMesh(k) {

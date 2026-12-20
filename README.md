@@ -232,6 +232,12 @@ Każdy push na gałąź `main` automatycznie publikuje katalog `game/` na GitHub
 - Co jakiś czas ktoś kupuje auto i odjeżdża, a na plac przyjeżdża nowy towar.
 - Nowe pojazdy: Wyścigówka i Motor.
 
+## 0.41 – Surron Ultra Bee T u Franka
+
+- W komisie u Franka zawsze stoi elektryczny cross Surron Ultra Bee T (55 000 pkt).
+- Poza drogą (pole, las, łąka, droga polna) rozpędza się do ok. 300 km/h; na asfalcie ogranicznik trzyma 150 km/h.
+- Własny wygląd w 2D (wąski cross, terenowe opony, tablica startowa) i w 3D (bateria, wysokie widelce, błotniki); jeździec siedzi na siodle.
+
 ## 0.40 – stanowisko spinningowe
 
 - Drugie stanowisko na Jeziorze Ciechowskim: drewniany podest na południowym brzegu, tylko na spinning.

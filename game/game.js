@@ -177,6 +177,7 @@ const KINDS = {
   bike:    {L: 1.8, W: 0.6, top: 13, kmh: 35, acc: 5, grip: 0.9, offroad: 0.4, mass: 0.15, name: 'Rower', desc: 'cichy i zwinny'},
   escoot:  {L: 1.2, W: 0.55, top: 15, kmh: 45, acc: 7, grip: 0.85, offroad: 0.3, mass: 0.12, name: 'Hulajnoga elektryczna', desc: 'zwykła hulajnoga'},
   kukirin: {L: 1.3, W: 0.6, top: 98, kmh: 200, acc: 36, grip: 0.9, offroad: 0.6, mass: 0.2, name: 'Kukirin', desc: 'hulajnoga elektryczna'},
+  ultrabee: {L: 2.0, W: 0.75, top: 210, topRoad: 150, kmh: 300, acc: 42, grip: 1.0, offroad: 1, mass: 0.35, name: 'Surron Ultra Bee T', desc: 'elektryczny cross: w terenie 300 km/h, na asfalcie 150 km/h'},
   moto:    {L: 2.2, W: 0.8, top: 60, acc: 15, grip: 0.95, offroad: 0.5, mass: 0.4, name: 'Motor', desc: 'zrywny i zwinny'},
   heli:    {L: 9.6, W: 2.6, top: 34, fly: true, armor: 0.3, gun: 'rocket', bonus: true, name: 'Śmigłowiec', desc: 'lata nad wszystkim, odpala rakiety'},
 };
@@ -236,6 +237,14 @@ function makeKindSprite(kind, ci, t) {
     g.fillStyle = '#2a2b2e'; g.beginPath(); g.ellipse(1.0, 0.4, 0.32, 0.27, 0, 0, 7); g.fill();                 // rider's back
     g.fillStyle = mid; g.beginPath(); g.arc(1.3, 0.4, 0.17, 0, 7); g.fill(); g.fillStyle = '#26333d'; g.fillRect(1.36, 0.3, 0.08, 0.2);   // helmet
     g.fillStyle = '#fff6c8'; g.beginPath(); g.arc(2.12, 0.4, 0.07, 0, 7); g.fill();
+  } else if (kind === 'ultrabee') {                  // slim electric dirt bike, knobby tyres
+    g.fillStyle = '#111'; rr(0.0, 0.24, 0.55, 0.27, 0.12); g.fill(); rr(1.45, 0.25, 0.55, 0.25, 0.12); g.fill();
+    g.fillStyle = 'rgba(255,255,255,.25)'; for (const x0 of [0.05, 1.5]) for (let i = 0; i < 5; i++) g.fillRect(x0 + i * 0.1, 0.25, 0.04, 0.25);
+    body(0.4, 0.2, 1.2, 0.35, 0.15); g.fillStyle = '#20252a'; rr(0.55, 0.27, 0.5, 0.21, 0.08); g.fill();
+    g.strokeStyle = '#333'; g.lineWidth = 0.06; g.beginPath(); g.moveTo(1.5, 0.0); g.lineTo(1.5, 0.75); g.stroke();
+    g.fillStyle = '#f2f2f2'; rr(1.6, 0.27, 0.2, 0.21, 0.05); g.fill();
+    g.fillStyle = '#2a2b2e'; g.beginPath(); g.ellipse(0.95, 0.375, 0.3, 0.26, 0, 0, 7); g.fill();
+    g.fillStyle = mid; g.beginPath(); g.arc(1.22, 0.375, 0.16, 0, 7); g.fill(); g.fillStyle = '#26333d'; g.fillRect(1.28, 0.28, 0.07, 0.19);
   } else if (kind === 'racer') {
     for (const [x, y] of [[0.55, -0.02], [0.55, 1.7], [3.3, 0], [3.3, 1.7]]) wheel(x, y, 0.85, 0.34);
     body(0.05, 0.12, 4.5, 1.76, 0.75); g.fillStyle = 'rgba(0,0,0,.35)'; rr(3.5, 0.32, 1.0, 0.18, 0.06); g.fill(); rr(3.5, 1.5, 1.0, 0.18, 0.06); g.fill();
@@ -480,7 +489,8 @@ function stepCar(c, inp, dt) {
   const thr = inp.up, brk = inp.down, hb = k.gun ? 0 : inp.hand;
   c.braking = false;
   if (thr) { if (vf < -0.5) { vf = Math.min(0, vf + 14 * thr * dt); c.braking = true; }
-             else vf += k.acc * eng * thr * S.acc * Math.max(0, 1 - Math.max(vf, 0) / (k.top * (1 + 0.09 * (T?.eng | 0)) * (c.tyreFlat ? 0.6 : 1))) * dt; }
+             else vf += k.acc * eng * thr * S.acc * Math.max(0, 1 - Math.max(vf, 0) / ((k.topRoad && sk === 'paved' ? k.topRoad / 3.6 * 1.1 : k.top) * (1 + 0.09 * (T?.eng | 0)) * (c.tyreFlat ? 0.6 : 1))) * dt; }
+  if (k.topRoad && sk === 'paved' && vf > k.topRoad / 3.6) vf -= (vf - k.topRoad / 3.6) * 2.5 * dt;   // the Ultra Bee is limited on tarmac
   if (brk) { if (vf > 0.5) { vf = Math.max(0, vf - 15 * brk * S.brake * dt); c.braking = true; }
              else if (vf > -10) vf -= 5 * brk * S.acc * dt; }
   if (!thr && !brk) vf -= Math.sign(vf) * Math.min(Math.abs(vf), (inp === NO_INPUT ? 3 : 1.1) * dt);
@@ -3364,6 +3374,7 @@ const DEAL = [
   {kind: 'moto', price: 35000, name: 'Motor'},
   {kind: 'kukirin', price: 12000, name: 'Kukirin'},
   {kind: 'quad', price: 40000, name: 'Kład'},
+  {kind: 'ultrabee', price: 55000, name: 'Surron Ultra Bee T'},
   {kind: 'moto', price: 55000, name: 'Ścigacz', tune: {eng: 3}},
 ];
 function setupDealer() {
@@ -3390,7 +3401,7 @@ function setupDealer() {
 }
 function stockSpot(s) {
   const used = dealer.spots.map(q => q.car?.offer);
-  const pool = DEAL.filter(o => !used.includes(o)), kuk = DEAL.find(d => d.kind === 'kukirin'), qd = DEAL.find(d => d.kind === 'quad'), o = !used.includes(kuk) ? kuk : !used.includes(qd) ? qd : pool[Math.floor(Math.random() * pool.length)] || DEAL[0];
+  const pool = DEAL.filter(o => !used.includes(o)), kuk = DEAL.find(d => d.kind === 'kukirin'), qd = DEAL.find(d => d.kind === 'quad'), ub = DEAL.find(d => d.kind === 'ultrabee'), o = !used.includes(kuk) ? kuk : !used.includes(ub) ? ub : !used.includes(qd) ? qd : pool[Math.floor(Math.random() * pool.length)] || DEAL[0];
   const c = makeCar(s.x, s.y, s.h, Math.floor(Math.random() * 9), o.kind); c.tune = o.tune ? {...o.tune} : null; refreshSprite(c);
   c.forSale = o.price; c.offer = o; cars.push(c); s.car = c;
 }
@@ -4865,7 +4876,7 @@ function toggle3D(force) {
   if (!on) { if (r3mod) r3mod.off(); document.body.classList.remove('r3'); return; }
   if (!P) return;
   hint('Ładuję 3D…', 2);
-  import('./game3d.js?v=0.40').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
+  import('./game3d.js?v=0.41').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
     .catch(e => { console.error(e); SET.r3d = false; saveSet(); updateBtn3D(); hint('Twoje urządzenie nie obsługuje 3D', 3); });
 }
 function updateBtn3D() { const b = $('btn3d'); if (b) b.textContent = SET.r3d ? '🧊 TRYB 3D: WŁ.' : '🧊 TRYB 3D (TEST): WYŁ.'; }
