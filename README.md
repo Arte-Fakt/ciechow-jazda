@@ -240,7 +240,7 @@ Każdy push na gałąź `main` automatycznie publikuje katalog `game/` na GitHub
 
 ## 0.32 – Ewa Makowiec
 
-- Na dachu Dino, od strony Średzkiej, stoi Ewa Makowiec i bez przerwy śpiewa (`sounds/ewa1.mp3`, w pętli, głośniej im bliżej, słychać do ok. 90 m). Widać ją w 2D i 3D, z podpisem nad głową.
+- Na dachu Dino, od strony Średzkiej, stoi Ewa Makowiec i co minutę śpiewa swoją piosenkę (`sounds/ewa1.mp3`, głośniej im bliżej, słychać do ok. 90 m). Widać ją w 2D i 3D, z podpisem nad głową.
 
 ## 0.31 – tryb 3D (test)
 

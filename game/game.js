@@ -2453,8 +2453,10 @@ function stepEwa(dt) {
   ewa.t += dt; ewa.h = (ewa.face || 1.6) + Math.sin(ewa.t * 0.5) * 0.9; ewa.walk = ewa.t * 3;      // sways and turns to the audience
   ewa.vx = Math.cos(ewa.t * 1.4) * 0.3; ewa.vy = 0;
   if (!ac || !sound || !sfx.ewa?.length) return;
-  if (!ewaSrc) { ewaSrc = ac.createBufferSource(); ewaSrc.buffer = sfx.ewa[0]; ewaSrc.loop = true; ewaGain = ac.createGain(); ewaGain.gain.value = 0;
-    ewaSrc.connect(ewaGain); ewaGain.connect(master); ewaSrc.start(); }
+  if (!ewaGain) { ewaGain = ac.createGain(); ewaGain.gain.value = 0; ewaGain.connect(master); }
+  if ((ewa.next = (ewa.next ?? 0) - dt) <= 0) {           // she sings her song once a minute
+    ewa.next = 60; ewaSrc = ac.createBufferSource(); ewaSrc.buffer = sfx.ewa[0]; ewaSrc.connect(ewaGain); ewaSrc.start();
+    ewa.singUntil = ewa.t + sfx.ewa[0].duration; }
   const a = actor(), d = Math.hypot(ewa.x - a.x, ewa.y - a.y);
   ewaGain.gain.value = d > 90 ? 0 : 0.85 * (1 - d / 90) ** 1.5;
 }
