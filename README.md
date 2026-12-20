@@ -232,6 +232,11 @@ Każdy push na gałąź `main` automatycznie publikuje katalog `game/` na GitHub
 - Co jakiś czas ktoś kupuje auto i odjeżdża, a na plac przyjeżdża nowy towar.
 - Nowe pojazdy: Wyścigówka i Motor.
 
+## 0.49 – paintball
+
+- Pole do paintballa między torem kartingowym a lotniskiem: nadmuchiwane bunkry, siatka, bazy drużyn.
+- Co 3 minuty mecz 5 na 5 (niebiescy kontra czerwoni), 2 minuty. Stań pieszo na boisku przed startem, a grasz w niebieskich: strzelasz farbą, trafiony = odpadasz. Wygrana 5000 pkt + 800 za trafienie.
+
 ## 0.48 – nowe misje
 
 - „Pieniądze z tacy” (ksiądz): kukiriniarz ukradł tacę – potrąć go, zbierz pieniądze i oddaj pod kościół.

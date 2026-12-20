@@ -647,6 +647,23 @@ function updateFishing() {
   fFloat.position.set(bx, wl + dip, by); fFloat.scale.setScalar(F.mode === 'spin' ? 0.55 : 1);
   const pos = fLine.geometry.attributes.position; pos.setXYZ(0, tip.x, tip.y, tip.z); pos.setXYZ(1, bx, wl + dip + 0.25, by); pos.needsUpdate = true;
 }
+let pbBuilt = false, pbBalls = null;
+function buildPaintball() {
+  pbBuilt = true; const P = g.PB;
+  for (const k of P.bunk) { const m = new THREE.Mesh(new THREE.CylinderGeometry(k.r * 0.85, k.r, 1.5, 14), mat(k.col)); m.position.set(k.x, hAt(k.x, k.y) + 0.75, k.y); scene.add(m);
+    const t = new THREE.Mesh(new THREE.SphereGeometry(k.r * 0.85, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat(k.col)); t.position.set(k.x, hAt(k.x, k.y) + 1.5, k.y); scene.add(t); }
+  const net = new THREE.MeshBasicMaterial({color: 0x111111, transparent: true, opacity: 0.35, side: THREE.DoubleSide});
+  const x0 = P.x0 - 1.5, x1 = P.x1 + 1.5, y0 = P.y0 - 1.5, y1 = P.y1 + 1.5;
+  for (const [ax, ay, bx, by] of [[x0, y0, x1, y0], [x1, y0, x1, y1], [x1, y1, x0, y1], [x0, y1, x0, y0]]) { const L = Math.hypot(bx - ax, by - ay), m = new THREE.Mesh(new THREE.PlaneGeometry(L, 3), net);
+    m.position.set((ax + bx) / 2, hAt((ax + bx) / 2, (ay + by) / 2) + 1.5, (ay + by) / 2); m.rotation.y = -Math.atan2(by - ay, bx - ax); scene.add(m); }
+  pbBalls = new THREE.InstancedMesh(new THREE.SphereGeometry(0.09, 6, 4), new THREE.MeshBasicMaterial({color: 0xffffff}), 200); pbBalls.count = 0; scene.add(pbBalls);
+}
+const pbM = new THREE.Matrix4(), pbC = new THREE.Color();
+function updatePaintballs() {
+  const B = g.pb.balls; pbBalls.count = Math.min(200, B.length);
+  for (let i = 0; i < pbBalls.count; i++) { const b = B[i]; pbM.makeTranslation(b.x, hAt(b.x, b.y) + 1.2, b.y); pbBalls.setMatrixAt(i, pbM); pbBalls.setColorAt(i, pbC.set(b.team === 'blue' ? '#ffe23a' : '#ff3fbf')); }
+  pbBalls.instanceMatrix.needsUpdate = true; if (pbBalls.instanceColor) pbBalls.instanceColor.needsUpdate = true;
+}
 let bpBuilt = false;
 function buildBikePark() {
   bpBuilt = true; if (!g.BP) return; const wood = mat('#c49a62'), dark = mat('#5a3f22');
@@ -675,6 +692,7 @@ function updatePeople(a) {
   else { const c = g.player.car, cm = carMeshes.get(c); if (cm && cm.userData.riderOn) { Object.assign(proxy, g.ped, {x: c.x, y: c.y, h: c.h, vx: 0, vy: 0, down: 0}); show(proxy, 1.8, RIDE[c.kind] || RIDE.bike); const pm = people.get(proxy); if (pm && c.z) pm.position.y += c.z; } }
   for (const c of g.kartRace ? g.kartRace.npcs : []) if (!c.dead) show(c.kartNpc.drv, 1.7, RIDE.kart);
   for (const m of g.monsters || []) if (!m.dead && m.x !== undefined) show(m, 2.2);
+  if (g.PB) { if (!pbBuilt) buildPaintball(); for (const p of g.pb.players) show(p, 1.7); updatePaintballs(); }
   for (const [p, m] of people) if (!seen.has(p)) { scene.remove(m); people.delete(p); }
   for (const [r, m] of bikes) if (r.gone || Math.abs(r.x - a.x) > 140 || Math.abs(r.y - a.y) > 140) { scene.remove(m); bikes.delete(r); }
 }

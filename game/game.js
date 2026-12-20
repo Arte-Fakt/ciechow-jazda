@@ -61,7 +61,7 @@ const pathOf = (p, close) => { const q = new Path2D(); q.moveTo(p[0], p[1]);
   for (let i = 2; i < p.length; i += 2) q.lineTo(p[i], p[i + 1]); if (close) q.closePath(); return q; };
 
 function prepare(m) {
-  addLakeToMap(m); addKartToMap(m); addBikeParkToMap(m); addAirportToMap(m);
+  addLakeToMap(m); addKartToMap(m); addBikeParkToMap(m); addAirportToMap(m); addPaintballToMap(m);
   M = m; P = m.playable;
   roads = m.roads.map(r => ({...r, bb: bboxOf(r.p), path: pathOf(r.p)}))
     .sort((a, b) => ROAD_ORDER.indexOf(a.c) - ROAD_ORDER.indexOf(b.c));
@@ -580,7 +580,7 @@ function step(dt) {
   for (const n of npcs) stepNpc(n, dt);
   stepLocals(dt); stepRiders(dt);
   if (player.mode === 'foot') stepPed(dt);
-  if (running) { stepMissions(dt); stepPolice(dt); stepShop(); stepPickups(dt); stepDayNight(dt); stepBonus(dt); stepHaunt(dt); stepGunShop(); stepDealer(dt); stepFishing(dt); stepBurning(dt); stepKarting(dt); stepBoost(dt); stepAirport(dt); stepHomes(dt); stepCall(dt); stepMGWorld(); }
+  if (running) { stepMissions(dt); stepPolice(dt); stepShop(); stepPickups(dt); stepDayNight(dt); stepBonus(dt); stepHaunt(dt); stepGunShop(); stepDealer(dt); stepFishing(dt); stepBurning(dt); stepKarting(dt); stepPaintball(dt); stepBoost(dt); stepAirport(dt); stepHomes(dt); stepCall(dt); stepMGWorld(); }
   stepArms(dt); stepEwa(dt);
   if (running) { stepLife(dt); stepStats(dt); stepPackages(); stepRamps(dt); stepBlocks(dt); stepVillagers(dt); stepPin(); }
 }
@@ -1957,7 +1957,7 @@ function drawGuide() {            // screen space: arrow to the target, score po
   for (const p of popups) { const q = scr(p.x, p.y, 2), sx = q[0], sy = q[1] - (1.8 - p.t) * 40; if (!q[2]) continue;
     ctx.globalAlpha = Math.min(1, p.t); ctx.font = '22px "Russo One", sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = '#000';
     ctx.strokeText(p.txt, sx, sy); ctx.fillStyle = '#5fd38a'; ctx.fillText(p.txt, sx, sy); ctx.globalAlpha = 1; }
-  drawFishHUD(); drawKartHUD(); drawBoostHUD(); ctx.textAlign = 'left';
+  drawFishHUD(); drawKartHUD(); drawBoostHUD(); drawPBHUD(); ctx.textAlign = 'left';
   let t = missionTarget(), col = '#ffcf1a', small = false;
   if (!t && pin) { t = [pin.x, pin.y]; col = '#ff3b5a'; }
   if (!t && bonusVeh && !bonusVeh.dead && bonusVeh.armyT === null && player.car !== bonusVeh) { t = [bonusVeh.x, bonusVeh.y]; col = '#ffcf1a'; }
@@ -2971,6 +2971,7 @@ function aimDir() {                       // gentle auto-aim: the nearest target
 }
 function shootArm() {
   if (!running || player.mode !== 'foot' || ped.down > 0 || gunShop.open) return;
+  if (pbPlayerShot()) { fireCD = 0.16; return; }
   if (prog.holster && prog.armSel) { hint(isTouch ? 'Broń schowana – dotknij ikonki broni' : 'Broń schowana – wciśnij L', 1.5); fireCD = 0.4; return; }
   const k = prog.armSel, a = k && ARM(k);
   if (!a || !prog.arms[k]) { if (!a) hint('Nie masz broni – kup ją na Leśnej 33', 1.5); else { hint('Brak amunicji – dokup na Leśnej 33', 1.5); beep(220, 0.05); } fireCD = 0.4; return; }
@@ -4668,7 +4669,7 @@ function draw2D() {
   ctx.fillStyle = 'rgba(0,0,0,.32)';
   if (GROUND !== 2) for (const c of vc) { const k = K(c); if (k.fly) continue; ctx.save(); ctx.translate(c.x + 0.55 + (c.z || 0) * 0.8, c.y + 0.7 + (c.z || 0) * 1.1); ctx.rotate(c.h); ctx.beginPath(); ctx.roundRect(-k.L / 2, -k.W / 2, k.L, k.W, 0.5); ctx.fill(); ctx.restore(); }
   const vb = buildings.filter(b => vis(b.bb));
-  drawDecals(vis); drawDealerGround(vis); drawLakeGround(vis); drawKartGround(vis); drawBikeParkGround(vis); drawAirGround(vis);
+  drawDecals(vis); drawDealerGround(vis); drawLakeGround(vis); drawKartGround(vis); drawBikeParkGround(vis); drawAirGround(vis); drawPBGround(vis);
   ctx.fillStyle = 'rgba(0,0,0,.3)'; for (const b of vb) if (!b.destroyed) ctx.fill(b.shadow);
   ctx.fillStyle = 'rgba(0,0,0,.24)';                                             // tree shadows
   for (const p of vp) if (p.tree) { ctx.beginPath(); ctx.arc(p.x + p.R * 0.45, p.y + p.R * 0.55, p.R * 0.95, 0, 7); ctx.fill(); }
@@ -4687,6 +4688,7 @@ function draw2D() {
   for (const r of riders) if (!r.gone && visP(r.x, r.y)) drawRider(r);
   for (const n of locals) if (!n.gone && visP(n.x, n.y)) drawPerson(n, n.S);
   if (player.mode === 'foot') { drawPerson(ped, 1.8); drawPedGun(); }
+  drawPB(visP);
   drawLocalsOver(visP); drawNames(visP); if (ewa.on && visP(ewa.x, ewa.y)) drawPerson(ewa, 2.1);
   // lamp posts (seen from above: pole cap + arm with the lamp over the road)
   for (const p of vp) if (p.lamp && !p.broken) {
@@ -4960,7 +4962,7 @@ function toggle3D(force) {
   if (!on) { if (r3mod) r3mod.off(); document.body.classList.remove('r3'); return; }
   if (!P) return;
   hint('Ładuję 3D…', 2);
-  import('./game3d.js?v=0.48').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
+  import('./game3d.js?v=0.49').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
     .catch(e => { console.error(e); SET.r3d = false; saveSet(); updateBtn3D(); hint('Twoje urządzenie nie obsługuje 3D', 3); });
 }
 function updateBtn3D() { const b = $('btn3d'); if (b) b.textContent = SET.r3d ? '🧊 TRYB 3D: WŁ.' : '🧊 TRYB 3D (TEST): WYŁ.'; }
@@ -4986,7 +4988,7 @@ function boot(saved) {
     const p = startPoint();
     cars.push(makeCar(p.x, p.y, p.h, 0));
     placeParkedCars(10, p.x, p.y);
-    placeProps(); placeFurniture(); clearPostsUnderCars(); placePickups(); setupLocals(); setupHaunt(); setupGunShop(); setupDealer(); setupKarting(); setupAirport(); setupStreetLabels();
+    placeProps(); placeFurniture(); clearPostsUnderCars(); placePickups(); setupLocals(); setupHaunt(); setupGunShop(); setupDealer(); setupKarting(); setupAirport(); setupPaintball(); setupStreetLabels();
     player.car = player.last = cars[0];
     if (prog.myCar) { const m = prog.myCar, c0 = cars[0]; if (KINDS[m.kind] && !KINDS[m.kind].bonus) c0.kind = m.kind; c0.color = m.color | 0; c0.tune = {...(m.tune || {})}; refreshSprite(c0); }
     if (prog.pos && !(saved?.v === 3)) { const q = prog.pos; [cars[0].x, cars[0].y, cars[0].h] = q.car; [ped.x, ped.y, ped.h] = q.ped; player.mode = q.mode === 'foot' ? 'foot' : 'car'; }
@@ -5256,6 +5258,138 @@ function drawBikeParkGround(vis) {
 // ---------------------------------------------------------------- the karting track south of the lake
 // A closed asphalt loop with kerbs. NPC karts lap it all the time; every 5 minutes there is a 3-lap race.
 // The player can take a free rental kart from the pit and join: be on the grid (or near it) when the countdown starts.
+// ---------------------------------------------------------------- paintball field between the karting track and the airfield
+// Two teams of NPCs (and you, if you stand on the field when a match starts) shoot paint, hide behind inflatable bunkers.
+// A paint hit only means "out": the player raises a hand and walks to the side. Nobody gets hurt.
+const PB = {x0: -706, x1: -634, y0: 108, y1: 160, every: 180};
+PB.cx = (PB.x0 + PB.x1) / 2; PB.cy = (PB.y0 + PB.y1) / 2;
+PB.base = {blue: {x: PB.x0 + 4, y: PB.cy}, red: {x: PB.x1 - 4, y: PB.cy}};
+PB.hut = {x: PB.cx, y: PB.y1 + 7};
+PB.bunk = [];                                          // inflatable bunkers: circles, mirrored left/right
+{ const half = [[10, 0, 1.4], [14, -14, 1.1], [14, 14, 1.1], [22, -7, 1.6], [22, 7, 1.6], [27, -19, 1.2], [27, 19, 1.2], [8, -20, 1.0], [8, 20, 1.0], [31, 0, 1.0]];
+  for (const [dx, dy, r] of half) for (const s of [-1, 1]) PB.bunk.push({x: PB.cx + s * (36 - dx), y: PB.cy + dy, r, col: r > 1.3 ? '#f2c230' : r > 1.05 ? '#2fa36a' : '#e46f1f'});
+  PB.bunk.push({x: PB.cx, y: PB.cy, r: 2.1, col: '#7b3fa0'}, {x: PB.cx, y: PB.cy - 15, r: 1.3, col: '#1fa3a3'}, {x: PB.cx, y: PB.cy + 15, r: 1.3, col: '#1fa3a3'}); }
+const inPB = (x, y, m = 0) => x > PB.x0 - m && x < PB.x1 + m && y > PB.y0 - m && y < PB.y1 + m;
+const PBCOL = {blue: '#2f6fd6', red: '#d8342a'}, PAINT = {blue: '#ffe23a', red: '#ff3fbf'};
+const pb = {st: 'idle', next: 60, t: 0, players: [], balls: [], splats: [], youIn: false, you: null, hits: 0, ann: false, cd: 0};
+function addPaintballToMap(m) {
+  const h = PB.hut; m.buildings.push({t: 'yes', l: 1, k: 'paintball', lb: 'Paintball Ciechów', p: [h.x - 5, h.y - 2.5, h.x + 5, h.y - 2.5, h.x + 5, h.y + 2.5, h.x - 5, h.y + 2.5]});
+}
+const PBN = ['Rambo', 'Zośka', 'Snajper Heniek', 'Kamil', 'Pani Basia', 'Wiktor', 'Gosia', 'Ziomek', 'Major', 'Tomek'];
+function setupPaintball() {
+  for (let i = 0; i < 10; i++) { const team = i < 5 ? 'blue' : 'red';
+    pb.players.push({team, name: PBN[i], x: 0, y: 0, h: 0, vx: 0, vy: 0, walk: 0, down: 0, shirt: PBCOL[team], pants: '#3d4a32', hair: '#222', skin: ['#e8b48c', '#d79c74', '#f0c4a0', '#b07a52'][i % 4], helmet: '#222', pb: true}); }
+  pbLineUp();
+  labels.push({x: PB.hut.x, y: PB.hut.y - 4.5, text: 'Paintball', k: 'paintball', color: '#ff3fbf'});
+}
+function pbLineUp() {
+  const per = {blue: 0, red: 0};
+  for (const p of pb.players) { const k = per[p.team]++, b = PB.base[p.team], s = p.team === 'blue' ? 1 : -1;
+    Object.assign(p, {x: b.x + (k % 2) * 1.5 * s, y: b.y - 8 + k * 4, h: p.team === 'blue' ? 0 : Math.PI, out: false, goal: null, wait: 1 + Math.random() * 2, fire: 0.5 + Math.random(), raise: 0}); }
+}
+const pbBlocked = (x0, y0, x1, y1) => { const dx = x1 - x0, dy = y1 - y0, L2 = dx * dx + dy * dy || 1;
+  for (const b of PB.bunk) { const t = Math.max(0, Math.min(1, ((b.x - x0) * dx + (b.y - y0) * dy) / L2)), px = x0 + dx * t, py = y0 + dy * t;
+    if ((px - b.x) ** 2 + (py - b.y) ** 2 < b.r * b.r * 0.8 && t > 0.05 && t < 0.95) return true; } return false; };
+function pbActors() { const l = pb.players.filter(p => !p.out); if (pb.youIn && !pb.you.out) l.push(pb.you); return l; }
+function pbShoot(p, h) {
+  const mx = p.x + Math.cos(h) * 0.8, my = p.y + Math.sin(h) * 0.8;
+  pb.balls.push({x: mx, y: my, vx: Math.cos(h) * 55, vy: Math.sin(h) * 55, team: p.team, t: 0, from: p});
+  if (Math.hypot(p.x - actor().x, p.y - actor().y) < 60) beep(240 + Math.random() * 60, 0.03, 'triangle', 0.025);
+}
+function pbOut(p, by) {
+  p.out = true; p.raise = 1; p.goal = null;
+  if (p === pb.you) { banner('TRAFIONY!', 'Dostałeś farbą – zejdź z boiska i kibicuj drużynie.', 3, PAINT[by.team]); }
+  else if (by === pb.you) { pb.hits++; popups.push({x: p.x, y: p.y, t: 1.4, txt: 'Trafienie!'}); beep(990, 0.08); }
+}
+function pbStart() {
+  pbLineUp(); pb.balls.length = 0; pb.st = 'play'; pb.t = 120; pb.hits = 0;
+  pb.youIn = player.mode === 'foot' && inPB(ped.x, ped.y, 6);
+  if (pb.youIn) { pb.you = {team: 'blue', get x() { return ped.x; }, get y() { return ped.y; }, out: false};
+    Object.assign(ped, {x: PB.base.blue.x + 3, y: PB.cy, h: 0}); banner('PAINTBALL!', 'Grasz w niebieskiej drużynie. Strzelaj jak zwykle (LPM / Ctrl) – trafiony = koniec gry. Chowaj się za bunkrami!', 5, PBCOL.blue); }
+  else if (Math.hypot(actor().x - PB.cx, actor().y - PB.cy) < 220) hint('Mecz paintballa się zaczął!', 2);
+}
+function pbEnd(win) {
+  pb.st = 'idle'; pb.next = PB.every; pb.balls.length = 0;
+  const near = Math.hypot(actor().x - PB.cx, actor().y - PB.cy) < 250;
+  if (pb.youIn) { const prize = win === 'blue' ? 5000 + pb.hits * 800 : pb.hits * 400;
+    if (prize) addScore(prize, ped.x, ped.y, 'Paintball');
+    banner(win === 'blue' ? 'WYGRANA!' : win === 'red' ? 'PRZEGRANA' : 'REMIS', `Twoje trafienia: ${pb.hits}${prize ? ` · +${fmt(prize)} pkt` : ''}`, 4, win === 'blue' ? '#7ed321' : '#ff5a4a'); }
+  else if (near) hint(win ? `Paintball: wygrali ${win === 'blue' ? 'niebiescy' : 'czerwoni'}` : 'Paintball: remis', 2.5);
+  pb.youIn = false; pb.you = null;
+  setTimeout(() => { if (pb.st === 'idle') pbLineUp(); }, 4000);
+}
+function stepPaintball(dt) {
+  pb.cd -= dt;
+  if (pb.st === 'idle') { pb.next -= dt;
+    if (pb.next < 15 && !pb.ann && Math.hypot(actor().x - PB.cx, actor().y - PB.cy) < 400) { pb.ann = true; hint('Za 15 s mecz paintballa! Wejdź pieszo na boisko, żeby zagrać', 3); }
+    if (pb.next <= 0) { pb.ann = false; pbStart(); }
+  } else {
+    pb.t -= dt;
+    if (pb.youIn && !pb.you.out && (player.mode !== 'foot' || !inPB(ped.x, ped.y, 3))) { pb.you.out = true; hint('Zszedłeś z boiska – odpadasz', 2); }
+    const act = pbActors();
+    for (const p of pb.players) {
+      if (p.out) { const tx = p.team === 'blue' ? PB.x0 - 3 : PB.x1 + 3, ty = PB.y0 + 6 + pb.players.indexOf(p) * 1.4; pbMove(p, tx, ty, 2, dt); p.raise = Math.max(0, p.raise - dt * 0.15); continue; }
+      const foes = act.filter(q => q.team !== p.team);
+      let tgt = null, bd = 42; for (const q of foes) { const d = Math.hypot(q.x - p.x, q.y - p.y); if (d < bd && !pbBlocked(p.x, p.y, q.x, q.y)) { bd = d; tgt = q; } }
+      if (!p.goal || (p.wait -= dt) < -6) {                // pick the next bunker, a bit further toward the enemy
+        const dir = p.team === 'blue' ? 1 : -1, ex = foes.length ? foes.reduce((s, q) => s + q.x, 0) / foes.length : PB.cx, ey = foes.length ? foes.reduce((s, q) => s + q.y, 0) / foes.length : PB.cy;
+        const opts = PB.bunk.filter(b => (b.x - p.x) * dir > -2 && (b.x - p.x) * dir < 18 && Math.abs(b.y - p.y) < 16);
+        const b = opts.length ? opts[Math.floor(Math.random() * opts.length)] : PB.bunk[Math.floor(Math.random() * PB.bunk.length)];
+        const a = Math.atan2(b.y - ey, b.x - ex); p.goal = {x: b.x + Math.cos(a) * (b.r + 0.7), y: b.y + Math.sin(a) * (b.r + 0.7)}; p.wait = 2 + Math.random() * 4; }
+      const atGoal = Math.hypot(p.goal.x - p.x, p.goal.y - p.y) < 0.6;
+      if (!atGoal) pbMove(p, p.goal.x, p.goal.y, tgt ? 2.2 : 3.6, dt); else { p.vx = p.vy = 0; if ((p.wait -= dt) <= 0) p.goal = null; }
+      if (tgt) { p.h = Math.atan2(tgt.y - p.y, tgt.x - p.x); if (pb.t < 117 && (p.fire -= dt * (atGoal ? 1 : 0.35)) <= 0) { p.fire = 0.35 + Math.random() * 0.5; pbShoot(p, p.h + (Math.random() - 0.5) * (0.16 + bd * 0.008)); } }
+    }
+    for (let i = pb.balls.length - 1; i >= 0; i--) { const b = pb.balls[i], ox = b.x, oy = b.y; b.x += b.vx * dt; b.y += b.vy * dt; b.t += dt;
+      let hit = b.t > 0.85 || !inPB(b.x, b.y, 8);
+      if (!hit) for (const k of PB.bunk) if ((b.x - k.x) ** 2 + (b.y - k.y) ** 2 < k.r * k.r) { hit = true; break; }
+      if (!hit) for (const q of act) if (q.team !== b.team && !q.out && (b.x - q.x) ** 2 + (b.y - q.y) ** 2 < 0.25) { pbOut(q, b.from); hit = true; break; }
+      if (hit) { pb.splats.push({x: b.x, y: b.y, c: PAINT[b.team], r: 0.25 + Math.random() * 0.25, a: Math.random() * 6}); if (pb.splats.length > 300) pb.splats.shift(); pb.balls.splice(i, 1); } }
+    const alive = t => act.some(q => q.team === t && !q.out);
+    if (!alive('blue') || !alive('red') || pb.t <= 0) { const nb = act.filter(q => q.team === 'blue' && !q.out).length, nr = act.filter(q => q.team === 'red' && !q.out).length; pbEnd(nb > nr ? 'blue' : nr > nb ? 'red' : null); }
+  }
+  if (player.mode === 'foot') for (const k of PB.bunk) { const dx = ped.x - k.x, dy = ped.y - k.y, d = Math.hypot(dx, dy); if (d < k.r + 0.35 && d > 0.01) { ped.x = k.x + dx / d * (k.r + 0.35); ped.y = k.y + dy / d * (k.r + 0.35); } }
+}
+function pbMove(p, tx, ty, v, dt) {
+  const dx = tx - p.x, dy = ty - p.y, d = Math.hypot(dx, dy); if (d < 0.3) { p.vx = p.vy = 0; return; }
+  p.vx = dx / d * v; p.vy = dy / d * v; let nx = p.x + p.vx * dt, ny = p.y + p.vy * dt;
+  for (const k of PB.bunk) { const ex = nx - k.x, ey = ny - k.y, e = Math.hypot(ex, ey); if (e < k.r + 0.35) { nx = k.x + ex / e * (k.r + 0.35); ny = k.y + ey / e * (k.r + 0.35); } }
+  p.x = nx; p.y = ny; p.walk += d > 0 ? v * dt : 0; if (!p.out || true) p.h = p.goal || p.out ? Math.atan2(dy, dx) : p.h;
+}
+function pbPlayerShot() {                              // your marker replaces your gun while you play
+  if (!pb.youIn || pb.you.out) return false;
+  if (pb.cd > 0) return true; pb.cd = 0.16;
+  let h = ped.h, best = 1e9; for (const q of pb.players) if (q.team === 'red' && !q.out) { const a = Math.atan2(q.y - ped.y, q.x - ped.x), da = Math.abs(angDiff(a, ped.h)), d = Math.hypot(q.x - ped.x, q.y - ped.y); if (da < 0.3 && d < 45 && d * (1 + da * 3) < best) { best = d * (1 + da * 3); h = a; } }
+  ped.h = h; ped.shotT = performance.now(); pbShoot(pb.you, h + (Math.random() - 0.5) * 0.04); return true;
+}
+function drawPBGround(vis) {
+  if (!vis([PB.x0 - 3, PB.y0 - 3, PB.x1 + 3, PB.y1 + 3])) return;
+  ctx.fillStyle = '#7a9a4a'; ctx.fillRect(PB.x0, PB.y0, PB.x1 - PB.x0, PB.y1 - PB.y0);
+  ctx.strokeStyle = '#1b1b1b'; ctx.lineWidth = 0.25; ctx.setLineDash([1.2, 0.6]); ctx.strokeRect(PB.x0 - 1.5, PB.y0 - 1.5, PB.x1 - PB.x0 + 3, PB.y1 - PB.y0 + 3); ctx.setLineDash([]);
+  ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 0.2; ctx.beginPath(); ctx.moveTo(PB.cx, PB.y0); ctx.lineTo(PB.cx, PB.y1); ctx.stroke();
+  for (const t of ['blue', 'red']) { const b = PB.base[t]; ctx.fillStyle = PBCOL[t]; ctx.globalAlpha = 0.35; ctx.fillRect(b.x - 3, PB.cy - 10, 6, 20); ctx.globalAlpha = 1;
+    ctx.fillStyle = PBCOL[t]; ctx.fillRect(t === 'blue' ? PB.x0 + 0.3 : PB.x1 - 1.1, PB.cy - 0.4, 0.8, 0.8); }
+  for (const s of pb.splats) { ctx.fillStyle = s.c; ctx.beginPath(); ctx.ellipse(s.x, s.y, s.r * 1.4, s.r, s.a, 0, 7); ctx.fill(); }
+}
+function drawPB(visP) {
+  if (Math.hypot(cam.x - PB.cx, cam.y - PB.cy) > 400) return;
+  for (const k of PB.bunk) { ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.arc(k.x + 0.35, k.y + 0.35, k.r, 0, 7); ctx.fill();
+    const gr = ctx.createRadialGradient(k.x - k.r * 0.3, k.y - k.r * 0.3, 0.1, k.x, k.y, k.r); gr.addColorStop(0, '#fff'); gr.addColorStop(0.25, k.col); gr.addColorStop(1, k.col);
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(k.x, k.y, k.r, 0, 7); ctx.fill(); }
+  for (const s of pb.splats) if (PB.bunk.some(k => (s.x - k.x) ** 2 + (s.y - k.y) ** 2 < (k.r + 0.3) ** 2)) { ctx.fillStyle = s.c; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 7); ctx.fill(); }
+  for (const p of pb.players) { ctx.globalAlpha = p.out ? 0.6 : 1; drawPerson(p, 1.7);
+    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.h); ctx.fillStyle = '#111'; ctx.fillRect(0.2, 0.12, 0.75, 0.12); ctx.fillStyle = PAINT[p.team]; ctx.beginPath(); ctx.arc(0.3, 0.18, 0.13, 0, 7); ctx.fill(); ctx.restore();
+    if (p.out && p.raise > 0) { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(p.x, p.y - 0.9, 0.18, 0, 7); ctx.fill(); }
+    ctx.globalAlpha = 1; }
+  for (const b of pb.balls) { ctx.fillStyle = PAINT[b.team]; ctx.beginPath(); ctx.arc(b.x, b.y, 0.11, 0, 7); ctx.fill(); }
+}
+function drawPBHUD() {
+  if (pb.st !== 'play' || Math.hypot(actor().x - PB.cx, actor().y - PB.cy) > 160) return;
+  const act = pbActors(), nb = act.filter(q => q.team === 'blue').length, nr = act.filter(q => q.team === 'red').length;
+  const s = `PAINTBALL  🔵 ${nb}  :  ${nr} 🔴   ${Math.ceil(pb.t)} s${pb.youIn ? '   twoje trafienia: ' + pb.hits : ''}`;
+  ctx.font = '16px "Russo One", sans-serif'; ctx.textAlign = 'center'; const w = ctx.measureText(s).width + 24;
+  ctx.fillStyle = 'rgba(10,10,14,.75)'; ctx.fillRect(W / 2 - w / 2, 70, w, 30); ctx.fillStyle = '#fff'; ctx.fillText(s, W / 2, 91);
+}
 const KART = {cx: -700, cy: 62, laps: 3, every: 300, grid: 6};
 { const C = [[-62, -18], [-30, -26], [10, -27], [48, -26], [66, -12], [64, 8], [44, 18], [22, 10], [4, 22], [-18, 28], [-46, 26], [-64, 10]];
   let p = C.map(([x, y]) => [KART.cx + x, KART.cy + y]);
@@ -5644,5 +5778,5 @@ function drawFishHUD() {                             // screen space: the reelin
   ctx.fillStyle = '#ffcf1a'; ctx.fillRect(x, y + 14, w * Math.max(0, F.t / 7), 3);
 }
 
-window.__game = {startMission, booths, getMission: () => mission, riders, PLACE, boost, AIR, PSHAPE, airShop, openAirShop, takePlane, BP, rampAt, KART, kartRace, startKartRace, kNearest, LAKE, fishing, FISH, drawFishPic, onJetty, openFishShop, sfx, playSfx, mg, openMG, MGAMES, mgInp, call, offerCall, answerCall, dealer, buyCar, homeSpots, superC, sellHot, get buildings() { return buildings; }, streetOf, pkgs, RAMPS, ramp, blocks, copShots, NAMED, SET, openBig, openMenu, get pin() { return pin; }, set pin(v) { pin = v; }, get bigOn() { return bigOn; }, get menuOpen() { return menuOpen; }, onCarKill, startRamp, set wanted(v) { wanted = v; }, gunShop, buyArm, shootArm, bullets, cycleArm, get shotKey() { return shotKey; }, set shotKey(v) { shotKey = v; }, shopAction, riders, streetLabels: () => streetLabels, haunt, monsters, awaken, KINDS, spawnBonus, explode, get bonusVeh() { return bonusVeh; }, get jets() { return jets; }, makeCar, joy, drunks, get clock() { return clock; }, set clock(v) { clock = v; }, isNight, locals, balls, get zombie() { return zombie; }, cars, npcs, posts, pickups, police, addWanted, get wanted() { return wanted; }, damage, booths, prog, get mission() { return mission; }, startMission, PLACE, wrecks, get yard() { return yard; }, ped, player, keys, cam, respawn, toggleVehicle, G, get __labels() { return labels; }, K, CAR_COLORS, darkness, actor, fx, shells, nearestEnterable, missionTarget, drawGround3D, get P() { return P; }, get W() { return W; }, get H() { return H; }, get G3() { return G3; }, set G3(v) { G3 = v; }, get roads() { return roads; }, get pitches() { return pitches; }, TREE_DARK, TREE_LIGHT, get dt3() { return lastDt; }, ewa, get areas() { return areas; }, surfaceAt, collideCircle};
+window.__game = {PB, pb, startMission, booths, getMission: () => mission, riders, PLACE, boost, AIR, PSHAPE, airShop, openAirShop, takePlane, BP, rampAt, KART, kartRace, startKartRace, kNearest, LAKE, fishing, FISH, drawFishPic, onJetty, openFishShop, sfx, playSfx, mg, openMG, MGAMES, mgInp, call, offerCall, answerCall, dealer, buyCar, homeSpots, superC, sellHot, get buildings() { return buildings; }, streetOf, pkgs, RAMPS, ramp, blocks, copShots, NAMED, SET, openBig, openMenu, get pin() { return pin; }, set pin(v) { pin = v; }, get bigOn() { return bigOn; }, get menuOpen() { return menuOpen; }, onCarKill, startRamp, set wanted(v) { wanted = v; }, gunShop, buyArm, shootArm, bullets, cycleArm, get shotKey() { return shotKey; }, set shotKey(v) { shotKey = v; }, shopAction, riders, streetLabels: () => streetLabels, haunt, monsters, awaken, KINDS, spawnBonus, explode, get bonusVeh() { return bonusVeh; }, get jets() { return jets; }, makeCar, joy, drunks, get clock() { return clock; }, set clock(v) { clock = v; }, isNight, locals, balls, get zombie() { return zombie; }, cars, npcs, posts, pickups, police, addWanted, get wanted() { return wanted; }, damage, booths, prog, get mission() { return mission; }, startMission, PLACE, wrecks, get yard() { return yard; }, ped, player, keys, cam, respawn, toggleVehicle, G, get __labels() { return labels; }, K, CAR_COLORS, darkness, actor, fx, shells, nearestEnterable, missionTarget, drawGround3D, get P() { return P; }, get W() { return W; }, get H() { return H; }, get G3() { return G3; }, set G3(v) { G3 = v; }, get roads() { return roads; }, get pitches() { return pitches; }, TREE_DARK, TREE_LIGHT, get dt3() { return lastDt; }, ewa, get areas() { return areas; }, surfaceAt, collideCircle};
 }
