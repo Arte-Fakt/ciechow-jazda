@@ -232,6 +232,10 @@ Każdy push na gałąź `main` automatycznie publikuje katalog `game/` na GitHub
 - Co jakiś czas ktoś kupuje auto i odjeżdża, a na plac przyjeżdża nowy towar.
 - Nowe pojazdy: Wyścigówka i Motor.
 
+## 0.59 – czołg u Franka
+
+- W komisie u Franka czołg za 5 000 000 pkt. Kupiony zostaje w zapisie gry – potem „Wyprowadź czołg”, Franek podstawia go na ulicę (zawsze tylko jeden).
+
 ## 0.58 – przebieralnia
 
 - Dwie przebieralnie (przy Dino i przy świetlicy, różowa budka z wieszakiem, E).

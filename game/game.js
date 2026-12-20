@@ -3546,6 +3546,13 @@ function renderDealer() {
     r.innerHTML = '<div><b style="color:#ffcf1a"></b><small>Auto, które „znalazłeś” we wsi. Komis odkupi je od ręki.</small></div>'; r.querySelector('b').textContent = 'Sprzedaj: ' + superC.car.offer.name;
     const bt = document.createElement('button'); bt.textContent = 'Sprzedaj · +' + fmt(HOT_PRICE); bt.onclick = sellHot; r.append(bt); el.append(r); }
   else if (superC.car?.taken) { const r = document.createElement('div'); r.className = 'srow'; r.innerHTML = '<small>Masz „znalezione” super auto? Zaparkuj je przy komisie, a odkupimy je.</small>'; el.append(r); }
+  { const r = document.createElement('div'); r.className = 'srow';                // the tank: too big for the lot, delivered onto the street
+    r.innerHTML = '<div><b style="color:#9fd36a">Czołg · z demobilu</b><small></small></div>';
+    r.querySelector('small').textContent = 'Pancerny, burzy budynki, strzela z działa (Spacja). Do ' + Math.round(KINDS.tank.top * 3.6) + ' km/h.' + (prog.tank ? ' Twój – Franek podstawi go na ulicę.' : '');
+    const bt = document.createElement('button');
+    if (prog.tank) { bt.textContent = 'Wyprowadź czołg'; bt.onclick = takeTank; }
+    else { bt.textContent = 'Kup · ' + fmt(TANK_PRICE); bt.disabled = prog.score < TANK_PRICE; bt.onclick = () => { if (prog.score < TANK_PRICE || !spend(TANK_PRICE)) return; prog.tank = 1; saveProgress(); banner('KUPIONE!', 'Czołg jest twój. Franek nie pyta, ty nie mówisz.', 3.5, '#9fd36a'); takeTank(); }; }
+    r.append(bt); el.append(r); }
   const list = dealer.spots.filter(s => s.car && s.car.forSale && !s.car.dead);
   if (!list.length) { const r = document.createElement('div'); r.className = 'srow'; r.innerHTML = '<small>Plac pusty – nowe auta zaraz przyjadą.</small>'; el.append(r); }
   for (const s of list) { const c = s.car, k = KINDS[c.kind], r = document.createElement('div'); r.className = 'srow';
@@ -3553,6 +3560,13 @@ function renderDealer() {
     l.querySelector('small').textContent = (k.desc || k.name) + ' · do ' + (k.kmh || Math.round(k.top * 3.6 * (1 + 0.09 * (c.tune?.eng | 0)))) + ' km/h';
     const bt = document.createElement('button'); bt.textContent = 'Kup · ' + fmt(c.forSale); bt.disabled = prog.score < c.forSale; bt.onclick = () => buyCar(s);
     r.append(l, bt); el.append(r); }
+}
+const TANK_PRICE = 5000000;
+function takeTank() {
+  for (let i = cars.length - 1; i >= 0; i--) { const c = cars[i]; if (c.ownTank && !(player.mode === 'car' && c === player.car)) { cars.splice(i, 1); if (player.last === c) player.last = null; } }
+  const rp = nearestRoadPoint(dealer.lot.x, dealer.lot.y), c = makeCar(rp.x, rp.y, rp.h, 3, 'tank'); c.ownTank = true; cars.push(c);
+  closeDealer(); Object.assign(player, {car: c, last: c, mode: 'car'}); setMode();
+  hint('Czołg: gaz – jazda, Spacja – strzał z działa', 3);
 }
 function buyCar(s) {
   const c = s.car; if (!c || !c.forSale || prog.score < c.forSale) return;
@@ -5085,7 +5099,7 @@ function toggle3D(force) {
   if (!on) { if (r3mod) r3mod.off(); document.body.classList.remove('r3'); return; }
   if (!P) return;
   hint('Ładuję 3D…', 2);
-  import('./game3d.js?v=0.58').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
+  import('./game3d.js?v=0.59').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
     .catch(e => { console.error(e); SET.r3d = false; saveSet(); updateBtn3D(); hint('Twoje urządzenie nie obsługuje 3D', 3); });
 }
 function updateBtn3D() { const b = $('btn3d'); if (b) b.textContent = SET.r3d ? '🧊 TRYB 3D: WŁ.' : '🧊 TRYB 3D (TEST): WYŁ.'; }
