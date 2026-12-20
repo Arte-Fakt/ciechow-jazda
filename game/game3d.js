@@ -579,11 +579,26 @@ function personMesh(p) {
   inner.add(l1, l2, t, a1, a2, h, hr);
   if (p.cross) { const cr = new THREE.Mesh(box(0.04, 0.4, 0.04), mat('#e8c04a')); cr.position.set(0.3, 1.2, 0); inner.add(cr); }
   if (p.bag) { const bg = new THREE.Mesh(box(0.14, 0.34, 0.34), mat(p.bag)); bg.position.set(-0.22, 1.15, 0); inner.add(bg); }
+  if (p.shoes) for (const l of [l1, l2]) { const sh = new THREE.Mesh(box(0.26, 0.09, 0.16), mat(p.shoes)); sh.position.set(0.05, -0.76, 0); l.add(sh); }
+  if (p.belt) { const b = new THREE.Mesh(box(0.28, 0.07, 0.48), mat('#151515')); b.position.set(0, 0.95, 0); b.scale.set((p.bw || 1) * 0.92, 1, p.bw || 1); inner.add(b); const bk = new THREE.Mesh(box(0.04, 0.09, 0.1), mat('#e8c04a')); bk.position.set(0.13 * (p.bw || 1), 0.95, 0); inner.add(bk); }
+  if (p.tie) { const t2 = new THREE.Mesh(box(0.03, 0.34, 0.07), mat('#c81e1e')); t2.position.set(0.14, 1.22, 0); inner.add(t2); }
+  if (p.stripes) for (const z of [-1, 1]) { const st = new THREE.Mesh(box(0.27, 0.6, 0.02), mat(p.stripes === true ? '#ffffff' : p.stripes)); st.position.set(0, 1.12, z * 0.235 * (p.bw || 1)); inner.add(st); }
+  if (p.beard) { const bd = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), mat('#f4f4f4')); bd.position.set(0.1, 1.5, 0); bd.scale.set(0.8, 1.1, 1); inner.add(bd); }
+  if (p.nose) { const n = p.nose === 'carrot' ? new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.2, 8), mat('#ff8a1a')) : new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), mat('#ff2020', true));
+    if (p.nose === 'carrot') n.rotation.z = -Math.PI / 2; n.position.set(0.17, 1.6, 0); inner.add(n); }
+  if (p.hat === 'santa' || p.hat === 'elf') { const c = mat(p.hat === 'santa' ? '#c81e1e' : '#2f9a3a'), hat = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.42, 10), c); hat.position.set(-0.05, 1.9, 0); hat.rotation.z = 0.4; inner.add(hat);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.045, 6, 14), mat('#ffffff')); rim.rotation.x = Math.PI / 2; rim.position.set(0, 1.72, 0); inner.add(rim);
+    const pom = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), mat(p.hat === 'santa' ? '#ffffff' : '#e8c04a')); pom.position.set(-0.15, 2.08, 0); inner.add(pom); }
+  if (p.hat === 'top') { const hb = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.3, 12), mat('#151515')); hb.position.set(0, 1.86, 0); const br = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.03, 14), mat('#151515')); br.position.set(0, 1.72, 0);
+    const bd = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.135, 0.06, 12), mat('#c81e1e')); bd.position.set(0, 1.76, 0); inner.add(hb, br, bd); }
+  if (p.hat === 'fire') { const hm = new THREE.Mesh(new THREE.SphereGeometry(0.19, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat('#e8d020')); hm.position.set(0, 1.66, 0); inner.add(hm); }
+  if (p.hat === 'antlers') for (const z of [-1, 1]) { const a = new THREE.Mesh(box(0.04, 0.3, 0.04), mat('#6b4a2a')); a.position.set(-0.02, 1.85, z * 0.12); a.rotation.x = z * 0.5; inner.add(a);
+    const b = new THREE.Mesh(box(0.04, 0.14, 0.04), mat('#6b4a2a')); b.position.set(0.04, 1.9, z * 0.18); b.rotation.z = -0.6; inner.add(b); }
   if (g.XMAS && g.monsters && g.monsters.includes(p)) {          // Santa hat for the haunted-house monsters
     const red = mat('#d81e1e'), wh = mat('#ffffff'), hat = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.42, 10), red); hat.position.set(-0.04, 1.92, 0); hat.rotation.z = 0.35;
     const rim = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.055, 6, 14), wh); rim.rotation.x = Math.PI / 2; rim.position.set(0, 1.74, 0);
     const pom = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), wh); pom.position.set(-0.12, 2.1, 0); inner.add(hat, rim, pom); }
-  grp.userData = {l1, l2, a1, a2, inner};
+  grp.userData = {l1, l2, a1, a2, inner, lookV: p.lookV};
   return grp;
 }
 const RIDE = {bike: {hip: 0.98}, moto: {hip: 0.9}, kart: {hip: 0.45}, ultrabee: {hip: 1.02}, quad: {hip: 0.9}, escoot: {stand: true, deck: 0.21}, kukirin: {stand: true, deck: 0.21}, scooter: {stand: true, deck: 0.21}};
@@ -713,7 +728,8 @@ function updatePeople(a) {
   updateFishing();
   const seen = new Set();
   const show = (p, S, seat) => { if (Math.abs(p.x - a.x) > 140 || Math.abs(p.y - a.y) > 140) return;
-    let m = people.get(p); if (!m) { m = personMesh(p); people.set(p, m); scene.add(m); } seen.add(p); placePerson(m, p, S, seat); };
+    let m = people.get(p); if (m && m.userData.lookV !== p.lookV) { scene.remove(m); people.delete(p); m = null; }
+    if (!m) { m = personMesh(p); people.set(p, m); scene.add(m); } seen.add(p); placePerson(m, p, S, seat); };
   for (const n of g.npcs) if (!n.inside) show(n, 1.7);
   for (const n of g.locals) if (!n.gone) show(n, n.S || 1.7);
   for (const r of g.riders) if (!r.gone) { show(r, 1.7, r.down > 0 ? 0 : RIDE[r.kind === 'scooter' ? 'escoot' : 'bike']);

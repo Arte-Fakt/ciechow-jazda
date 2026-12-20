@@ -232,6 +232,12 @@ Każdy push na gałąź `main` automatycznie publikuje katalog `game/` na GitHub
 - Co jakiś czas ktoś kupuje auto i odjeżdża, a na plac przyjeżdża nowy towar.
 - Nowe pojazdy: Wyścigówka i Motor.
 
+## 0.58 – przebieralnia
+
+- Dwie przebieralnie (przy Dino i przy świetlicy, różowa budka z wieszakiem, E).
+- Stroje: Święty Mikołaj (czapka, broda, pas), elf, renifer Rudolf (rogi, czerwony nos), bałwan (cylinder, marchewka), garnitur, dres z paskami, strażak. Kupujesz raz, zakładasz kiedy chcesz.
+- Dowolny kolor koszulki i spodni, buty (3000 pkt) w dowolnym kolorze albo boso. Widać w 2D i 3D, zapisuje się w grze.
+
 ## 0.57 – lądowanie śmigłowcem, jeden samolot
 
 - Śmigłowiec: Q – w górę, F – w dół. Można wylądować na płaskim terenie (na budynku się nie da). Za szybkie przyziemienie = twarde lądowanie.

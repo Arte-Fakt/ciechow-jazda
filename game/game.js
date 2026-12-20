@@ -595,7 +595,7 @@ function step(dt) {
   for (const n of npcs) stepNpc(n, dt);
   stepLocals(dt); stepRiders(dt);
   if (player.mode === 'foot') stepPed(dt);
-  if (running) { stepMissions(dt); stepPolice(dt); stepShop(); stepPickups(dt); stepDayNight(dt); stepBonus(dt); stepHaunt(dt); stepGunShop(); stepDealer(dt); stepFishing(dt); stepBurning(dt); stepKarting(dt); stepPaintball(dt); stepNuke(dt); stepBoost(dt); stepAirport(dt); stepHomes(dt); stepCall(dt); stepMGWorld(); }
+  if (running) { stepMissions(dt); stepPolice(dt); stepShop(); stepPickups(dt); stepDayNight(dt); stepBonus(dt); stepHaunt(dt); stepGunShop(); stepDealer(dt); stepFishing(dt); stepBurning(dt); stepKarting(dt); stepPaintball(dt); stepNuke(dt); stepWear(); stepBoost(dt); stepAirport(dt); stepHomes(dt); stepCall(dt); stepMGWorld(); }
   stepArms(dt); stepEwa(dt);
   if (running) { stepLife(dt); stepStats(dt); stepPackages(); stepRamps(dt); stepBlocks(dt); stepVillagers(dt); stepPin(); }
 }
@@ -1261,6 +1261,7 @@ function doorSpot(c) {
 function toggleVehicle() {
   if (!running) return;
   if (player.mode === 'foot' && nearAirShop()) { airShop.open ? closeAirShop() : openAirShop(); return; }
+  if (player.mode === 'foot' && nearWear()) { wear.open ? closeWear() : openWear(); return; }
   if (fishAction()) return;
   if (player.mode === 'foot' && nearGunShop()) { gunShop.open ? closeGunShop() : openGunShop(); return; }
   if (player.mode === 'foot' && nearMG()) { openMG(nearMG().k); return; }
@@ -4702,6 +4703,7 @@ function drawPerson(p, S) {
   ctx.fillStyle = p.pants;
   ctx.beginPath(); ctx.roundRect(-0.07 + leg, -0.17, 0.2, 0.11, 0.05); ctx.fill();
   ctx.beginPath(); ctx.roundRect(-0.07 - leg, 0.06, 0.2, 0.11, 0.05); ctx.fill();
+  if (p.shoes) { ctx.fillStyle = p.shoes; ctx.beginPath(); ctx.ellipse(0.14 + leg, -0.115, 0.075, 0.055, 0, 0, 7); ctx.fill(); ctx.beginPath(); ctx.ellipse(0.14 - leg, 0.115, 0.075, 0.055, 0, 0, 7); ctx.fill(); }
   ctx.fillStyle = skin;
   if (p.zombie) {                                      // arms stretched forward, wobbling
     ctx.strokeStyle = p.shirt; ctx.lineWidth = 0.09; ctx.lineCap = 'round';
@@ -4724,12 +4726,14 @@ function drawPerson(p, S) {
     ctx.fillStyle = '#6b4a1f'; ctx.fillRect(0.2, -0.025, 0.36, 0.05); ctx.fillRect(0.42, -0.11, 0.05, 0.22);
     ctx.fillStyle = '#e8c04a'; ctx.fillRect(0.21, -0.015, 0.34, 0.03); ctx.fillRect(0.43, -0.1, 0.03, 0.2);
   }
+  if (p === ped) drawOutfitTop(p);
   if (p.folder) { ctx.fillStyle = '#2c5fa8'; ctx.save(); ctx.rotate(0.3); ctx.fillRect(0.05, 0.12, 0.16, 0.2); ctx.restore(); }
   if (p.zombie) { ctx.fillStyle = '#4a3d55'; for (let k = 0; k < 4; k++) { ctx.beginPath(); ctx.arc(-0.1 + k * 0.06, (k % 2 ? 1 : -1) * 0.2, 0.035, 0, 7); ctx.fill(); } }
   ctx.fillStyle = p.hair; ctx.beginPath(); ctx.arc(0.01, 0, 0.11, 0, 7); ctx.fill();
   if (p.cross) { ctx.fillStyle = skin; ctx.beginPath(); ctx.arc(0.025, 0, 0.075, 0, 7); ctx.fill(); }   // bald patch
   if (p.zombie) { ctx.strokeStyle = p.hair; ctx.lineWidth = 0.025; for (let k = 0; k < 7; k++) { const a = k * 0.9; ctx.beginPath(); ctx.moveTo(Math.cos(a) * 0.08, Math.sin(a) * 0.08); ctx.lineTo(Math.cos(a) * 0.16, Math.sin(a) * 0.16); ctx.stroke(); } }
   ctx.fillStyle = skin; ctx.beginPath(); ctx.arc(0.07, 0, 0.05, 0, 7); ctx.fill();
+  if (p === ped) drawOutfitHead(p);
   ctx.restore();
 }
 const TREE_DARK = ['#2f5a26', '#355f2a', '#3b6a2c', '#466f2a'], TREE_LIGHT = ['#4f8a3a', '#57923f', '#63a043', '#78a83f'];
@@ -4782,7 +4786,7 @@ function draw2D() {
   ctx.fillStyle = 'rgba(0,0,0,.32)';
   if (GROUND !== 2) for (const c of vc) { const k = K(c); if (k.fly) continue; ctx.save(); ctx.translate(c.x + 0.55 + (c.z || 0) * 0.8, c.y + 0.7 + (c.z || 0) * 1.1); ctx.rotate(c.h); ctx.beginPath(); ctx.roundRect(-k.L / 2, -k.W / 2, k.L, k.W, 0.5); ctx.fill(); ctx.restore(); }
   const vb = buildings.filter(b => vis(b.bb));
-  drawDecals(vis); drawDealerGround(vis); drawLakeGround(vis); drawKartGround(vis); drawBikeParkGround(vis); drawAirGround(vis); drawPBGround(vis); drawCredits(vis);
+  drawDecals(vis); drawDealerGround(vis); drawLakeGround(vis); drawKartGround(vis); drawBikeParkGround(vis); drawAirGround(vis); drawPBGround(vis); drawCredits(vis); drawWearSpots(visP);
   ctx.fillStyle = 'rgba(0,0,0,.3)'; for (const b of vb) if (!b.destroyed) ctx.fill(b.shadow);
   ctx.fillStyle = 'rgba(0,0,0,.24)';                                             // tree shadows
   for (const p of vp) if (p.tree) { ctx.beginPath(); ctx.arc(p.x + p.R * 0.45, p.y + p.R * 0.55, p.R * 0.95, 0, 7); ctx.fill(); }
@@ -4897,6 +4901,7 @@ function updateHud(dt) {
   if ((hintTimer -= dt) > 0) h = hintMsg;
   else if (running && player.mode === 'foot' && ped.down <= 0 && nearHut() && !fishShop.open) h = (isTouch ? 'Dotknij AKCJA' : 'E') + ' – przystań wędkarska';
   else if (running && player.mode === 'foot' && ped.down <= 0 && nearAirShop() && !airShop.open) h = (isTouch ? 'Dotknij WEJDŹ' : 'E') + ' – salon samolotów';
+  else if (running && player.mode === 'foot' && ped.down <= 0 && nearWear() && !wear.open) h = (isTouch ? 'Dotknij WEJDŹ' : 'E') + ' – przebieralnia (stroje, kolory, buty)';
   else if (running && player.mode === 'foot' && nearSpin() && !fishing.st) h = prog.spin ? (isTouch ? 'Dotknij AKCJA' : 'E') + ' – rzuć przynętę (spinning)' : 'Stanowisko spinningowe – wędkę weź w przystani';
   else if (running && player.mode === 'foot' && ped.down <= 0 && prog.rod && !fishing.st && (LAKE.n(ped.x, ped.y) < 1.6 || onJetty(ped.x, ped.y)) && castSpot()) h = (isTouch ? 'Dotknij AKCJA' : 'E') + ' – zarzuć wędkę';
   else if (running && player.mode === 'foot' && ped.down <= 0) { const c = nearestEnterable();
@@ -4987,6 +4992,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Escape' && dealer.open) closeDealer();
   if (e.code === 'Escape' && fishShop.open) closeFishShop();
   if (e.code === 'Escape' && airShop.open) closeAirShop();
+  if (e.code === 'Escape' && wear.open) closeWear();
   if ((e.code === 'ControlLeft' || e.code === 'ControlRight' || e.code === 'KeyX') && running) { pressShot(); e.preventDefault(); }
   if (e.code === 'KeyQ') cycleArm();
   if (e.code === 'KeyL') toggleHolster();
@@ -5079,7 +5085,7 @@ function toggle3D(force) {
   if (!on) { if (r3mod) r3mod.off(); document.body.classList.remove('r3'); return; }
   if (!P) return;
   hint('Ładuję 3D…', 2);
-  import('./game3d.js?v=0.57').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
+  import('./game3d.js?v=0.58').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
     .catch(e => { console.error(e); SET.r3d = false; saveSet(); updateBtn3D(); hint('Twoje urządzenie nie obsługuje 3D', 3); });
 }
 function updateBtn3D() { const b = $('btn3d'); if (b) b.textContent = SET.r3d ? '🧊 TRYB 3D: WŁ.' : '🧊 TRYB 3D (TEST): WYŁ.'; }
@@ -5105,7 +5111,7 @@ function boot(saved) {
     const p = startPoint();
     cars.push(makeCar(p.x, p.y, p.h, 0));
     placeParkedCars(10, p.x, p.y);
-    placeProps(); placeFurniture(); clearPostsUnderCars(); placePickups(); setupLocals(); setupHaunt(); setupGunShop(); setupDealer(); setupKarting(); setupAirport(); setupPaintball(); setupStreetLabels();
+    placeProps(); placeFurniture(); clearPostsUnderCars(); placePickups(); setupLocals(); setupHaunt(); setupGunShop(); setupDealer(); setupKarting(); setupAirport(); setupPaintball(); wearSpots(); applyLook(); setupStreetLabels();
     player.car = player.last = cars[0];
     if (prog.myCar) { const m = prog.myCar, c0 = cars[0]; if (KINDS[m.kind] && !KINDS[m.kind].bonus) c0.kind = m.kind; c0.color = m.color | 0; c0.tune = {...(m.tune || {})}; refreshSprite(c0); }
     if (prog.pos && !(saved?.v === 3)) { const q = prog.pos; [cars[0].x, cars[0].y, cars[0].h] = q.car; [ped.x, ped.y, ped.h] = q.ped; player.mode = q.mode === 'foot' ? 'foot' : 'car'; }
@@ -5519,6 +5525,92 @@ function drawPBHUD() {
   ctx.font = '16px "Russo One", sans-serif'; ctx.textAlign = 'center'; const w = ctx.measureText(s).width + 24;
   ctx.fillStyle = 'rgba(10,10,14,.75)'; ctx.fillRect(W / 2 - w / 2, 70, w, 30); ctx.fillStyle = '#fff'; ctx.fillText(s, W / 2, 91);
 }
+// ---------------------------------------------------------------- the dressing room: costumes, clothes colours and shoes
+const OUTFITS = [
+  {id: 'mikolaj', name: 'Święty Mikołaj', price: 20000, shirt: '#c81e1e', pants: '#c81e1e', shoes: '#151515', hat: 'santa', beard: true, belt: true, bw: 1.25},
+  {id: 'elf', name: 'Elf', price: 10000, shirt: '#2f9a3a', pants: '#c81e1e', shoes: '#2f9a3a', hat: 'elf', belt: true},
+  {id: 'renifer', name: 'Renifer Rudolf', price: 12000, shirt: '#7a5232', pants: '#5a3a22', shoes: '#2a1a10', hat: 'antlers', nose: true},
+  {id: 'balwan', name: 'Bałwan', price: 12000, shirt: '#f4f4f4', pants: '#f4f4f4', shoes: '#222', hat: 'top', nose: 'carrot', bw: 1.3},
+  {id: 'garnitur', name: 'Garnitur', price: 8000, shirt: '#1d1f24', pants: '#1d1f24', shoes: '#111', tie: true},
+  {id: 'dres', name: 'Dres z paskami', price: 5000, shirt: '#2a2a8a', pants: '#2a2a8a', shoes: '#f4f4f4', stripes: true},
+  {id: 'strazak', name: 'Strażak', price: 9000, shirt: '#2b2f3a', pants: '#2b2f3a', shoes: '#111', hat: 'fire', stripes: '#e8d020'},
+];
+const WEAR_COL = ['#e0322a', '#2f6fd6', '#f2c230', '#2f8f4e', '#eeeeea', '#e46f1f', '#7b3fa0', '#1fa3a3', '#d65aa0', '#555', '#111', '#2b3a55', '#7a5232', '#c9b48a'];
+const SHOES_PRICE = 3000;
+const wear = {open: false, spots: null};
+function wearSpots() {
+  if (wear.spots) return wear.spots;
+  wear.spots = [PLACE.dino, PLACE.swietlica].filter(Boolean).map((p, i) => {      // beside the road, on whichever side is free
+    const r = nearestRoadPoint(p.x, p.y), nx = -Math.sin(r.h), ny = Math.cos(r.h), off = r.s.r.w / 2 + 3;
+    let best = null; for (const sd of [1, -1]) for (const d of [0, 6, -6, 12]) { const x = r.x + nx * off * sd + Math.cos(r.h) * d, y = r.y + ny * off * sd + Math.sin(r.h) * d;
+      if (!best && !collideCircle(x, y, 1.6) && surfaceAt(x, y) !== 'paved') best = {x, y}; }
+    best ??= {x: r.x + nx * off, y: r.y + ny * off}; return {...best, lb: i ? 'przy świetlicy' : 'przy Dino'}; });
+  for (const s of wear.spots) labels.push({x: s.x, y: s.y - 3, text: 'Przebieralnia', k: 'wear', color: '#ff8ad8'});
+  return wear.spots;
+}
+const nearWear = () => player.mode === 'foot' && !(ped.down > 0) && wearSpots().some(s => Math.hypot(ped.x - s.x, ped.y - s.y) < 3);
+function applyLook() {
+  const L = prog.look ??= {shirt: '#e0322a', pants: '#2b3a55', shoes: null, outfit: null};
+  const o = OUTFITS.find(q => q.id === L.outfit);
+  for (const k of ['hat', 'beard', 'belt', 'nose', 'tie', 'stripes', 'bw']) delete ped[k];
+  Object.assign(ped, {shirt: L.shirt, pants: L.pants, shoes: L.shoes || null});
+  if (o) Object.assign(ped, {shirt: o.shirt, pants: o.pants, shoes: o.shoes, hat: o.hat, beard: o.beard, belt: o.belt, nose: o.nose, tie: o.tie, stripes: o.stripes, bw: o.bw});
+  ped.lookV = (ped.lookV || 0) + 1;
+}
+function openWear() { unlockMouse(); wear.open = true; renderWear(); $('shop').hidden = false; beep(720, 0.1); }
+function closeWear() { wear.open = false; $('shop').hidden = true; }
+function renderWear() {
+  const el = $('shop'), L = prog.look ??= {shirt: '#e0322a', pants: '#2b3a55', shoes: null, outfit: null}; prog.outfits ??= []; el.innerHTML = '';
+  const hd = document.createElement('div'); hd.className = 'shead';
+  hd.innerHTML = '<b style="color:#ff8ad8">PRZEBIERALNIA</b><span></span><button class="sx" aria-label="Wyjdź">Wyjdź ✕</button>';
+  hd.querySelector('span').textContent = 'Masz ' + fmt(prog.score) + ' pkt'; hd.querySelector('.sx').onclick = closeWear; el.append(hd);
+  const sec = t => { const r = document.createElement('div'); r.className = 'srow'; r.innerHTML = '<small></small>'; r.querySelector('small').textContent = t; el.append(r); };
+  const set = f => { f(); applyLook(); saveProgress(); renderWear(); beep(900, 0.06); };
+  sec('Stroje (kupujesz raz, zakładasz kiedy chcesz):');
+  for (const o of [{id: null, name: 'Moje ciuchy (kolory poniżej)', price: 0}, ...OUTFITS]) { const own = !o.id || prog.outfits.includes(o.id), on = L.outfit === o.id;
+    const r = document.createElement('div'); r.className = 'srow'; const l = document.createElement('div'); l.innerHTML = '<b></b>'; l.querySelector('b').textContent = o.name + (on ? ' ✓' : '');
+    if (o.shirt) { const sw = document.createElement('span'); sw.style.cssText = `display:inline-block;width:14px;height:14px;border-radius:3px;margin-left:8px;vertical-align:middle;background:linear-gradient(90deg,${o.shirt} 50%,${o.pants} 50%)`; l.querySelector('b').after(sw); }
+    const bt = document.createElement('button');
+    if (on) { bt.textContent = 'Założone'; bt.disabled = true; }
+    else if (own) { bt.textContent = 'Załóż'; bt.onclick = () => set(() => { L.outfit = o.id; }); }
+    else { bt.textContent = fmt(o.price) + ' pkt'; bt.disabled = prog.score < o.price; bt.onclick = () => { if (!spend(o.price)) return; prog.outfits.push(o.id); set(() => { L.outfit = o.id; }); banner('NOWY STRÓJ!', o.name + ' – wyglądasz świetnie!', 2.5, '#ff8ad8'); }; }
+    r.append(l, bt); el.append(r); }
+  const pal = (title, key, list, allowNone) => { sec(title); const r = document.createElement('div'); r.className = 'srow'; r.style.flexWrap = 'wrap'; r.style.gap = '6px';
+    if (allowNone) { const b = document.createElement('button'); b.textContent = 'boso'; b.style.cssText = 'padding:4px 8px'; b.onclick = () => set(() => { L[key] = null; L.outfit = null; }); r.append(b); }
+    for (const c of list) { const b = document.createElement('button'); b.setAttribute('aria-label', c); b.style.cssText = `width:30px;height:30px;padding:0;border-radius:6px;background:${c};border:${L[key] === c && !L.outfit ? '3px solid #fff' : '2px solid #000'}`;
+      b.onclick = () => set(() => { L[key] = c; L.outfit = null; }); r.append(b); }
+    el.append(r); };
+  pal('Kolor koszulki / kurtki:', 'shirt', WEAR_COL); pal('Kolor spodni:', 'pants', WEAR_COL);
+  if (prog.shoes) pal('Buty:', 'shoes', WEAR_COL, true);
+  else { const r = document.createElement('div'); r.className = 'srow'; r.innerHTML = '<div><b>Buty</b><small>potem wybierasz im dowolny kolor</small></div>'; const bt = document.createElement('button'); bt.textContent = fmt(SHOES_PRICE) + ' pkt'; bt.disabled = prog.score < SHOES_PRICE;
+    bt.onclick = () => { if (!spend(SHOES_PRICE)) return; prog.shoes = 1; set(() => { L.shoes = '#151515'; }); }; r.append(bt); el.append(r); }
+}
+function stepWear() { if (wear.open && !nearWear()) closeWear(); }
+function drawWearSpots(visP) {
+  for (const s of wearSpots()) { if (!visP(s.x, s.y)) continue;
+    ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fillRect(s.x - 1.1, s.y - 0.5, 2.6, 1.4);
+    ctx.fillStyle = '#7a4a8a'; ctx.fillRect(s.x - 1.3, s.y - 0.7, 2.6, 1.4); ctx.fillStyle = '#ff8ad8'; ctx.fillRect(s.x - 1.3, s.y - 0.7, 2.6, 0.3);
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 0.08; ctx.beginPath(); ctx.moveTo(s.x - 0.45, s.y + 0.35); ctx.lineTo(s.x, s.y - 0.05); ctx.lineTo(s.x + 0.45, s.y + 0.35); ctx.closePath(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(s.x, s.y - 0.2, 0.12, Math.PI, 0); ctx.stroke(); }
+}
+function drawOutfitTop(p) {                         // called inside drawPerson, in the person's rotated & scaled frame
+  if (p.stripes) { ctx.fillStyle = p.stripes === true ? '#fff' : p.stripes; ctx.fillRect(-0.12, -0.235, 0.24, 0.03); ctx.fillRect(-0.12, 0.205, 0.24, 0.03); }
+  if (p.belt) { ctx.fillStyle = '#151515'; ctx.fillRect(-0.03, -0.24 * (p.bw || 1), 0.06, 0.48 * (p.bw || 1)); ctx.fillStyle = '#e8c04a'; ctx.fillRect(-0.035, -0.04, 0.07, 0.08); }
+  if (p.tie) { ctx.fillStyle = '#c81e1e'; ctx.fillRect(0.08, -0.025, 0.07, 0.05); ctx.fillStyle = '#fff'; ctx.fillRect(0.06, -0.06, 0.04, 0.12); }
+}
+function drawOutfitHead(p) {
+  if (p.beard) { ctx.fillStyle = '#f4f4f4'; ctx.beginPath(); ctx.ellipse(0.1, 0, 0.09, 0.12, 0, 0, 7); ctx.fill(); }
+  const h = p.hat;
+  if (h === 'santa' || h === 'elf') { ctx.fillStyle = h === 'santa' ? '#c81e1e' : '#2f9a3a'; ctx.beginPath(); ctx.moveTo(0.02, -0.12); ctx.lineTo(-0.3, h === 'elf' ? 0.08 : 0.02); ctx.lineTo(0.02, 0.12); ctx.fill();
+    ctx.beginPath(); ctx.arc(0, 0, 0.11, 0, 7); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 0.04; ctx.beginPath(); ctx.arc(0, 0, 0.115, 0, 7); ctx.stroke();
+    ctx.fillStyle = h === 'santa' ? '#fff' : '#e8c04a'; ctx.beginPath(); ctx.arc(-0.3, h === 'elf' ? 0.08 : 0.02, 0.05, 0, 7); ctx.fill(); }
+  if (h === 'antlers') { ctx.strokeStyle = '#6b4a2a'; ctx.lineWidth = 0.04; ctx.lineCap = 'round';
+    for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(-0.02, s * 0.07); ctx.lineTo(-0.08, s * 0.28); ctx.moveTo(-0.05, s * 0.18); ctx.lineTo(0.04, s * 0.24); ctx.moveTo(-0.07, s * 0.24); ctx.lineTo(-0.18, s * 0.3); ctx.stroke(); } }
+  if (h === 'top') { ctx.fillStyle = '#151515'; ctx.beginPath(); ctx.arc(0, 0, 0.15, 0, 7); ctx.fill(); ctx.fillStyle = '#2a2a2a'; ctx.beginPath(); ctx.arc(0, 0, 0.1, 0, 7); ctx.fill(); ctx.fillStyle = '#c81e1e'; ctx.fillRect(-0.1, -0.015, 0.2, 0.03); }
+  if (h === 'fire') { ctx.fillStyle = '#e8d020'; ctx.beginPath(); ctx.ellipse(-0.02, 0, 0.15, 0.13, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#b89a10'; ctx.fillRect(-0.12, -0.015, 0.22, 0.03); }
+  if (p.nose === true) { ctx.fillStyle = '#ff2020'; ctx.beginPath(); ctx.arc(0.13, 0, 0.04, 0, 7); ctx.fill(); }
+  if (p.nose === 'carrot') { ctx.fillStyle = '#ff8a1a'; ctx.beginPath(); ctx.moveTo(0.1, -0.025); ctx.lineTo(0.24, 0); ctx.lineTo(0.1, 0.025); ctx.fill(); }
+}
 const KART = {cx: -700, cy: 62, laps: 3, every: 300, grid: 6};
 { const C = [[-62, -18], [-30, -26], [10, -27], [48, -26], [66, -12], [64, 8], [44, 18], [22, 10], [4, 22], [-18, 28], [-46, 26], [-64, 10]];
   let p = C.map(([x, y]) => [KART.cx + x, KART.cy + y]);
@@ -5913,5 +6005,5 @@ function drawFishHUD() {                             // screen space: the reelin
     banner('🎁 PREZENT OD TWÓRCÓW', '+1 000 000 pkt na zakupy. Wesołych Świąt!', 4, '#ffcf1a'); beep(880, 0.15); beep(1320, 0.2, 'sine', 0.05, 0.15); saveProgress(); };
   addEventListener('keydown', e => { if (e.key.length !== 1) return; typed = (typed + e.key.toLowerCase()).slice(-6); if (typed === 'milion') { typed = ''; gift(); } });
   document.getElementById('score')?.addEventListener('pointerdown', () => { const n = performance.now(); taps = n - tapT < 600 ? taps + 1 : 1; tapT = n; if (taps >= 7) { taps = 0; gift(); } }); }
-window.__game = {nuke, nukeS, XMAS, isXTree, XCOL, P, PB, pb, startMission, booths, getMission: () => mission, riders, PLACE, boost, AIR, PSHAPE, airShop, openAirShop, takePlane, BP, rampAt, KART, kartRace, startKartRace, kNearest, LAKE, fishing, FISH, drawFishPic, onJetty, openFishShop, sfx, playSfx, mg, openMG, MGAMES, mgInp, call, offerCall, answerCall, dealer, buyCar, homeSpots, superC, sellHot, get buildings() { return buildings; }, streetOf, pkgs, RAMPS, ramp, blocks, copShots, NAMED, SET, openBig, openMenu, get pin() { return pin; }, set pin(v) { pin = v; }, get bigOn() { return bigOn; }, get menuOpen() { return menuOpen; }, onCarKill, startRamp, set wanted(v) { wanted = v; }, gunShop, buyArm, shootArm, bullets, cycleArm, get shotKey() { return shotKey; }, set shotKey(v) { shotKey = v; }, shopAction, riders, streetLabels: () => streetLabels, haunt, monsters, awaken, KINDS, spawnBonus, explode, get bonusVeh() { return bonusVeh; }, get jets() { return jets; }, makeCar, joy, drunks, get clock() { return clock; }, set clock(v) { clock = v; }, isNight, locals, balls, get zombie() { return zombie; }, cars, npcs, posts, pickups, police, addWanted, get wanted() { return wanted; }, damage, booths, prog, get mission() { return mission; }, startMission, PLACE, wrecks, get yard() { return yard; }, ped, player, keys, cam, respawn, toggleVehicle, G, get __labels() { return labels; }, K, CAR_COLORS, darkness, actor, fx, shells, nearestEnterable, missionTarget, drawGround3D, get P() { return P; }, get W() { return W; }, get H() { return H; }, get G3() { return G3; }, set G3(v) { G3 = v; }, get roads() { return roads; }, get pitches() { return pitches; }, TREE_DARK, TREE_LIGHT, get dt3() { return lastDt; }, ewa, get areas() { return areas; }, surfaceAt, collideCircle};
+window.__game = {wear, openWear, applyLook, OUTFITS, nearWear, nuke, nukeS, XMAS, isXTree, XCOL, P, PB, pb, startMission, booths, getMission: () => mission, riders, PLACE, boost, AIR, PSHAPE, airShop, openAirShop, takePlane, BP, rampAt, KART, kartRace, startKartRace, kNearest, LAKE, fishing, FISH, drawFishPic, onJetty, openFishShop, sfx, playSfx, mg, openMG, MGAMES, mgInp, call, offerCall, answerCall, dealer, buyCar, homeSpots, superC, sellHot, get buildings() { return buildings; }, streetOf, pkgs, RAMPS, ramp, blocks, copShots, NAMED, SET, openBig, openMenu, get pin() { return pin; }, set pin(v) { pin = v; }, get bigOn() { return bigOn; }, get menuOpen() { return menuOpen; }, onCarKill, startRamp, set wanted(v) { wanted = v; }, gunShop, buyArm, shootArm, bullets, cycleArm, get shotKey() { return shotKey; }, set shotKey(v) { shotKey = v; }, shopAction, riders, streetLabels: () => streetLabels, haunt, monsters, awaken, KINDS, spawnBonus, explode, get bonusVeh() { return bonusVeh; }, get jets() { return jets; }, makeCar, joy, drunks, get clock() { return clock; }, set clock(v) { clock = v; }, isNight, locals, balls, get zombie() { return zombie; }, cars, npcs, posts, pickups, police, addWanted, get wanted() { return wanted; }, damage, booths, prog, get mission() { return mission; }, startMission, PLACE, wrecks, get yard() { return yard; }, ped, player, keys, cam, respawn, toggleVehicle, G, get __labels() { return labels; }, K, CAR_COLORS, darkness, actor, fx, shells, nearestEnterable, missionTarget, drawGround3D, get P() { return P; }, get W() { return W; }, get H() { return H; }, get G3() { return G3; }, set G3(v) { G3 = v; }, get roads() { return roads; }, get pitches() { return pitches; }, TREE_DARK, TREE_LIGHT, get dt3() { return lastDt; }, ewa, get areas() { return areas; }, surfaceAt, collideCircle};
 }
