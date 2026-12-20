@@ -232,6 +232,12 @@ Każdy push na gałąź `main` automatycznie publikuje katalog `game/` na GitHub
 - Co jakiś czas ktoś kupuje auto i odjeżdża, a na plac przyjeżdża nowy towar.
 - Nowe pojazdy: Wyścigówka i Motor.
 
+## 0.63 – czarny rynek
+
+- Głęboko w lesie (punkt najdalej od dróg) obozowisko z namiotem i ogniskiem – czarny rynek (E).
+- Landkreuzer P.1000 Ratte (15 000 000 pkt): 35 m, dwa działa 280 mm (Spacja), karabin (Ctrl/X), miażdży wszystko, przy przejechaniu kogoś – policja.
+- Wojskowy łazik z karabinem (400 000), RPG-7 (300 000, 6 rakiet), dynamit (200 000, 5 lasek, ogromny wybuch), kamizelka kuloodporna (250 000, połowa trafień od wojska).
+
 ## 0.62 – prezent na Boże Narodzenie
 
 - 25 grudnia (według daty na urządzeniu gracza) każdy dostaje raz 10 000 000 pkt z napisem „Wesołych Świąt!” od twórców. W inne dni nic.

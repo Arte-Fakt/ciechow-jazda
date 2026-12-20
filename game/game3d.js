@@ -477,6 +477,14 @@ function carMesh(c) {
       const f = wheel(0.42, 0.25); f.position.set(L * 0.32, 0.42, sd * Wd * 0.4); grp.add(f); grp.userData.wheels.push([f, 0.42]); }
     return grp;
   }
+  if (kind === 'ratte') {
+    const olive = smat('#4d5a32', {roughness: 0.8});
+    add(box(L, 4.2, Wd * 0.55), olive, 0, 3.4, 0); add(box(L * 0.35, 3, Wd * 0.5), olive, -L * 0.02, 7, 0); add(box(L * 0.14, 2.2, Wd * 0.3), olive, -L * 0.36, 6.2, 0);
+    for (const z of [-0.8, 0.8]) { const gun = add(new THREE.CylinderGeometry(0.35, 0.45, 16, 12), dark, L * 0.17 + 8, 7.4, z); gun.rotation.z = Math.PI / 2; }
+    for (const sd of [-1, 1]) for (const tr of [0.36, 0.13]) { add(box(L * 1.01, 2.8, 3), smat('#2a2a26', {roughness: 0.9}), 0, 1.4, sd * Wd * tr);
+      for (let i = 0; i < 8; i++) { const w = wheel(1.1, 3.1); w.position.set(-L * 0.42 + i * L * 0.12, 1.1, sd * Wd * tr); grp.add(w); grp.userData.wheels.push([w, 1.1]); } }
+    return grp;
+  }
   if (kind === 'tank' || kind === 'arty') {
     const olive = smat('#4d5a32', {roughness: 0.8});
     add(box(L, 0.9, Wd * 0.72), olive, 0, 0.95, 0); add(box(L * 0.5, 0.6, Wd * 0.6), olive, -L * 0.05, 1.7, 0);
@@ -499,7 +507,7 @@ function carMesh(c) {
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const w = wheel(r, 0.3); w.position.set(sx * L * 0.33, r, sz * (Wd / 2 - 0.15)); grp.add(w); grp.userData.wheels.push([w, r]); }
     grp.userData.rider = true; return grp;
   }
-  const P = PROFILES[kind] || PROFILES.car, r = P.r * (kind === 'monster' ? 1 : 1), yb = P.r * (kind === 'monster' ? 1.2 : 0.85);
+  const P = PROFILES[kind === 'milj' ? 'suv' : kind] || PROFILES.car, r = P.r * (kind === 'monster' ? 1 : 1), yb = P.r * (kind === 'monster' ? 1.2 : 0.85);
   const key = kind + L + Wd;
   let G2 = geoCache.get(key);
   if (!G2) {
@@ -612,6 +620,7 @@ function gunMesh(k) {
   if (k === 'pistol') { put(box(0.2, 0.05, 0.035), metal, 0.07, 0.03, 0); put(box(0.045, 0.11, 0.032), steel, 0, -0.03, 0, 0.25); }
   else if (k === 'shotgun') { put(box(0.3, 0.07, 0.045), wood, -0.12, -0.02, 0, 0.08); put(box(0.18, 0.07, 0.05), metal, 0.11, 0.01, 0); tube(0.017, 0.6, steel, 0.18, 0.03); put(box(0.18, 0.045, 0.05), wood, 0.36, -0.015, 0); put(box(0.03, 0.08, 0.03), metal, 0.07, -0.05, 0, 0.3); }
   else if (k === 'smg') { put(box(0.22, 0.04, 0.04), metal, -0.13, 0.01, 0); put(box(0.3, 0.08, 0.055), metal, 0.1, 0.01, 0); tube(0.014, 0.14, steel, 0.25, 0.02); put(box(0.04, 0.2, 0.035), steel, 0.14, -0.11, 0, -0.1); put(box(0.035, 0.09, 0.035), metal, 0.0, -0.06, 0, 0.3); }
+  else if (k === 'dynamite') { for (const z of [-0.04, 0, 0.04]) { const o = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.22, 8), mat('#c81e1e')); o.position.set(0.05, 0, z); G.add(o); } tube(0.004, 0.12, mat('#e8d090'), 0.05, 0.11); }
   else if (k === 'rod') { tube(0.03, 0.4, mat('#c9a46a'), -0.15, 0); put(new THREE.CylinderGeometry(0.06, 0.06, 0.05, 12), steel, 0.05, -0.07, 0); tube(0.016, 1.2, metal, 0.25, 0); tube(0.009, 1.2, mat('#2a2a30'), 1.45, 0); }
   else { tube(0.055, 0.5, mat('#3f4a30'), 0.0, 0.02); put(new THREE.CylinderGeometry(0.075, 0.075, 0.08, 12), steel, 0.12, -0.02, 0); put(box(0.2, 0.06, 0.05), metal, -0.12, -0.02, 0); put(box(0.035, 0.09, 0.035), metal, 0.05, -0.07, 0, 0.3); }
   G.traverse(o => { if (o.isMesh) o.castShadow = true; });
@@ -791,6 +800,9 @@ function render() {
   if (!foot && g.K(g.player.car).plane && view !== 2) { const c = g.player.car, L = g.K(c).L, up = (c.alt || 0) * g.AIR.alt;
     px = a.x - dx * (dist0(view) + L * 1.2); pz = a.y - dy * (dist0(view) + L * 1.2); py += L * 0.35 + up; ly += up + L * 0.1; lx = a.x + dx * L; lz = a.y + dy * L; }
   if (!foot && view === 2 && g.K(g.player.car).plane) py += 40 + (g.player.car.alt || 0) * 60;
+  if (!foot && view !== 2 && !g.K(g.player.car).plane && g.K(g.player.car).L > 12) { const L = g.K(g.player.car).L;   // huge vehicles (Ratte): pull the camera back and up
+    px = a.x - dx * (dist0(view) + L * 0.9); pz = a.y - dy * (dist0(view) + L * 0.9); py += L * 0.45; ly += L * 0.12; }
+  if (!foot && view === 2 && g.K(g.player.car).L > 12) py += 40;
   const ha = hAt(a.x, a.y); py += ha; ly += ha; py = Math.max(py, hAt(px, pz) + 1.2);
   const k = first ? 1 : Math.min(1, dt * (view === 2 ? 6 : 7));
   camPos.lerp(tmpP.set(px, py, pz), k); camLook.lerp(new THREE.Vector3(lx, ly, lz), k);
