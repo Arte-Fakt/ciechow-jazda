@@ -112,7 +112,7 @@ function buildSurface() {
   for (const w of water) { g.strokeStyle = '#00ffff'; g.lineWidth = Math.max(w.w, 2); g.stroke(w.path); }
   for (const r of roads) { g.strokeStyle = PAVED.has(r.c) ? '#ff0000' : '#ffff00'; g.lineWidth = r.w + 1; g.stroke(r.path); }
   for (const J of [LAKE.jetty, LAKE.plat]) { g.fillStyle = '#ffff00'; g.fillRect(J.x0, J.y0, J.x1 - J.x0, J.y1 - J.y0); }
-  g.fillStyle = '#ff0000'; g.fillRect(AIR.x - AIR.w / 2, AIR.y0, AIR.w, AIR.y1 - AIR.y0); g.fillRect(AIR.apron.x0, AIR.apron.y0, AIR.apron.x1 - AIR.apron.x0 + 6, AIR.apron.y1 - AIR.apron.y0); g.fillRect(AIR.x + AIR.w / 2, 450, AIR.apron.x0 - AIR.x - AIR.w / 2, 18);
+  g.fillStyle = '#ff0000'; g.fillRect(AIR.x - AIR.w / 2, AIR.y0, AIR.w, AIR.y1 - AIR.y0); g.fillRect(AIR.apron.x0, AIR.apron.y0, AIR.apron.x1 - AIR.apron.x0 + 6, AIR.apron.y1 - AIR.apron.y0); g.fillRect(AIR.pad.x0, AIR.pad.y0, AIR.pad.x1 - AIR.pad.x0, AIR.pad.y1 - AIR.pad.y0); g.fillRect(AIR.x + AIR.w / 2, 450, AIR.apron.x0 - AIR.x - AIR.w / 2, 18);
   { const q = new Path2D(); q.moveTo(KART.X[0], KART.Y[0]); for (let i = 1; i < KART.N; i++) q.lineTo(KART.X[i], KART.Y[i]); q.closePath(); g.strokeStyle = '#ff0000'; g.lineWidth = 9; g.stroke(q); }
   surf = g.getImageData(0, 0, sw, sh).data;
 }
@@ -186,6 +186,8 @@ const KINDS = {
   b737:    {L: 39.5, W: 4.8, top: 150, acc: 9, fly: true, plane: {vTO: 68, vStall: 52, fw: 3.8}, bonus: true, armor: 0.25, name: 'Boeing 737', desc: 'pasażerski odrzutowiec, potrzebuje całego pasa'},
   f16:     {L: 15, W: 2.6, top: 200, acc: 24, fly: true, plane: {vTO: 62, vStall: 42, fw: 1.6}, gun: 'rocket', bonus: true, armor: 0.2, name: 'F-16', desc: 'myśliwiec z rakietami'},
   f22:     {L: 18.9, W: 3.6, top: 240, acc: 30, fly: true, plane: {vTO: 62, vStall: 38, fw: 2.6}, gun: 'rocket', bonus: true, armor: 0.12, name: 'F-22 Raptor', desc: 'najszybszy myśliwiec, rakiety'},
+  apache:  {L: 14.7, W: 3.2, top: 48, fly: true, armor: 0.15, gun: 'rocket', gun2: 'mg', bonus: true, name: 'AH-64 Apache', desc: 'śmigłowiec szturmowy: rakiety (Spacja) i karabin (Ctrl / X / lewy przycisk myszy)'},
+  b2:      {L: 21, W: 4.5, top: 175, acc: 10, fly: true, plane: {vTO: 64, vStall: 44, fw: 3.4}, gun: 'bomb', bonus: true, armor: 0.12, name: 'B-2 Spirit', desc: 'bombowiec – latające skrzydło, Spacja zrzuca bomby'},
   heli:    {L: 9.6, W: 2.6, top: 34, fly: true, armor: 0.3, gun: 'rocket', bonus: true, name: 'Śmigłowiec', desc: 'lata nad wszystkim, odpala rakiety'},
 };
 for (const k of Object.values(KINDS)) {
@@ -572,7 +574,8 @@ function step(dt) {
   }
   for (let i = 0; i < cars.length; i++) for (let j = i + 1; j < cars.length; j++) carVsCar(cars[i], cars[j]);
   if (player.mode === 'car') { const c = player.car; c.reload = Math.max(0, (c.reload || 0) - dt);
-    if (K(c).gun && keys.hand && c.reload <= 0 && !c.dead) fire(c); }
+    if (K(c).gun && keys.hand && c.reload <= 0 && !c.dead) fire(c);
+    c.reload2 = Math.max(0, (c.reload2 || 0) - dt); if (K(c).gun2 && shotKey && c.reload2 <= 0 && !c.dead) fireMG(c); }
   stepShells(dt);
   for (const n of npcs) stepNpc(n, dt);
   stepLocals(dt); stepRiders(dt);
@@ -2762,9 +2765,13 @@ const GUNS = {
   cannon:   {speed: 75, range: 95, R: 6.5, reload: 1.1, muzzle: 3.0},
   rocket:   {speed: 60, range: 120, R: 4.8, reload: 0.4, muzzle: 2.0},
   howitzer: {speed: 0, range: 80, R: 10, reload: 2.3, muzzle: 4.2, lob: 1.7},
+  bomb:     {speed: 0, range: 22, R: 11, reload: 0.55, muzzle: 0, lob: 1.1},
 };
 function fire(c) {
   const g = GUNS[K(c).gun], fx0 = Math.cos(c.h), fy0 = Math.sin(c.h);
+  if (isMine(c) && (noFireZone(c.x, c.y) || noFireZone(c.x + fx0 * (g.range || 40) * 0.6, c.y + fy0 * (g.range || 40) * 0.6))) { c.reload = 0.6; hint('Tu są dzieci – tu się nie strzela', 1.5); return; }
+  if (K(c).gun === 'bomb') { c.reload = g.reload; const v = Math.hypot(c.vx, c.vy), tx = c.x + c.vx * g.lob * 0.9, ty = c.y + c.vy * g.lob * 0.9;
+    shells.push({x: c.x, y: c.y, x0: c.x, y0: c.y, tx, ty, T: g.lob, t: 0, g, owner: c, mine: true, gun: 'bomb'}); beep(300, 0.25, 'sine', 0.04); beep(160, 0.4, 'sine', 0.03, 0.2); noise(c.x, c.y, 60); return; }
   c.reload = g.reload; c.recoil = 1; if (isMine(c)) noise(c.x, c.y, 45);
   let sx = c.x + fx0 * g.muzzle, sy = c.y + fy0 * g.muzzle;
   if (K(c).gun === 'rocket') { c.side = -(c.side || 1); sx += -fy0 * c.side * 1.1; sy += fx0 * c.side * 1.1; }
@@ -3929,6 +3936,14 @@ let mgKeyHold = false;
 }
 
 // ---------------------------------------------------------------- helicopter
+function fireMG(c) {                                // helicopter chin gun: fast bullets (same as the hand guns), no explosions
+  const fx0 = Math.cos(c.h), fy0 = Math.sin(c.h), sx = c.x + fx0 * 3, sy = c.y + fy0 * 3;
+  if (noFireZone(c.x, c.y) || noFireZone(c.x + fx0 * 40, c.y + fy0 * 40)) { c.reload2 = 0.6; hint('Tu są dzieci – tu się nie strzela', 1.5); return; }
+  c.reload2 = 0.07; const hh = c.h + (Math.random() - 0.5) * 0.05;
+  bullets.push({x: sx, y: sy, x0: sx, y0: sy, vx: Math.cos(hh) * 150 + c.vx, vy: Math.sin(hh) * 150 + c.vy, dmg: 9, range: 75, t: 0});
+  fx.push({x: sx, y: sy, vx: 0, vy: 0, t: 0, T: 0.06, r0: 0.5, r1: 0.9, col: '255,230,150', a: 1, add: true});
+  if (Math.random() < 0.5) beep(150 + Math.random() * 60, 0.03, 'square', 0.035); noise(c.x, c.y, 40);
+}
 function stepHeli(c, inp, dt) {
   const mine = isMine(c);
   c.alt = Math.max(0, Math.min(1, (c.alt || 0) + (mine ? 0.6 : -0.5) * dt));
@@ -3936,7 +3951,7 @@ function stepHeli(c, inp, dt) {
   if (c.alt < 0.15 && !mine) { c.vx *= Math.exp(-dt * 3); c.vy *= Math.exp(-dt * 3); c.x += c.vx * dt; c.y += c.vy * dt; c.vf = 0; return 0; }
   const fx0 = Math.cos(c.h), fy0 = Math.sin(c.h);
   c.h += (inp.right - inp.left) * 1.7 * dt * Math.max(0.3, c.alt);
-  const want = (inp.up * 34 * (mine && boost.on ? 2 : 1) - inp.down * 12) * c.alt, k = Math.min(1, dt * 1.1);
+  const want = (inp.up * K(c).top * (mine && boost.on ? 2 : 1) - inp.down * 12) * c.alt, k = Math.min(1, dt * 1.1);
   c.vx += (fx0 * want - c.vx) * k; c.vy += (fy0 * want - c.vy) * k;
   c.x += c.vx * dt; c.y += c.vy * dt; clampToMap(c, 4);
   c.vf = c.vx * fx0 + c.vy * fy0; c.braking = false; c.reverse = false;
@@ -3947,7 +3962,8 @@ function drawHeli(c) {
   const a = c.alt || 0, sh = a * 5;
   ctx.save(); ctx.translate(c.x + 0.6 + sh, c.y + 0.7 + sh * 1.2); ctx.rotate(c.h); ctx.fillStyle = `rgba(0,0,0,${0.35 - a * 0.12})`;
   ctx.beginPath(); ctx.ellipse(0.6, 0, 2.6, 1.15, 0, 0, 7); ctx.fill(); ctx.fillRect(-4.6, -0.25, 4, 0.5); ctx.beginPath(); ctx.arc(0.6, 0, 5.2, 0, 7); ctx.fillStyle = `rgba(0,0,0,${0.08})`; ctx.fill(); ctx.restore();
-  ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.h); const s = 1 + a * 0.12; ctx.scale(s, s);
+  ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.h); const s = (1 + a * 0.12) * K(c).L / 9.6; ctx.scale(s, s);
+  if (c.kind === 'apache') { ctx.fillStyle = '#3a4228'; ctx.fillRect(-0.6, -2.3, 1.2, 4.6); ctx.fillStyle = '#c03a2a'; for (const y of [-2.1, -1.7, 1.7, 2.1]) ctx.fillRect(-0.9, y - 0.15, 1.9, 0.3); ctx.fillStyle = '#222'; ctx.fillRect(2.4, -0.08, 1.4, 0.16); }
   ctx.fillStyle = '#3f4a2e'; ctx.fillRect(-4.6, -0.22, 4.2, 0.44); ctx.fillRect(-4.9, -0.9, 0.5, 1.8);
   ctx.fillStyle = '#4d5a37'; ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.lineWidth = 0.08;
   ctx.beginPath(); ctx.ellipse(0.6, 0, 2.5, 1.1, 0, 0, 7); ctx.fill(); ctx.stroke();
@@ -4775,6 +4791,7 @@ function updateHud(dt) {
 function setMode() { unlockMouse();
   const foot = player.mode === 'foot';
   document.body.classList.toggle('foot', foot);
+  document.body.classList.toggle('gun2', !foot && !!(player.car && K(player.car).gun2));
   $('tE').textContent = foot ? 'WSIĄDŹ' : 'WYSIĄDŹ';
   $('tH').textContent = foot ? 'BIEG' : K(player.car).gun ? 'OGIEŃ' : 'RĘCZNY';
   for (const k in keys) keys[k] = 0;
@@ -4926,7 +4943,7 @@ function toggle3D(force) {
   if (!on) { if (r3mod) r3mod.off(); document.body.classList.remove('r3'); return; }
   if (!P) return;
   hint('Ładuję 3D…', 2);
-  import('./game3d.js?v=0.46').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
+  import('./game3d.js?v=0.47').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
     .catch(e => { console.error(e); SET.r3d = false; saveSet(); updateBtn3D(); hint('Twoje urządzenie nie obsługuje 3D', 3); });
 }
 function updateBtn3D() { const b = $('btn3d'); if (b) b.textContent = SET.r3d ? '🧊 TRYB 3D: WŁ.' : '🧊 TRYB 3D (TEST): WYŁ.'; }
@@ -4977,19 +4994,23 @@ hot?.ready ? hot.ready(d => boot(d)) : boot(hot?.data ?? {});
 const AIR = {x: -600, y0: 170, y1: 770, w: 30, alt: 40};
 AIR.term = {x: -545, y: 440}; AIR.hangar = {x: -545, y: 330}; AIR.counter = {x: -567, y: 440};
 AIR.apron = {x0: -588, x1: -566, y0: 380, y1: 520};
-AIR.slots = [{x: -572, y: 395}, {x: -572, y: 425}, {x: -572, y: 470}, {x: -572, y: 505}];
+AIR.slots = [{x: -572, y: 395}, {x: -572, y: 425}, {x: -572, y: 470}, {x: -572, y: 505}, {x: -572, y: 545}, {x: -556, y: 600}];
+AIR.pad = {x0: -588, x1: -528, y0: 520, y1: 640}; AIR.heliSpawn = {x: -572, y: 560};
 const onRunway = (x, y) => Math.abs(x - AIR.x) < AIR.w / 2 + 2 && y > AIR.y0 && y < AIR.y1;
 const PLANES = [
   {kind: 'cessna', price: 50000, name: 'Cessna 172', mil: false},
   {kind: 'b737', price: 200000, name: 'Boeing 737', mil: false},
   {kind: 'f16', price: 300000, name: 'F-16 Fighting Falcon', mil: true},
   {kind: 'f22', price: 500000, name: 'F-22 Raptor', mil: true},
+  {kind: 'apache', price: 350000, name: 'AH-64 Apache', mil: true, heli: true},
+  {kind: 'b2', price: 800000, name: 'B-2 Spirit', mil: true},
 ];
 // shapes in metres: x forward from the centre, y to the right; wings/tails are half-outlines mirrored
 const PSHAPE = {
   cessna: {fw: 1.2, nose: 3.6, tailX: -4.1, wing: [[0.6, 0.5], [0.6, 5.5], [-0.9, 5.5], [-0.9, 0.5]], stab: [[-3.3, 0.3], [-3.3, 1.7], [-4.0, 1.7], [-4.1, 0.3]], col: ['#f4f4f0', '#c8282a', '#26333d'], fin: 1.6, high: true},
   b737:   {fw: 3.8, nose: 19, tailX: -19, wing: [[3, 1.9], [-6, 17.9], [-8, 17.9], [-6, 1.9]], stab: [[-14, 1.2], [-18.5, 6.5], [-19.5, 6.5], [-18, 1.2]], col: ['#f4f4f6', '#1f4fb0', '#26333d'], fin: 7, eng: [[0.5, 5.2], [0.5, -5.2]]},
   f16:    {fw: 1.6, nose: 7.5, tailX: -7, wing: [[1.5, 0.8], [-3.2, 4.9], [-4.5, 4.9], [-4.4, 0.8]], stab: [[-5.2, 0.7], [-6.8, 2.8], [-7.4, 2.8], [-7.2, 0.7]], col: ['#9aa3ab', '#6f7880', '#c9a830'], fin: 3},
+  b2:     {fw: 3.4, nose: 10.5, tailX: -8, wing: [[10, 1.2], [-3, 26], [-6, 26], [-4, 19.5], [-9, 13.5], [-6, 8.5], [-10.5, 3], [-9.5, 1.2]], stab: [], col: ['#3d4045', '#2e3136', '#1c2228'], fin: 0},
   f22:    {fw: 2.6, nose: 9, tailX: -9, wing: [[3, 1.3], [-4, 6.8], [-6.2, 6.8], [-5.6, 1.3]], stab: [[-6.6, 1.2], [-8.6, 4.2], [-9.4, 4.2], [-9.2, 1.2]], col: ['#8a9096', '#70767c', '#c9a830'], fin: 2.6, twin: true},
 };
 function drawPlane(c) {
@@ -5008,8 +5029,8 @@ function drawPlane(c) {
     ctx.fillStyle = S.col[2]; ctx.beginPath(); ctx.ellipse(S.nose * 0.68, 0, S.nose * 0.12, S.fw * 0.3, 0, 0, 7); ctx.fill(); // canopy / cockpit
     if (S.eng) { ctx.fillStyle = '#9aa0a6'; for (const [x, y] of S.eng) { ctx.fillRect(x - 1.8, y - 0.9, 3.6, 1.8); } }
     if (S.twin) { ctx.fillStyle = S.col[1]; for (const m of [1, -1]) ctx.fillRect(S.tailX * 0.9, m * S.fw * 0.42 - 0.12, 2.2, 0.24); }
-    else { ctx.fillStyle = S.col[1]; ctx.fillRect(S.tailX, -0.12, Math.abs(S.tailX) * 0.25, 0.24); }
-    if (KINDS[c.kind].gun) { ctx.fillStyle = '#c03a2a'; for (const m of [1, -1]) ctx.fillRect(-1, m * S.wing[1][1] * 0.6 - 0.12, 2.4, 0.24); }
+    else if (S.fin) { ctx.fillStyle = S.col[1]; ctx.fillRect(S.tailX, -0.12, Math.abs(S.tailX) * 0.25, 0.24); }
+    if (KINDS[c.kind].gun === 'rocket') { ctx.fillStyle = '#c03a2a'; for (const m of [1, -1]) ctx.fillRect(-1, m * S.wing[1][1] * 0.6 - 0.12, 2.4, 0.24); }
     if (boost.on && c === player.car || c.thr > 0.6) { ctx.fillStyle = 'rgba(255,170,60,.8)'; ctx.beginPath(); ctx.ellipse(S.tailX - 1, 0, 1.2 + Math.random(), S.fw * 0.18, 0, 0, 7); ctx.fill(); }
   }
   ctx.restore();
@@ -5071,7 +5092,7 @@ function renderAirShop() {
   row('<small>Samoloty z placu przed terminalem. Kupiony samolot stanie na początku pasa. Gaz – rozbieg i start, ↓ – zniżanie i lądowanie, ←/→ – skręt, Shift – dopalacz. Myśliwce strzelają rakietami (Spacja).</small>');
   for (const o of PLANES) { const k = KINDS[o.kind], own = prog.planes.includes(o.kind), r = document.createElement('div'); r.className = 'srow';
     const l = document.createElement('div'); l.innerHTML = '<b></b><small></small>'; l.querySelector('b').textContent = o.name + (o.mil ? ' · wojskowy' : ' · cywilny');
-    l.querySelector('small').textContent = k.desc + ' · do ' + Math.round(k.top * 3.6) + ' km/h · start od ' + Math.round(k.plane.vTO * 3.6) + ' km/h';
+    l.querySelector('small').textContent = k.desc + ' · do ' + Math.round(k.top * 3.6) + ' km/h' + (k.plane ? ' · start od ' + Math.round(k.plane.vTO * 3.6) + ' km/h' : ' · startuje w miejscu');
     const bt = document.createElement('button');
     if (own) { bt.textContent = 'Wyprowadź na pas'; bt.onclick = () => takePlane(o.kind); }
     else { bt.textContent = fmt(o.price) + ' pkt'; bt.disabled = prog.score < o.price; bt.onclick = () => buyPlane(o); }
@@ -5079,9 +5100,9 @@ function renderAirShop() {
 }
 function takePlane(kind) {
   for (const c of cars) if (c.kind === kind && c.ownPlane && c !== player.car) c.recycle = true;
-  const c = makeCar(AIR.x, AIR.y1 - 25, -Math.PI / 2, 2, kind); c.alt = 0; c.ownPlane = true; cars.push(c);
+  const hs = !KINDS[kind].plane, c = hs ? makeCar(AIR.heliSpawn.x, AIR.heliSpawn.y, -Math.PI / 2, 2, kind) : makeCar(AIR.x, AIR.y1 - 25, -Math.PI / 2, 2, kind); c.alt = 0; c.ownPlane = true; cars.push(c);
   closeAirShop(); Object.assign(player, {car: c, last: c, mode: 'car'}); setMode();
-  hint('Na pasie! Trzymaj gaz, żeby wystartować', 3);
+  hint(hs ? 'Śmigłowiec gotowy: gaz – lot, Spacja – rakiety, Ctrl/X – karabin' : 'Na pasie! Trzymaj gaz, żeby wystartować', 3);
 }
 function buyPlane(o) {
   if (prog.score < o.price || !spend(o.price)) return;
@@ -5097,7 +5118,8 @@ function stepAirport(dt) {
 function drawAirGround(vis) {
   if (!vis([AIR.x - 60, AIR.y0 - 10, AIR.x + 80, AIR.y1 + 10])) return;
   const x0 = AIR.x - AIR.w / 2, L = AIR.y1 - AIR.y0;
-  ctx.fillStyle = '#8a8a80'; const A = AIR.apron; ctx.fillRect(A.x0, A.y0, A.x1 - A.x0 + 6, A.y1 - A.y0); ctx.fillRect(x0 + AIR.w, 450, A.x0 - x0 - AIR.w, 18);
+  ctx.fillStyle = '#8a8a80'; const A = AIR.apron; ctx.fillRect(A.x0, A.y0, A.x1 - A.x0 + 6, A.y1 - A.y0); const Q = AIR.pad; ctx.fillRect(Q.x0, Q.y0, Q.x1 - Q.x0, Q.y1 - Q.y0);
+  { const h = AIR.heliSpawn; ctx.strokeStyle = '#f4f4f0'; ctx.lineWidth = 0.5; ctx.beginPath(); ctx.arc(h.x, h.y, 7, 0, 7); ctx.stroke(); ctx.font = 'bold 8px "Russo One", sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#f4f4f0'; ctx.fillText('H', h.x, h.y + 3); } ctx.fillRect(x0 + AIR.w, 450, A.x0 - x0 - AIR.w, 18);
   ctx.fillStyle = '#4a4c50'; ctx.fillRect(x0, AIR.y0, AIR.w, L);
   ctx.fillStyle = '#f4f4f0';
   for (let y = AIR.y0 + 40; y < AIR.y1 - 40; y += 24) ctx.fillRect(AIR.x - 0.4, y, 0.8, 12);                     // centreline

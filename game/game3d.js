@@ -420,12 +420,12 @@ function carMesh(c) {
       const geo = new THREE.ExtrudeGeometry(sh, {depth: thick, bevelEnabled: false}); geo.rotateX(Math.PI / 2); const me = new THREE.Mesh(geo, m); me.position.y = y + thick / 2; grp.add(me); };
     const mir = pts => pts.map(([x, y]) => [x, -y]);
     const wy = S.high ? fy + S.fw / 2 : fy - S.fw * 0.2;
-    flat(S.wing, wy, paint, 0.18); flat(mir(S.wing), wy, paint, 0.18); flat(S.stab, fy, paint, 0.1); flat(mir(S.stab), fy, paint, 0.1);
+    flat(S.wing, wy, paint, kind === 'b2' ? 0.8 : 0.18); flat(mir(S.wing), wy, paint, kind === 'b2' ? 0.8 : 0.18); if (S.stab.length) { flat(S.stab, fy, paint, 0.1); flat(mir(S.stab), fy, paint, 0.1); }
     const fin = (z, tilt) => { const sh = new THREE.Shape(); sh.moveTo(S.tailX * 0.65, 0); sh.lineTo(S.tailX * 0.95, S.fin); sh.lineTo(S.tailX * 1.05, S.fin); sh.lineTo(S.tailX, 0);
       const geo = new THREE.ExtrudeGeometry(sh, {depth: 0.15, bevelEnabled: false}); const me = new THREE.Mesh(geo, acc); me.position.set(0, fy, z); me.rotation.x = tilt; grp.add(me); };
-    if (S.twin) { fin(-S.fw * 0.42, -0.35); fin(S.fw * 0.42, 0.35); } else fin(-0.07, 0);
+    if (S.twin) { fin(-S.fw * 0.42, -0.35); fin(S.fw * 0.42, 0.35); } else if (S.fin) fin(-0.07, 0);
     for (const [x, z] of S.eng || []) { const e = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.85, 3.6, 14), smat('#b8bcc2', {metalness: 0.6, roughness: 0.3})); e.rotation.z = Math.PI / 2; e.position.set(x, wy - 1.0, z); grp.add(e); }
-    if (k.gun) for (const z of [-1, 1]) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 2.6, 8), smat('#c03a2a')); m.rotation.z = Math.PI / 2; m.position.set(-1, wy - 0.25, z * S.wing[1][1] * 0.6); grp.add(m); }
+    if (k.gun === 'rocket') for (const z of [-1, 1]) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 2.6, 8), smat('#c03a2a')); m.rotation.z = Math.PI / 2; m.position.set(-1, wy - 0.25, z * S.wing[1][1] * 0.6); grp.add(m); }
     const gear = new THREE.Group(); for (const [x, z] of [[S.nose * 0.6, 0], [-1, S.fw * 0.9], [-1, -S.fw * 0.9]]) { const st = new THREE.Mesh(box(0.15, fy - 0.3, 0.15), dark); st.position.set(x, (fy - 0.3) / 2 + 0.3, z); gear.add(st);
       const w = wheel(0.3, 0.2); w.position.set(x, 0.3, z); gear.add(w); } grp.add(gear); grp.userData.gear = gear;
     grp.userData.flame = new THREE.Mesh(new THREE.ConeGeometry(S.fw * 0.25, S.fw * 1.4, 10), new THREE.MeshBasicMaterial({color: 0xffa040, transparent: true, opacity: 0.8}));
@@ -437,6 +437,8 @@ function carMesh(c) {
     add(new THREE.SphereGeometry(1, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(L * 0.16, 0.7, Wd * 0.36), glass, L * 0.2, 1.4, 0);
     add(box(L * 0.5, 0.22, 0.25), body, -L * 0.4, 1.5, 0); add(box(0.2, 0.9, 0.08), body, -L * 0.62, 1.9, 0);
     for (const sz of [-1, 1]) add(box(L * 0.45, 0.06, 0.06), dark, 0, 0.15, sz * Wd * 0.35);
+    if (kind === 'apache') { add(box(0.9, 0.12, Wd * 1.6), dark, -0.2, 1.1, 0); for (const z of [-1, 1]) for (const zz of [0.55, 0.85]) { const r = add(new THREE.CylinderGeometry(0.14, 0.14, 1.6, 8), smat('#c03a2a'), -0.1, 0.95, z * Wd * zz); r.rotation.z = Math.PI / 2; }
+      const gun = add(new THREE.CylinderGeometry(0.05, 0.05, 1.4, 6), dark, L * 0.3, 0.55, 0); gun.rotation.z = Math.PI / 2; }
     grp.userData.rotor = add(box(L * 1.1, 0.04, 0.3), dark, 0, 2.3, 0); return grp;
   }
   if (kind === 'tractor') {
