@@ -503,12 +503,17 @@ function personMesh(p) {
   grp.userData = {l1, l2, a1, a2, inner};
   return grp;
 }
+const RIDE = {bike: {hip: 0.98}, moto: {hip: 0.9}, quad: {hip: 0.9}, escoot: {stand: true, deck: 0.21}, kukirin: {stand: true, deck: 0.21}, scooter: {stand: true, deck: 0.21}};
 function placePerson(m, p, S, seat) {
   const u = m.userData, sc = S / 1.7;
-  m.position.set(p.x, (p === g.ewa ? (g.ewa.b.hb3 || 0) : hAt(p.x, p.y)) + (seat || 0), p.y); m.rotation.y = -p.h; m.scale.setScalar(sc);
+  const ride = seat && typeof seat === 'object' ? seat : null;
+  // riding: put the hips on the saddle (hip joint is 0.8 m up the figure, 0.55 m lower when sitting), or the feet on the deck
+  const lift = ride ? (ride.stand ? ride.deck : ride.hip - sc * (0.8 - 0.55)) : (seat || 0);
+  m.position.set(p.x, (p === g.ewa ? (g.ewa.b.hb3 || 0) : hAt(p.x, p.y)) + lift, p.y); m.rotation.y = -p.h; m.scale.setScalar(sc);
   if (p.down > 0) { u.inner.rotation.z = -Math.PI / 2; u.inner.position.set(-0.1, 0.2, 0); u.l1.rotation.z = u.l2.rotation.z = u.a1.rotation.z = u.a2.rotation.z = 0; return; }
   u.inner.rotation.z = 0; u.inner.position.set(0, 0, 0);
   if (p === g.ewa) { const t = p.t || 0; u.l1.rotation.z = Math.sin(t * 3) * 0.2; u.l2.rotation.z = -Math.sin(t * 3) * 0.2; u.a1.rotation.x = 2.6 + Math.sin(t * 2) * 0.3; u.a2.rotation.x = -2.6 - Math.sin(t * 2.3) * 0.3; u.a1.rotation.z = u.a2.rotation.z = 0; return; }
+  if (ride && ride.stand) { u.l1.rotation.z = 0.1; u.l2.rotation.z = -0.1; u.a1.rotation.z = u.a2.rotation.z = 1.2; return; }
   if (seat) { u.l1.rotation.z = u.l2.rotation.z = 1.2; u.a1.rotation.z = u.a2.rotation.z = 1.1; u.inner.position.y = -0.55; return; }
   const mv = Math.hypot(p.vx || 0, p.vy || 0) > 0.2, sw = mv ? Math.sin(p.walk || 0) * 0.55 : 0;
   u.l1.rotation.z = sw; u.l2.rotation.z = -sw;
@@ -522,12 +527,12 @@ function updatePeople(a) {
     let m = people.get(p); if (!m) { m = personMesh(p); people.set(p, m); scene.add(m); } seen.add(p); placePerson(m, p, S, seat); };
   for (const n of g.npcs) if (!n.inside) show(n, 1.7);
   for (const n of g.locals) if (!n.gone) show(n, n.S || 1.7);
-  for (const r of g.riders) if (!r.gone) { show(r, 1.7, r.down > 0 ? 0 : 0.95);
+  for (const r of g.riders) if (!r.gone) { show(r, 1.7, r.down > 0 ? 0 : RIDE[r.kind === 'scooter' ? 'escoot' : 'bike']);
     let m = bikes.get(r); if (!m) { m = carMesh({kind: r.kind === 'scooter' ? 'escoot' : 'bike', color: r.kind === 'scooter' ? 4 : 1}); bikes.set(r, m); scene.add(m); }
     m.position.set(r.x, hAt(r.x, r.y), r.y); m.rotation.set(r.down > 0 ? Math.PI / 2 : 0, -(r.down > 0 ? (r.fall || r.h) : r.h), 0, 'YXZ'); }
   if (g.ewa && g.ewa.on) show(g.ewa, 2.1, (g.ewa.b.top3 || 5) + 0.05);
   if (g.player.mode === 'foot') show(g.ped, 1.8);
-  else { const c = g.player.car, cm = carMeshes.get(c); if (cm && cm.userData.riderOn) { Object.assign(proxy, g.ped, {x: c.x, y: c.y, h: c.h, vx: 0, vy: 0, down: 0}); show(proxy, 1.8, 0.95); } }
+  else { const c = g.player.car, cm = carMeshes.get(c); if (cm && cm.userData.riderOn) { Object.assign(proxy, g.ped, {x: c.x, y: c.y, h: c.h, vx: 0, vy: 0, down: 0}); show(proxy, 1.8, RIDE[c.kind] || RIDE.bike); } }
   for (const m of g.monsters || []) if (!m.dead && m.x !== undefined) show(m, 2.2);
   for (const [p, m] of people) if (!seen.has(p)) { scene.remove(m); people.delete(p); }
   for (const [r, m] of bikes) if (r.gone || Math.abs(r.x - a.x) > 140 || Math.abs(r.y - a.y) > 140) { scene.remove(m); bikes.delete(r); }

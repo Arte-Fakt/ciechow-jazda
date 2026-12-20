@@ -232,6 +232,10 @@ Każdy push na gałąź `main` automatycznie publikuje katalog `game/` na GitHub
 - Co jakiś czas ktoś kupuje auto i odjeżdża, a na plac przyjeżdża nowy towar.
 - Nowe pojazdy: Wyścigówka i Motor.
 
+## 0.37 – jeźdźcy siedzą na siodełku
+
+- W 3D rowerzyści, motocykliści i kierowcy quada siedzą nisko na siodełku (już nie „lewitują”); na hulajnogach i Kukirinie stoją na podeście.
+
 ## 0.36 – realistyczne pojazdy w 3D
 
 - Auta mają prawdziwe sylwetki (sedan, terenówka, sportowe, wyścigówka z lotką, autobus, ciężarówka z kontenerem, monster truck), szyby, słupki, zderzaki, grill, tablice, lusterka, reflektory i tylne światła (świecą nocą, stop przy hamowaniu).
