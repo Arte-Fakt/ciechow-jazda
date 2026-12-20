@@ -582,6 +582,7 @@ function step(dt) {
   for (const c of cars) {
     if (player.mode === 'car' && c === player.car) { const v0 = Math.hypot(c.vx, c.vy); if (stepJump(c, dt)) continue; stepCar(c, c.dead ? NO_INPUT : keys, dt);
       if (c.kind === 'kukirin' && v0 > 160 / 3.6 && v0 - Math.hypot(c.vx, c.vy) > 12) { kukirinCrash(c); break; } }
+    else if (c.army) stepArmyHeli(c, dt);
     else if (c.police) { policeDrive(c, dt); stepCar(c, c.inp, dt); }
     else if (c.kartNpc && !c.dead) { kartDrive(c, dt); stepCar(c, c.inp, dt); }
     else if (c.ai) { aiDrive(c, dt); stepCar(c, c.inp, dt); }
@@ -595,7 +596,7 @@ function step(dt) {
   for (const n of npcs) stepNpc(n, dt);
   stepLocals(dt); stepRiders(dt);
   if (player.mode === 'foot') stepPed(dt);
-  if (running) { stepMissions(dt); stepPolice(dt); stepShop(); stepPickups(dt); stepDayNight(dt); stepBonus(dt); stepHaunt(dt); stepGunShop(); stepDealer(dt); stepFishing(dt); stepBurning(dt); stepKarting(dt); stepPaintball(dt); stepNuke(dt); stepWear(); stepBoost(dt); stepAirport(dt); stepHomes(dt); stepCall(dt); stepMGWorld(); }
+  if (running) { stepMissions(dt); stepPolice(dt); stepShop(); stepPickups(dt); stepDayNight(dt); stepBonus(dt); stepHaunt(dt); stepGunShop(); stepDealer(dt); stepFishing(dt); stepBurning(dt); stepKarting(dt); stepPaintball(dt); stepNuke(dt); stepWear(); stepArmyAir(dt); stepBoost(dt); stepAirport(dt); stepHomes(dt); stepCall(dt); stepMGWorld(); }
   stepArms(dt); stepEwa(dt);
   if (running) { stepLife(dt); stepStats(dt); stepPackages(); stepRamps(dt); stepBlocks(dt); stepVillagers(dt); stepPin(); }
 }
@@ -1246,7 +1247,7 @@ function placeProps() {
 // ---------------------------------------------------------------- enter / exit
 function nearestEnterable() {
   let best = null, bd = ENTER_DIST;
-  for (const c of cars) { if (c.dead || c.forSale || c.kartNpc) continue; const d = Math.hypot(c.x - ped.x, c.y - ped.y) - Math.max(0, K(c).L / 2 - 2.2); if (d < bd) { bd = d; best = c; } }
+  for (const c of cars) { if (c.dead || c.forSale || c.kartNpc || c.army) continue; const d = Math.hypot(c.x - ped.x, c.y - ped.y) - Math.max(0, K(c).L / 2 - 2.2); if (d < bd) { bd = d; best = c; } }
   return best;
 }
 function hint(msg, t = 2.2) { hintMsg = msg; hintTimer = t; }
@@ -2110,6 +2111,55 @@ function loseLife(title, text) {
   beep(220, 0.3, 'sawtooth', 0.06); beep(165, 0.5, 'sawtooth', 0.06, 0.3);
   saveProgress();
 }
+// ---- all stars: army helicopters hunt you down (they hold fire near the school, the kindergarten and children)
+const armyAir = {cd: 3, hits: 0, tracers: [], told: false};
+function stepArmyAir(dt) {
+  const four = Math.floor(wanted) >= 4, list = cars.filter(c => c.army);
+  if (four && !armyAir.told) { armyAir.told = true; banner('WOJSKO!', 'Wszystkie gwiazdki – lecą helikoptery bojowe. Uciekaj albo je zestrzel!', 3.5, '#ff5a4a'); }
+  if (!four) armyAir.told = false;
+  if (four && list.filter(c => !c.army.leave).length < 2 && (armyAir.cd -= dt) <= 0) {
+    armyAir.cd = 14; const a = actor(), ang = Math.random() * 6.28, c = makeCar(a.x + Math.cos(ang) * 230, a.y + Math.sin(ang) * 230, ang + Math.PI, 2, 'apache');
+    c.alt = 1; c.army = {hp: 160, mg: 1, rk: 3 + Math.random() * 2, burst: 0, leave: false}; cars.push(c); }
+  for (const t of armyAir.tracers) t.t += dt; armyAir.tracers = armyAir.tracers.filter(t => t.t < 0.08);
+  if (!four) armyAir.hits = Math.max(0, armyAir.hits - dt * 10);
+}
+function armyHitPlayer(dmg) {
+  if (player.mode === 'car' && !player.car.dead) { damage(player.car, dmg); return; }
+  armyAir.hits += dmg; ped.down = Math.max(ped.down, dmg > 15 ? 1.2 : 0); cam.shake = Math.max(cam.shake, 0.25);
+  if (armyAir.hits >= 100) { armyAir.hits = 0;
+    if (player.mode === 'car') { const c = player.car, sp = doorSpot(c) || [c.x + 2, c.y]; player.mode = 'foot'; player.last = c; Object.assign(ped, {x: sp[0], y: sp[1]}); }
+    const k = PLACE.kosciol || ped; Object.assign(ped, {x: k.x, y: k.y, vx: 0, vy: 0, down: 0}); cam.px = cam.py = 0; setMode();
+    for (const c of cars) if (c.army) c.army.leave = true;
+    loseLife('ZESTRZELONY!', 'Wojsko cię dopadło. Budzisz się pod kościołem.'); }
+}
+function stepArmyHeli(c, dt) {
+  const A = c.army, a = actor(), dx = a.x - c.x, dy = a.y - c.y, d = Math.hypot(dx, dy);
+  c.alt = 1; c.rotor = (c.rotor || 0) + dt * 40;
+  if (Math.floor(wanted) < 4) A.leave = true;
+  let tx, ty;
+  if (A.leave) { tx = c.x - dx / (d || 1) * 100; ty = c.y - dy / (d || 1) * 100; if (d > 320) { cars.splice(cars.indexOf(c), 1); return; } }
+  else { const o = performance.now() / 4000 + (A.hp % 7); tx = a.x + Math.cos(o) * 32; ty = a.y + Math.sin(o) * 32; }
+  const ex = tx - c.x, ey = ty - c.y, e = Math.hypot(ex, ey) || 1, v = Math.min(34, e * 1.2), k = Math.min(1, dt * 1.5);
+  c.vx += (ex / e * v - c.vx) * k; c.vy += (ey / e * v - c.vy) * k; c.x += c.vx * dt; c.y += c.vy * dt;
+  c.h += angDiff(A.leave ? Math.atan2(c.vy, c.vx) : Math.atan2(dy, dx), c.h) * Math.min(1, dt * 3);
+  // the player shoots back
+  for (let i = bullets.length - 1; i >= 0; i--) { const b = bullets[i]; if (Math.hypot(b.x - c.x, b.y - c.y) < 3) { A.hp -= b.dmg; spark(b.x, b.y); bullets.splice(i, 1); } }
+  for (let i = shells.length - 1; i >= 0; i--) { const s = shells[i]; if (s.owner !== c && !s.army && Math.hypot(s.x - c.x, s.y - c.y) < 4.5) { A.hp -= 70; shells.splice(i, 1); explode(s.x, s.y, 3, null, false); } }
+  if (A.hp <= 0) { cars.splice(cars.indexOf(c), 1); explode(c.x, c.y, 7, null, false); addScore(10000 * prog.mult, c.x, c.y, 'Helikopter'); banner('ZESTRZELONY!', 'Strąciłeś wojskowy helikopter!', 2, '#7ed321'); return; }
+  if (A.leave || d > 75) return;
+  const safe = !noFireZone(a.x, a.y) && !noFireZone(c.x, c.y);
+  if (!safe) return;
+  if ((A.mg -= dt) <= 0) { if (A.burst <= 0) { A.burst = 10; } A.burst--; A.mg = A.burst > 0 ? 0.1 : 1.4 + Math.random();
+    const hit = Math.random() < (player.mode === 'car' ? 0.55 : 0.35) * (d < 40 ? 1 : 0.6), mx = a.x + (hit ? 0 : (Math.random() - .5) * 6), my = a.y + (hit ? 0 : (Math.random() - .5) * 6);
+    armyAir.tracers.push({x0: c.x, y0: c.y, x1: mx, y1: my, t: 0}); spark(mx, my); if (Math.random() < 0.5) beep(140 + Math.random() * 50, 0.03, 'square', 0.03);
+    if (hit) armyHitPlayer(player.mode === 'car' ? 7 : 6); }
+  if ((A.rk -= dt) <= 0) { A.rk = 4 + Math.random() * 3; const tx2 = a.x + (Math.random() - .5) * 5, ty2 = a.y + (Math.random() - .5) * 5;
+    shells.push({x: c.x, y: c.y, x0: c.x, y0: c.y, tx: tx2, ty: ty2, T: 0.7, t: 0, g: GUNS.rocket, owner: c, mine: false, gun: 'armyrocket', army: true}); beep(500, 0.15, 'sawtooth', 0.03); }
+}
+function drawArmyTracers() {
+  if (!armyAir.tracers.length) return; ctx.strokeStyle = 'rgba(255,230,120,.9)'; ctx.lineWidth = 0.12; ctx.beginPath();
+  for (const t of armyAir.tracers) { ctx.moveTo(t.x0, t.y0); ctx.lineTo(t.x1, t.y1); } ctx.stroke();
+}
 function busted() {
   stat('busted');
   prog.mult = Math.max(1, Math.floor(prog.mult / 2));
@@ -2883,7 +2933,7 @@ function stepShells(dt) {
         if (!hit) for (const n of locals) if (!n.down && !n.gone && !n.kid && Math.hypot(n.x - s.x, n.y - s.y) < 0.8) { hit = true; break; }
         if (!hit && s.x < P.minX || s.x > P.maxX || s.y < P.minY || s.y > P.maxY) hit = true; }
     }
-    if (hit) { shells.splice(i, 1); if (s.gun === 'nuke') nuke(s.x, s.y); else explode(s.x, s.y, s.g.R, s.owner, s.mine); }
+    if (hit) { shells.splice(i, 1); if (s.army) { explode(s.x, s.y, 4, s.owner, false); const a = actor(); if (Math.hypot(a.x - s.x, a.y - s.y) < 5) armyHitPlayer(player.mode === 'car' ? 45 : 30); } else if (s.gun === 'nuke') nuke(s.x, s.y); else explode(s.x, s.y, s.g.R, s.owner, s.mine); }
   }
   for (let i = fx.length - 1; i >= 0; i--) { const p = fx[i]; p.t += dt; if (p.t >= p.T) { fx.splice(i, 1); continue; }
     if (p.t > 0) { p.x += p.vx * dt; p.y += p.vy * dt; const k = Math.exp(-dt * 2.5); p.vx *= k; p.vy *= k; } }
@@ -4845,6 +4895,7 @@ function draw2D() {
   drawHaunt(visP); drawGunShop(visP); drawDealerTop(visP); drawLakeTop(); drawHotGlint(visP); drawMGSpots(visP); drawCrosshair();
   drawShellsFx(visP); drawArms(visP);
   for (const c of vc) if (K(c).fly && c.alt > 0.3) drawHeli(c);
+  drawArmyTracers();
   drawAir(visP);
   drawNight(vp, vc, visP);
   if (player.mode === 'foot') {
@@ -5105,7 +5156,7 @@ function toggle3D(force) {
   if (!on) { if (r3mod) r3mod.off(); document.body.classList.remove('r3'); return; }
   if (!P) return;
   hint('Ładuję 3D…', 2);
-  import('./game3d.js?v=0.60').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
+  import('./game3d.js?v=0.61').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
     .catch(e => { console.error(e); SET.r3d = false; saveSet(); updateBtn3D(); hint('Twoje urządzenie nie obsługuje 3D', 3); });
 }
 function updateBtn3D() { const b = $('btn3d'); if (b) b.textContent = SET.r3d ? '🧊 TRYB 3D: WŁ.' : '🧊 TRYB 3D (TEST): WYŁ.'; }
@@ -6025,5 +6076,5 @@ function drawFishHUD() {                             // screen space: the reelin
     banner('🎁 PREZENT OD TWÓRCÓW', '+1 000 000 pkt na zakupy. Wesołych Świąt!', 4, '#ffcf1a'); beep(880, 0.15); beep(1320, 0.2, 'sine', 0.05, 0.15); saveProgress(); };
   addEventListener('keydown', e => { if (e.key.length !== 1) return; typed = (typed + e.key.toLowerCase()).slice(-6); if (typed === 'milion') { typed = ''; gift(); } });
   document.getElementById('score')?.addEventListener('pointerdown', () => { const n = performance.now(); taps = n - tapT < 600 ? taps + 1 : 1; tapT = n; if (taps >= 7) { taps = 0; gift(); } }); }
-window.__game = {wear, openWear, applyLook, OUTFITS, nearWear, nuke, nukeS, XMAS, isXTree, XCOL, P, PB, pb, startMission, booths, getMission: () => mission, riders, PLACE, boost, AIR, PSHAPE, airShop, openAirShop, takePlane, BP, rampAt, KART, kartRace, startKartRace, kNearest, LAKE, fishing, FISH, drawFishPic, onJetty, openFishShop, sfx, playSfx, mg, openMG, MGAMES, mgInp, call, offerCall, answerCall, dealer, buyCar, homeSpots, superC, sellHot, get buildings() { return buildings; }, streetOf, pkgs, RAMPS, ramp, blocks, copShots, NAMED, SET, openBig, openMenu, get pin() { return pin; }, set pin(v) { pin = v; }, get bigOn() { return bigOn; }, get menuOpen() { return menuOpen; }, onCarKill, startRamp, set wanted(v) { wanted = v; }, gunShop, buyArm, shootArm, bullets, cycleArm, get shotKey() { return shotKey; }, set shotKey(v) { shotKey = v; }, shopAction, riders, streetLabels: () => streetLabels, haunt, monsters, awaken, KINDS, spawnBonus, explode, get bonusVeh() { return bonusVeh; }, get jets() { return jets; }, makeCar, joy, drunks, get clock() { return clock; }, set clock(v) { clock = v; }, isNight, locals, balls, get zombie() { return zombie; }, cars, npcs, posts, pickups, police, addWanted, get wanted() { return wanted; }, damage, booths, prog, get mission() { return mission; }, startMission, PLACE, wrecks, get yard() { return yard; }, ped, player, keys, cam, respawn, toggleVehicle, G, get __labels() { return labels; }, K, CAR_COLORS, darkness, actor, fx, shells, nearestEnterable, missionTarget, drawGround3D, get P() { return P; }, get W() { return W; }, get H() { return H; }, get G3() { return G3; }, set G3(v) { G3 = v; }, get roads() { return roads; }, get pitches() { return pitches; }, TREE_DARK, TREE_LIGHT, get dt3() { return lastDt; }, ewa, get areas() { return areas; }, surfaceAt, collideCircle};
+window.__game = {armyAir, wear, openWear, applyLook, OUTFITS, nearWear, nuke, nukeS, XMAS, isXTree, XCOL, P, PB, pb, startMission, booths, getMission: () => mission, riders, PLACE, boost, AIR, PSHAPE, airShop, openAirShop, takePlane, BP, rampAt, KART, kartRace, startKartRace, kNearest, LAKE, fishing, FISH, drawFishPic, onJetty, openFishShop, sfx, playSfx, mg, openMG, MGAMES, mgInp, call, offerCall, answerCall, dealer, buyCar, homeSpots, superC, sellHot, get buildings() { return buildings; }, streetOf, pkgs, RAMPS, ramp, blocks, copShots, NAMED, SET, openBig, openMenu, get pin() { return pin; }, set pin(v) { pin = v; }, get bigOn() { return bigOn; }, get menuOpen() { return menuOpen; }, onCarKill, startRamp, set wanted(v) { wanted = v; }, gunShop, buyArm, shootArm, bullets, cycleArm, get shotKey() { return shotKey; }, set shotKey(v) { shotKey = v; }, shopAction, riders, streetLabels: () => streetLabels, haunt, monsters, awaken, KINDS, spawnBonus, explode, get bonusVeh() { return bonusVeh; }, get jets() { return jets; }, makeCar, joy, drunks, get clock() { return clock; }, set clock(v) { clock = v; }, isNight, locals, balls, get zombie() { return zombie; }, cars, npcs, posts, pickups, police, addWanted, get wanted() { return wanted; }, damage, booths, prog, get mission() { return mission; }, startMission, PLACE, wrecks, get yard() { return yard; }, ped, player, keys, cam, respawn, toggleVehicle, G, get __labels() { return labels; }, K, CAR_COLORS, darkness, actor, fx, shells, nearestEnterable, missionTarget, drawGround3D, get P() { return P; }, get W() { return W; }, get H() { return H; }, get G3() { return G3; }, set G3(v) { G3 = v; }, get roads() { return roads; }, get pitches() { return pitches; }, TREE_DARK, TREE_LIGHT, get dt3() { return lastDt; }, ewa, get areas() { return areas; }, surfaceAt, collideCircle};
 }
