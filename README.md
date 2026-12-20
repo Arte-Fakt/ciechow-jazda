@@ -232,6 +232,11 @@ Każdy push na gałąź `main` automatycznie publikuje katalog `game/` na GitHub
 - Co jakiś czas ktoś kupuje auto i odjeżdża, a na plac przyjeżdża nowy towar.
 - Nowe pojazdy: Wyścigówka i Motor.
 
+## 0.35 – cmentarz i las w 3D
+
+- Cmentarz w 3D: rzędy grobów z płytą, pomnikiem albo krzyżem i zniczem/kwiatami, z alejkami co kilka rzędów, ustawione wzdłuż muru.
+- Lasy w 3D gęsto zarośnięte drzewami iglastymi (co ok. 6,5 m, rysowane do 280 m od gracza). Drzewa w lesie są tylko ozdobą – nie zatrzymują auta.
+
 ## 0.33 – prawdziwy teren w 3D
 
 - Tryb 3D ma rzeźbę terenu z prawdziwych danych wysokościowych (Terrarium / AWS Open Data: SRTM, EU-DEM i inne), siatka co 8 m, lekko wygładzona. Na mapie różnica wysokości to ok. 32 m (118–150 m n.p.m.), najwyżej na wschodnim skraju.

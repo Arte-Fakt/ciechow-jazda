@@ -230,6 +230,7 @@ function buildPosts() {
   booths3 = new THREE.InstancedMesh(new THREE.BoxGeometry(1.0, 2.3, 1.0), new THREE.MeshLambertMaterial(), Math.max(1, bo.length));
   bo.forEach((p, i) => booths3.setColorAt(i, tmpC.set({easy: '#3fbf5f', med: '#ffcf1a', hard: '#e0322a'}[p.booth] || '#ffcf1a')));
   for (const m of [trees, trunks, lampPoles, lampArms, lampHeads, booths3]) { m.frustumCulled = false; scene.add(m); }
+  buildForest(); buildCemetery();
   updatePosts();
 }
 function setI(m, i, x, y, z, ry, sx, sy, sz) { tmpP.set(x, y + hAt(x, z), z); tmpQ.setFromAxisAngle(UP, ry); tmpS.set(sx, sy, sz); tmpM.compose(tmpP, tmpQ, tmpS); m.setMatrixAt(i, tmpM); }
@@ -244,6 +245,67 @@ function updatePosts() {
     setI(lampHeads, i, p.x + cx * 1.5, 5.82, p.y + cy * 1.5, -a, on, on, on); });
   bo.forEach((p, i) => setI(booths3, i, p.x, 1.15, p.y, 0, p.gone ? 1e-4 : 1, p.gone ? 1e-4 : 1, p.gone ? 1e-4 : 1));
   for (const m of [trees, trunks, lampPoles, lampArms, lampHeads, booths3]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+}
+
+// ------------------------------------------------------------ forests full of trees, a cemetery full of graves
+function inPolyF(p, x, y) { let c = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) { const xi = p[i], yi = p[i + 1], xj = p[j], yj = p[j + 1];
+  if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; }
+const rnd3 = (() => { let s = 99173; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
+let forestPts = [], forestTrees, forestTrunks, forestAt = [1e9, 1e9];
+const FOREST_MAX = 7000;
+function buildForest() {
+  const P = g.P, M = 350;
+  for (const a of g.areas) { if (a.k !== 'forest') continue;
+    const [x0, y0, x1, y1] = a.bb, S = 6.5;
+    for (let y = Math.max(y0, P.minY - M); y < Math.min(y1, P.maxY + M); y += S) for (let x = Math.max(x0, P.minX - M); x < Math.min(x1, P.maxX + M); x += S) {
+      const px = x + (rnd3() - .5) * S * 0.9, py = y + (rnd3() - .5) * S * 0.9;
+      if (!inPolyF(a.p, px, py)) continue;
+      const sf = g.surfaceAt(px, py); if (sf === 'paved' || sf === 'track' || sf === 'water' || g.collideCircle(px, py, 2)) continue;
+      forestPts.push([px, py, 2.2 + rnd3() * 1.8, rnd3()]); } }
+  const crown = new THREE.ConeGeometry(1, 2.4, 7); crown.translate(0, 1.2, 0);        // mix of pines (cones) look
+  forestTrees = new THREE.InstancedMesh(crown, new THREE.MeshLambertMaterial({flatShading: true}), FOREST_MAX);
+  forestTrunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.15, 0.22, 1, 5), mat('#5e4128'), FOREST_MAX);
+  for (const m of [forestTrees, forestTrunks]) { m.count = 0; m.frustumCulled = false; scene.add(m); }
+}
+function updateForest(a) {
+  if (Math.hypot(a.x - forestAt[0], a.y - forestAt[1]) < 30) return; forestAt = [a.x, a.y];
+  let n = 0; const R2 = 280 * 280;
+  for (const [x, y, R, t] of forestPts) { if (n >= FOREST_MAX) break; if ((x - a.x) ** 2 + (y - a.y) ** 2 > R2) continue;
+    const th = 2 + R * 0.6;
+    setI(forestTrunks, n, x, th / 2, y, 0, 1, th, 1);
+    setI(forestTrees, n, x, th * 0.7, y, t * 6, R, R * 1.6, R);
+    forestTrees.setColorAt(n, tmpC.set(['#2f5a26', '#355f2a', '#2a4f22', '#3b6a2c', '#466f2a'][Math.floor(t * 5)]));
+    n++; }
+  forestTrees.count = forestTrunks.count = n;
+  forestTrees.instanceMatrix.needsUpdate = forestTrunks.instanceMatrix.needsUpdate = true; if (forestTrees.instanceColor) forestTrees.instanceColor.needsUpdate = true;
+}
+function buildCemetery() {
+  const graves = [];
+  for (const a of g.areas) { if (a.k !== 'cemetery') continue;
+    let best = 0, ang = 0; for (let i = 0; i + 3 < a.p.length; i += 2) { const dx = a.p[i + 2] - a.p[i], dy = a.p[i + 3] - a.p[i + 1], l = Math.hypot(dx, dy); if (l > best) { best = l; ang = Math.atan2(dy, dx); } }
+    const c = Math.cos(ang), s = Math.sin(ang), cx = (a.bb[0] + a.bb[2]) / 2, cy = (a.bb[1] + a.bb[3]) / 2, R = Math.hypot(a.bb[2] - a.bb[0], a.bb[3] - a.bb[1]) / 2;
+    for (let v = -R; v < R; v += 3.0) for (let u = -R; u < R; u += 1.7) {          // rows of graves along the longest wall, with paths every few rows
+      if (Math.round((v + R) / 3.0) % 4 === 3) continue;
+      const x = cx + u * c - v * s, y = cy + u * s + v * c;
+      if (!inPolyF(a.p, x, y) || !inPolyF(a.p, x + c * 1.0, y + s * 1.0) || g.collideCircle(x, y, 1.2) || g.surfaceAt(x, y) === 'paved') continue;
+      if (rnd3() < 0.12) continue;
+      graves.push([x, y, ang + Math.PI / 2, rnd3()]); } }
+  const n = Math.max(1, graves.length);
+  const head = new THREE.InstancedMesh(new THREE.BoxGeometry(0.16, 1, 0.62), new THREE.MeshLambertMaterial(), n);
+  const slab = new THREE.InstancedMesh(new THREE.BoxGeometry(1.9, 0.22, 0.8), new THREE.MeshLambertMaterial(), n);
+  const crossV = new THREE.InstancedMesh(new THREE.BoxGeometry(0.09, 1.1, 0.09), mat('#d9d4c8'), n), crossH = new THREE.InstancedMesh(new THREE.BoxGeometry(0.09, 0.09, 0.5), mat('#d9d4c8'), n);
+  const flower = new THREE.InstancedMesh(new THREE.BoxGeometry(0.16, 0.22, 0.16), new THREE.MeshLambertMaterial(), n);
+  const STONE = ['#8a8a86', '#5d5d5f', '#2e2e30', '#b9b4a8', '#6f6355', '#3c3f44'], FL = ['#e0322a', '#ffcf1a', '#ffffff', '#b65cff', '#ff8a1f'];
+  graves.forEach(([x, y, a, t], i) => {
+    const hx = Math.cos(a), hy = Math.sin(a), hh = 0.7 + t * 0.6, cross = t > 0.8;
+    // headstone at one end of the slab
+    const ex = x - hx * 0.95, ey = y - hy * 0.95;
+    setI(head, i, ex, hh / 2, ey, -a, 1, cross ? 1e-4 : hh, 1); head.setColorAt(i, tmpC.set(STONE[Math.floor(t * 97) % STONE.length]));
+    setI(slab, i, x, 0.11, y, -a, 1, 1, 1); slab.setColorAt(i, tmpC.set(STONE[Math.floor(t * 53) % STONE.length]));
+    setI(crossV, i, ex, 0.55, ey, -a, cross ? 1 : 1e-4, cross ? 1 : 1e-4, cross ? 1 : 1e-4); setI(crossH, i, ex, 0.78, ey, -a, cross ? 1 : 1e-4, cross ? 1 : 1e-4, cross ? 1 : 1e-4);
+    setI(flower, i, x + hx * 0.3, 0.33, y + hy * 0.3, -a, 1, 1, 1); flower.setColorAt(i, tmpC.set(FL[Math.floor(t * 31) % FL.length]));
+  });
+  for (const m of [head, slab, crossV, crossH, flower]) { m.count = graves.length; m.frustumCulled = false; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; scene.add(m); }
 }
 
 // ------------------------------------------------------------ cars
@@ -429,6 +491,6 @@ function render() {
   // buildings blown up since the last frame
   for (const ch of chunks.values()) { let d = 0; for (const b of ch.list) if (b.destroyed) d++; if (d !== ch.dead) rebuildChunk(ch); }
   if ((postT -= dt) <= 0) { postT = 0.4; updatePosts(); }
-  updateCars(a, dk); updatePeople(a); updateMisc(a);
+  updateForest(a); updateCars(a, dk); updatePeople(a); updateMisc(a);
   R.render(scene, camera);
 }
