@@ -4669,7 +4669,7 @@ function draw2D() {
   ctx.fillStyle = 'rgba(0,0,0,.32)';
   if (GROUND !== 2) for (const c of vc) { const k = K(c); if (k.fly) continue; ctx.save(); ctx.translate(c.x + 0.55 + (c.z || 0) * 0.8, c.y + 0.7 + (c.z || 0) * 1.1); ctx.rotate(c.h); ctx.beginPath(); ctx.roundRect(-k.L / 2, -k.W / 2, k.L, k.W, 0.5); ctx.fill(); ctx.restore(); }
   const vb = buildings.filter(b => vis(b.bb));
-  drawDecals(vis); drawDealerGround(vis); drawLakeGround(vis); drawKartGround(vis); drawBikeParkGround(vis); drawAirGround(vis); drawPBGround(vis);
+  drawDecals(vis); drawDealerGround(vis); drawLakeGround(vis); drawKartGround(vis); drawBikeParkGround(vis); drawAirGround(vis); drawPBGround(vis); drawCredits(vis);
   ctx.fillStyle = 'rgba(0,0,0,.3)'; for (const b of vb) if (!b.destroyed) ctx.fill(b.shadow);
   ctx.fillStyle = 'rgba(0,0,0,.24)';                                             // tree shadows
   for (const p of vp) if (p.tree) { ctx.beginPath(); ctx.arc(p.x + p.R * 0.45, p.y + p.R * 0.55, p.R * 0.95, 0, 7); ctx.fill(); }
@@ -4962,7 +4962,7 @@ function toggle3D(force) {
   if (!on) { if (r3mod) r3mod.off(); document.body.classList.remove('r3'); return; }
   if (!P) return;
   hint('Ładuję 3D…', 2);
-  import('./game3d.js?v=0.50').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
+  import('./game3d.js?v=0.51').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
     .catch(e => { console.error(e); SET.r3d = false; saveSet(); updateBtn3D(); hint('Twoje urządzenie nie obsługuje 3D', 3); });
 }
 function updateBtn3D() { const b = $('btn3d'); if (b) b.textContent = SET.r3d ? '🧊 TRYB 3D: WŁ.' : '🧊 TRYB 3D (TEST): WYŁ.'; }
@@ -5361,6 +5361,15 @@ function pbPlayerShot() {                              // your marker replaces y
   if (pb.cd > 0) return true; pb.cd = 0.16;
   let h = ped.h, best = 1e9; for (const q of pb.players) if (q.team === 'red' && !q.out) { const a = Math.atan2(q.y - ped.y, q.x - ped.x), da = Math.abs(angDiff(a, ped.h)), d = Math.hypot(q.x - ped.x, q.y - ped.y); if (da < 0.3 && d < 45 && d * (1 + da * 3) < best) { best = d * (1 + da * 3); h = a; } }
   ped.h = h; ped.shotT = performance.now(); pbShoot(pb.you, h + (Math.random() - 0.5) * 0.04); return true;
+}
+function drawCredits(vis) {                       // the creators' names painted on the ground in the map's top-left corner
+  const x = P.minX + 6, y = P.minY + 6;
+  if (!vis([x - 2, y - 2, x + 30, y + 14])) return;
+  ctx.save(); ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+  const t = (dx, dy) => { ctx.font = 'bold 2px Barlow, sans-serif'; ctx.fillText('TWÓRCY GRY', x + dx, y + dy);
+    ctx.font = '4px "Russo One", sans-serif'; ctx.fillText('Filip K', x + dx, y + 2.6 + dy); ctx.fillText('Franek H', x + dx, y + 7 + dy); };
+  ctx.fillStyle = 'rgba(0,0,0,.4)'; t(0.25, 0.25); ctx.fillStyle = '#ffcf1a'; t(0, 0);
+  ctx.restore();
 }
 function drawPBGround(vis) {
   if (!vis([PB.x0 - 3, PB.y0 - 3, PB.x1 + 3, PB.y1 + 3])) return;
@@ -5778,5 +5787,5 @@ function drawFishHUD() {                             // screen space: the reelin
   ctx.fillStyle = '#ffcf1a'; ctx.fillRect(x, y + 14, w * Math.max(0, F.t / 7), 3);
 }
 
-window.__game = {PB, pb, startMission, booths, getMission: () => mission, riders, PLACE, boost, AIR, PSHAPE, airShop, openAirShop, takePlane, BP, rampAt, KART, kartRace, startKartRace, kNearest, LAKE, fishing, FISH, drawFishPic, onJetty, openFishShop, sfx, playSfx, mg, openMG, MGAMES, mgInp, call, offerCall, answerCall, dealer, buyCar, homeSpots, superC, sellHot, get buildings() { return buildings; }, streetOf, pkgs, RAMPS, ramp, blocks, copShots, NAMED, SET, openBig, openMenu, get pin() { return pin; }, set pin(v) { pin = v; }, get bigOn() { return bigOn; }, get menuOpen() { return menuOpen; }, onCarKill, startRamp, set wanted(v) { wanted = v; }, gunShop, buyArm, shootArm, bullets, cycleArm, get shotKey() { return shotKey; }, set shotKey(v) { shotKey = v; }, shopAction, riders, streetLabels: () => streetLabels, haunt, monsters, awaken, KINDS, spawnBonus, explode, get bonusVeh() { return bonusVeh; }, get jets() { return jets; }, makeCar, joy, drunks, get clock() { return clock; }, set clock(v) { clock = v; }, isNight, locals, balls, get zombie() { return zombie; }, cars, npcs, posts, pickups, police, addWanted, get wanted() { return wanted; }, damage, booths, prog, get mission() { return mission; }, startMission, PLACE, wrecks, get yard() { return yard; }, ped, player, keys, cam, respawn, toggleVehicle, G, get __labels() { return labels; }, K, CAR_COLORS, darkness, actor, fx, shells, nearestEnterable, missionTarget, drawGround3D, get P() { return P; }, get W() { return W; }, get H() { return H; }, get G3() { return G3; }, set G3(v) { G3 = v; }, get roads() { return roads; }, get pitches() { return pitches; }, TREE_DARK, TREE_LIGHT, get dt3() { return lastDt; }, ewa, get areas() { return areas; }, surfaceAt, collideCircle};
+window.__game = {P, PB, pb, startMission, booths, getMission: () => mission, riders, PLACE, boost, AIR, PSHAPE, airShop, openAirShop, takePlane, BP, rampAt, KART, kartRace, startKartRace, kNearest, LAKE, fishing, FISH, drawFishPic, onJetty, openFishShop, sfx, playSfx, mg, openMG, MGAMES, mgInp, call, offerCall, answerCall, dealer, buyCar, homeSpots, superC, sellHot, get buildings() { return buildings; }, streetOf, pkgs, RAMPS, ramp, blocks, copShots, NAMED, SET, openBig, openMenu, get pin() { return pin; }, set pin(v) { pin = v; }, get bigOn() { return bigOn; }, get menuOpen() { return menuOpen; }, onCarKill, startRamp, set wanted(v) { wanted = v; }, gunShop, buyArm, shootArm, bullets, cycleArm, get shotKey() { return shotKey; }, set shotKey(v) { shotKey = v; }, shopAction, riders, streetLabels: () => streetLabels, haunt, monsters, awaken, KINDS, spawnBonus, explode, get bonusVeh() { return bonusVeh; }, get jets() { return jets; }, makeCar, joy, drunks, get clock() { return clock; }, set clock(v) { clock = v; }, isNight, locals, balls, get zombie() { return zombie; }, cars, npcs, posts, pickups, police, addWanted, get wanted() { return wanted; }, damage, booths, prog, get mission() { return mission; }, startMission, PLACE, wrecks, get yard() { return yard; }, ped, player, keys, cam, respawn, toggleVehicle, G, get __labels() { return labels; }, K, CAR_COLORS, darkness, actor, fx, shells, nearestEnterable, missionTarget, drawGround3D, get P() { return P; }, get W() { return W; }, get H() { return H; }, get G3() { return G3; }, set G3(v) { G3 = v; }, get roads() { return roads; }, get pitches() { return pitches; }, TREE_DARK, TREE_LIGHT, get dt3() { return lastDt; }, ewa, get areas() { return areas; }, surfaceAt, collideCircle};
 }

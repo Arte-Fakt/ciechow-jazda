@@ -234,7 +234,7 @@ Każdy push na gałąź `main` automatycznie publikuje katalog `game/` na GitHub
 
 ## 0.50 – twórcy
 
-- W lewym dolnym rogu ekranu: „Twórcy gry: Filip K · Franek H”.
+- W lewym górnym rogu mapy, namalowane na ziemi: „Twórcy gry: Filip K · Franek H” (widać w 2D i 3D).
 
 ## 0.49 – paintball
 
