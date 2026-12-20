@@ -201,7 +201,7 @@ const KINDS = {
   f16:     {L: 15, W: 2.6, top: 200, acc: 24, fly: true, plane: {vTO: 62, vStall: 42, fw: 1.6}, gun: 'rocket', bonus: true, armor: 0.2, name: 'F-16', desc: 'myśliwiec z rakietami'},
   f22:     {L: 18.9, W: 3.6, top: 240, acc: 30, fly: true, plane: {vTO: 62, vStall: 38, fw: 2.6}, gun: 'rocket', bonus: true, armor: 0.12, name: 'F-22 Raptor', desc: 'najszybszy myśliwiec, rakiety'},
   apache:  {L: 14.7, W: 3.2, top: 48, fly: true, armor: 0.15, gun: 'rocket', gun2: 'mg', bonus: true, name: 'AH-64 Apache', desc: 'śmigłowiec szturmowy: rakiety (Spacja) i karabin (Ctrl / X / lewy przycisk myszy)'},
-  ratte:   {L: 35, W: 14, top: 8, acc: 2.5, offroad: 1, mass: 400, crush: true, smash: true, armor: 0.02, gun: 'ratte', gun2: 'mg', pivot: true, bonus: true, name: 'Landkreuzer P.1000 Ratte', desc: 'superciężki czołg'},
+  ratte:   {L: 35, W: 14, top: 19.5, kmh: 70, acc: 4, offroad: 1, mass: 400, crush: true, smash: true, armor: 0.02, gun: 'ratte', gun2: 'mg', pivot: true, bonus: true, name: 'Landkreuzer P.1000 Ratte', desc: 'superciężki czołg'},
   milj:    {L: 4.6, W: 2.2, top: 38, acc: 13, offroad: 1, mass: 2.5, armor: 0.35, gun: 'mgj', bonus: true, name: 'Wojskowy łazik', desc: 'pancerny, z karabinem'},
   b52:     {L: 30, W: 5, top: 165, acc: 8, fly: true, plane: {vTO: 62, vStall: 46, fw: 3.2}, gun: 'nuke', bonus: true, armor: 0.2, name: 'B-52 Stratofortress', desc: 'ciężki bombowiec z bombą atomową – Spacja zrzuca atomówkę (raz na 30 s)'},
   b2:      {L: 21, W: 4.5, top: 175, acc: 10, fly: true, plane: {vTO: 64, vStall: 44, fw: 3.4}, gun: 'bomb', bonus: true, armor: 0.12, name: 'B-2 Spirit', desc: 'bombowiec – latające skrzydło, Spacja zrzuca bomby'},
@@ -5174,7 +5174,7 @@ function toggle3D(force) {
   if (!on) { if (r3mod) r3mod.off(); document.body.classList.remove('r3'); return; }
   if (!P) return;
   hint('Ładuję 3D…', 2);
-  import('./game3d.js?v=0.64').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
+  import('./game3d.js?v=0.65').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
     .catch(e => { console.error(e); SET.r3d = false; saveSet(); updateBtn3D(); hint('Twoje urządzenie nie obsługuje 3D', 3); });
 }
 function updateBtn3D() { const b = $('btn3d'); if (b) b.textContent = SET.r3d ? '🧊 TRYB 3D: WŁ.' : '🧊 TRYB 3D (TEST): WYŁ.'; }
@@ -5752,7 +5752,7 @@ function bmTake(kind) {
   const L = KINDS[kind].L, ang = Math.atan2(PLACE.dino ? PLACE.dino.y - BM.spot.y : 0, PLACE.dino ? PLACE.dino.x - BM.spot.x : 1);
   const c = makeCar(BM.spot.x + Math.cos(ang) * (L / 2 + 5), BM.spot.y + Math.sin(ang) * (L / 2 + 5), ang, 3, kind); c.bmOwn = kind; cars.push(c);
   closeBM(); Object.assign(player, {car: c, last: c, mode: 'car'}); setMode();
-  hint(kind === 'ratte' ? 'Ratte: gaz – jazda (powoli!), Spacja – działa 280 mm, Ctrl/X – karabin' : 'Łazik: Spacja – karabin', 3);
+  hint(kind === 'ratte' ? 'Ratte: gaz – jazda (do 70 km/h), Spacja – działa 280 mm, Ctrl/X – karabin' : 'Łazik: Spacja – karabin', 3);
 }
 function stepBM() { if (BM.open && !nearBM()) closeBM(); }
 function drawBMGround(vis) {

@@ -232,6 +232,10 @@ Każdy push na gałąź `main` automatycznie publikuje katalog `game/` na GitHub
 - Co jakiś czas ktoś kupuje auto i odjeżdża, a na plac przyjeżdża nowy towar.
 - Nowe pojazdy: Wyścigówka i Motor.
 
+## 0.65 – szybszy Ratte
+
+Landkreuzer P.1000 Ratte jeździ do 70 km/h.
+
 ## 0.64 – czarny rynek w 3D
 
 - Polana w lesie bez drzew, namiot moro, lada ze sprzedawcą, skrzynki, beczki, siatka maskująca i migające ognisko ze światłem.
