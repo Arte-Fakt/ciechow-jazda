@@ -232,6 +232,10 @@ Każdy push na gałąź `main` automatycznie publikuje katalog `game/` na GitHub
 - Co jakiś czas ktoś kupuje auto i odjeżdża, a na plac przyjeżdża nowy towar.
 - Nowe pojazdy: Wyścigówka i Motor.
 
+## 0.32 – Ewa Makowiec
+
+- Na dachu Dino, od strony Średzkiej, stoi Ewa Makowiec i bez przerwy śpiewa (`sounds/ewa1.mp3`, w pętli, głośniej im bliżej, słychać do ok. 90 m). Widać ją w 2D i 3D, z podpisem nad głową.
+
 ## 0.31 – tryb 3D (test)
 
 - Przycisk „TRYB 3D” na ekranie startowym albo klawisz `T` w grze. Symulacja zostaje ta sama, zmienia się tylko obraz (three.js, `game/game3d.js`, biblioteka w `game/vendor/`).

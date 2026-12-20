@@ -551,7 +551,7 @@ function step(dt) {
   stepLocals(dt); stepRiders(dt);
   if (player.mode === 'foot') stepPed(dt);
   if (running) { stepMissions(dt); stepPolice(dt); stepShop(); stepPickups(dt); stepDayNight(dt); stepBonus(dt); stepHaunt(dt); stepGunShop(); stepDealer(dt); stepHomes(dt); stepCall(dt); stepMGWorld(); }
-  stepArms(dt);
+  stepArms(dt); stepEwa(dt);
   if (running) { stepLife(dt); stepStats(dt); stepPackages(); stepRamps(dt); stepBlocks(dt); stepVillagers(dt); stepPin(); }
 }
 
@@ -2425,7 +2425,7 @@ function recycleWorld() {
 let sfxAngryT = 0;
 let ac = null, osc, osc2, gain, filt;
 // ---- recorded sounds from game/sounds/: name1.mp3, name2.mp3… per group; synth stays as the fallback
-const SFX_GROUPS = {krzyk: 1, kierowca: 2, rower: 1, kukirin: 1, zul: 1}, sfx = {};
+const SFX_GROUPS = {krzyk: 1, kierowca: 2, rower: 1, kukirin: 1, zul: 1, ewa: 1}, sfx = {};
 function loadSfx() {
   for (const [g, n] of Object.entries(SFX_GROUPS)) for (let i = 1; i <= n; i++)
     fetch('sounds/' + g + i + '.mp3').then(r => r.ok ? r.arrayBuffer() : null).then(b => b && ac.decodeAudioData(b)).then(buf => { if (buf) (sfx[g] ||= []).push(buf); }).catch(() => {});
@@ -2436,6 +2436,33 @@ function playSfx(g, x, y, vol = 1) {
   const src = ac.createBufferSource(), gn = ac.createGain(); src.buffer = L[Math.floor(Math.random() * L.length)];
   src.playbackRate.value = 0.94 + Math.random() * 0.12; gn.gain.value = vol * Math.max(0.12, 1 - d / 80);
   src.connect(gn); gn.connect(master); src.start(); return true;
+}
+// ---- Ewa Makowiec: sings on the roof of Dino, all day long
+const ewa = {x: 0, y: 0, h: 1.6, vx: 0, vy: 0, walk: 0, down: 0, shirt: '#e0408a', pants: '#2b2b55', hair: '#f2c94c', skin: '#e8b48c', name: 'Ewa Makowiec', on: false, t: 0};
+let ewaSrc = null, ewaGain = null;
+function setupEwa() {
+  const d = buildings.find(b => b.lb === 'Dino'); if (!d) return;
+  [ewa.x, ewa.y] = d.roof.cx; ewa.b = d; ewa.on = true;
+  const rp = nearestRoadPoint(ewa.x, ewa.y);             // stand at the roof edge facing the street, so people see her
+  if (rp) { const dx = rp.x - ewa.x, dy = rp.y - ewa.y, l = Math.hypot(dx, dy) || 1; let t = 0;
+    while (t < l && inPoly(d.p, ewa.x + dx / l * (t + 2.5), ewa.y + dy / l * (t + 2.5))) t += 0.5;
+    ewa.x += dx / l * t; ewa.y += dy / l * t; ewa.face = Math.atan2(dy, dx); }
+}
+function stepEwa(dt) {
+  if (!ewa.on) return;
+  ewa.t += dt; ewa.h = (ewa.face || 1.6) + Math.sin(ewa.t * 0.5) * 0.9; ewa.walk = ewa.t * 3;      // sways and turns to the audience
+  ewa.vx = Math.cos(ewa.t * 1.4) * 0.3; ewa.vy = 0;
+  if (!ac || !sound || !sfx.ewa?.length) return;
+  if (!ewaSrc) { ewaSrc = ac.createBufferSource(); ewaSrc.buffer = sfx.ewa[0]; ewaSrc.loop = true; ewaGain = ac.createGain(); ewaGain.gain.value = 0;
+    ewaSrc.connect(ewaGain); ewaGain.connect(master); ewaSrc.start(); }
+  const a = actor(), d = Math.hypot(ewa.x - a.x, ewa.y - a.y);
+  ewaGain.gain.value = d > 90 ? 0 : 0.85 * (1 - d / 90) ** 1.5;
+}
+function drawEwaName() {             // screen space, above her head
+  if (!ewa.on) return;
+  const q = scr(ewa.x, ewa.y, (ewa.b.top3 || 5) + 2.4); if (!q[2] || q[0] < -80 || q[0] > W + 80 || q[1] < -20 || q[1] > H + 20) return;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.font = '700 14px Barlow, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = '#000';
+  const t = '♪ ' + ewa.name + ' ♪'; ctx.strokeText(t, q[0], q[1] - 18); ctx.fillStyle = '#ff8ac4'; ctx.fillText(t, q[0], q[1] - 18);
 }
 function startAudio() {
   try {
@@ -4499,7 +4526,7 @@ function draw() {
   if (G3 && G3.on) {                  // 3D: the ground comes from this same drawing, everything standing up from three.js
     G3.render();
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
-    drawLabels(); drawGuide(); drawMinimap(); return;
+    drawLabels(); drawEwaName(); drawGuide(); drawMinimap(); return;
   }
   draw2D();
 }
@@ -4563,7 +4590,7 @@ function draw2D() {
   for (const r of riders) if (!r.gone && visP(r.x, r.y)) drawRider(r);
   for (const n of locals) if (!n.gone && visP(n.x, n.y)) drawPerson(n, n.S);
   if (player.mode === 'foot') { drawPerson(ped, 1.8); drawPedGun(); }
-  drawLocalsOver(visP); drawNames(visP);
+  drawLocalsOver(visP); drawNames(visP); if (ewa.on && visP(ewa.x, ewa.y)) drawPerson(ewa, 2.1);
   // lamp posts (seen from above: pole cap + arm with the lamp over the road)
   for (const p of vp) if (p.lamp && !p.broken) {
     ctx.strokeStyle = '#3c4046'; ctx.lineWidth = 0.2; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + Math.cos(p.ang) * 1.3, p.y + Math.sin(p.ang) * 1.3); ctx.stroke();
@@ -4596,7 +4623,7 @@ function draw2D() {
   ctx.rect(vx0, vy0, vx1 - vx0, vy1 - vy0); ctx.rect(P.minX, P.minY, P.maxX - P.minX, P.maxY - P.minY); ctx.fill('evenodd');
   ctx.lineWidth = 0.9; ctx.strokeStyle = '#fff'; ctx.strokeRect(P.minX, P.minY, P.maxX - P.minX, P.maxY - P.minY);
   ctx.setLineDash([2, 2]); ctx.strokeStyle = '#e02020'; ctx.strokeRect(P.minX, P.minY, P.maxX - P.minX, P.maxY - P.minY); ctx.setLineDash([]);
-  drawLabels();
+  drawLabels(); drawEwaName();
   drawGuide();
   drawMinimap();
 }
@@ -4827,7 +4854,7 @@ function toggle3D(force) {
   if (!on) { if (r3mod) r3mod.off(); document.body.classList.remove('r3'); return; }
   if (!P) return;
   hint('Ładuję 3D…', 2);
-  import('./game3d.js?v=0.31').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
+  import('./game3d.js?v=0.32').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
     .catch(e => { console.error(e); SET.r3d = false; saveSet(); updateBtn3D(); hint('Twoje urządzenie nie obsługuje 3D', 3); });
 }
 function updateBtn3D() { const b = $('btn3d'); if (b) b.textContent = SET.r3d ? '🧊 TRYB 3D: WŁ.' : '🧊 TRYB 3D (TEST): WYŁ.'; }
@@ -4863,7 +4890,7 @@ function boot(saved) {
     seed = 4242;
     for (let i = 0; i < N_TRAFFIC; i++) { const c = makeCar(0, 0, 0, 2 + (i * 3) % 8, ['bus', 'truck', 'sport', 'suv', 'car', 'car', 'sport', 'car', 'suv', 'car'][i % 10]); c.traffic = true; if (spawnTraffic(c, a, 40, 400)) cars.push(c); }
     for (let i = 0; i < N_NPC; i++) { const n = makeNpc(); if (spawnNpc(n, a, 15, 220)) npcs.push(n); }
-    setupHomeParking(); setupDest(); for (const n of npcs) if (Math.random() < 0.5) planErrand(n); setupMiniGames(); setupRiders(); setupVillagers(); placePackages(); placeRamps();
+    setupHomeParking(); setupEwa(); setupDest(); for (const n of npcs) if (Math.random() < 0.5) planErrand(n); setupMiniGames(); setupRiders(); setupVillagers(); placePackages(); placeRamps();
     { const t = makeCar(0, 0, 0, 1, 'tractor'); t.farmer = true; if (spawnTraffic(t, a, 60, 400)) cars.push(t); }
     if (!miniOn) mini.style.display = 'none';
     setMode();
@@ -4872,5 +4899,5 @@ function boot(saved) {
   }).catch(e => { console.error(e); $('go').textContent = 'Nie udało się wczytać mapy'; });
 }
 hot?.ready ? hot.ready(d => boot(d)) : boot(hot?.data ?? {});
-window.__game = {sfx, playSfx, mg, openMG, MGAMES, mgInp, call, offerCall, answerCall, dealer, buyCar, homeSpots, superC, sellHot, get buildings() { return buildings; }, streetOf, pkgs, RAMPS, ramp, blocks, copShots, NAMED, SET, openBig, openMenu, get pin() { return pin; }, set pin(v) { pin = v; }, get bigOn() { return bigOn; }, get menuOpen() { return menuOpen; }, onCarKill, startRamp, set wanted(v) { wanted = v; }, gunShop, buyArm, shootArm, bullets, cycleArm, get shotKey() { return shotKey; }, set shotKey(v) { shotKey = v; }, shopAction, riders, streetLabels: () => streetLabels, haunt, monsters, awaken, KINDS, spawnBonus, explode, get bonusVeh() { return bonusVeh; }, get jets() { return jets; }, makeCar, joy, drunks, get clock() { return clock; }, set clock(v) { clock = v; }, isNight, locals, balls, get zombie() { return zombie; }, cars, npcs, posts, pickups, police, addWanted, get wanted() { return wanted; }, damage, booths, prog, get mission() { return mission; }, startMission, PLACE, wrecks, get yard() { return yard; }, ped, player, keys, cam, respawn, toggleVehicle, G, get __labels() { return labels; }, K, CAR_COLORS, darkness, actor, fx, shells, nearestEnterable, missionTarget, drawGround3D, get P() { return P; }, get W() { return W; }, get H() { return H; }, get G3() { return G3; }, set G3(v) { G3 = v; }, get roads() { return roads; }, get pitches() { return pitches; }, TREE_DARK, TREE_LIGHT, get dt3() { return lastDt; }};
+window.__game = {sfx, playSfx, mg, openMG, MGAMES, mgInp, call, offerCall, answerCall, dealer, buyCar, homeSpots, superC, sellHot, get buildings() { return buildings; }, streetOf, pkgs, RAMPS, ramp, blocks, copShots, NAMED, SET, openBig, openMenu, get pin() { return pin; }, set pin(v) { pin = v; }, get bigOn() { return bigOn; }, get menuOpen() { return menuOpen; }, onCarKill, startRamp, set wanted(v) { wanted = v; }, gunShop, buyArm, shootArm, bullets, cycleArm, get shotKey() { return shotKey; }, set shotKey(v) { shotKey = v; }, shopAction, riders, streetLabels: () => streetLabels, haunt, monsters, awaken, KINDS, spawnBonus, explode, get bonusVeh() { return bonusVeh; }, get jets() { return jets; }, makeCar, joy, drunks, get clock() { return clock; }, set clock(v) { clock = v; }, isNight, locals, balls, get zombie() { return zombie; }, cars, npcs, posts, pickups, police, addWanted, get wanted() { return wanted; }, damage, booths, prog, get mission() { return mission; }, startMission, PLACE, wrecks, get yard() { return yard; }, ped, player, keys, cam, respawn, toggleVehicle, G, get __labels() { return labels; }, K, CAR_COLORS, darkness, actor, fx, shells, nearestEnterable, missionTarget, drawGround3D, get P() { return P; }, get W() { return W; }, get H() { return H; }, get G3() { return G3; }, set G3(v) { G3 = v; }, get roads() { return roads; }, get pitches() { return pitches; }, TREE_DARK, TREE_LIGHT, get dt3() { return lastDt; }, ewa};
 }
