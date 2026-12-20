@@ -27,6 +27,9 @@ canvas{display:block}
 #touch{display:none}
 body.touch #touch{display:block}
 body.touch #help{display:none}
+#credits{position:fixed;left:14px;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 44px);z-index:5;pointer-events:none;font:16px 'Russo One',sans-serif;color:#ffcf1a;text-shadow:0 1px 3px #000,0 0 2px #000;letter-spacing:.5px}
+#credits small{display:block;font:600 11px Barlow,sans-serif;color:#fff;opacity:.85;letter-spacing:1px;text-transform:uppercase}
+body.touch #credits{bottom:auto;top:calc(env(safe-area-inset-top) + 70px);font-size:14px}
 .tb{position:fixed;bottom:max(18px,env(safe-area-inset-bottom));width:74px;height:74px;border-radius:50%;border:3px solid rgba(0,0,0,.7);background:rgba(20,22,20,.55);color:#fff;font:22px "Russo One",sans-serif;display:grid;place-items:center;touch-action:none}
 .tb.on{background:rgba(255,207,26,.75);color:#000}
 #tL{left:16px}#tR{left:102px}
@@ -199,6 +202,7 @@ body.touch #banner{top:54%}
 <div id="call" hidden role="dialog" aria-label="Telefon"><div class="ch"><span class="ring">📞</span><div><small>Dzwoni telefon</small><b id="callFrom"></b></div><span id="callT"></span></div>
 <p id="callTxt"></p><div class="cr"><span id="callPay"></span><span id="callTime"></span></div>
 <div class="cb"><button id="callYes">Wchodzę w to <small>(1)</small></button><button id="callNo">Rezygnuję <small>(2)</small></button></div></div>
+<div id="credits"><small>Twórcy gry</small>Filip K · Franek H</div>
 <div id="attr">© OpenStreetMap contributors</div>
 <div id="touch">
   <div class="tb" id="tL" data-k="left">◀</div>
@@ -292,6 +296,6 @@ body.touch #banner{top:54%}
 <li>Gra zapisuje się sama. „Nowa gra” kasuje postęp.</li>
 </ul>
 </div><div class="bot"><button id="howgo">Rozumiem – wracam</button></div></div>
-<script src="game.js?v=0.49"></script>
+<script src="game.js?v=0.50"></script>
 </body>
 </html>

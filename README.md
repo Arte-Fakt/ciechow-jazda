@@ -232,6 +232,10 @@ Każdy push na gałąź `main` automatycznie publikuje katalog `game/` na GitHub
 - Co jakiś czas ktoś kupuje auto i odjeżdża, a na plac przyjeżdża nowy towar.
 - Nowe pojazdy: Wyścigówka i Motor.
 
+## 0.50 – twórcy
+
+- W lewym dolnym rogu ekranu: „Twórcy gry: Filip K · Franek H”.
+
 ## 0.49 – paintball
 
 - Pole do paintballa między torem kartingowym a lotniskiem: nadmuchiwane bunkry, siatka, bazy drużyn.
