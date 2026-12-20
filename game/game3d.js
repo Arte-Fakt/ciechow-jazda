@@ -161,7 +161,7 @@ function bParts0(b, idx) {
     quad(walls, [x1, 0, y1], [x2, 0, y2], [x2, H, y2], [x1, H, y1], wc, [[u0, 0], [u1, 0], [u1, v1], [u0, v1]]);
   }
   // roof over the oriented box (like the 2D roofs)
-  const r3 = b.r3 || {type: 'flat', col: '#999', o: null}, rc = new THREE.Color(r3.col), o = r3.o;
+  const r3 = b.r3 || {type: 'flat', col: '#999', o: null}, rc = new THREE.Color(r3.col).lerp(SNOW, g.XMAS ? 0.72 : 0), o = r3.o;
   if (!o || r3.type === 'flat') {
     const pts = []; for (let i = 0; i < n; i++) pts.push(new THREE.Vector2(p[i * 2], p[i * 2 + 1]));
     const tris = THREE.ShapeUtils.triangulateShape(pts, []);
@@ -231,7 +231,8 @@ function buildPosts() {
   const crownG = new THREE.IcosahedronGeometry(1, 1);
   trees = new THREE.InstancedMesh(crownG, new THREE.MeshLambertMaterial({flatShading: true}), Math.max(1, tr.length));
   trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.18, 0.26, 1, 6), mat('#6b4a2e'), Math.max(1, tr.length));
-  tr.forEach((p, i) => trees.setColorAt(i, tmpC.set(i % 3 ? g.TREE_LIGHT[Math.floor(p.tone * 4)] : g.TREE_DARK[Math.floor(p.tone * 4)])));
+  tr.forEach((p, i) => trees.setColorAt(i, tmpC.set(i % 3 ? g.TREE_LIGHT[Math.floor(p.tone * 4)] : g.TREE_DARK[Math.floor(p.tone * 4)]).lerp(SNOW, g.XMAS && !g.isXTree(p) ? 0.45 : 0)));
+  if (g.XMAS) buildXmasTrees(tr);
   lampPoles = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.09, 0.13, 6, 6), mat('#4b4f55'), Math.max(1, lp.length));
   lampArms = new THREE.InstancedMesh(new THREE.BoxGeometry(1.6, 0.08, 0.08), mat('#4b4f55'), Math.max(1, lp.length));
   lampHeadMat = new THREE.MeshBasicMaterial({color: 0x999990});
@@ -241,6 +242,32 @@ function buildPosts() {
   for (const m of [trees, trunks, lampPoles, lampArms, lampHeads, booths3]) { m.frustumCulled = false; scene.add(m); }
   buildForest(); buildCemetery();
   updatePosts();
+}
+const XB = ['#ff3030', '#ffd21a', '#3ad1ff', '#4cff5a', '#ff5ad8', '#ffffff'];
+function buildXmasTrees(tr) {                   // baubles and fairy lights on every fourth village tree
+  const xs = tr.filter(p => g.isXTree(p) && !p.gone); if (!xs.length) return;
+  const N = xs.length * 26, bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.13, 6, 4), new THREE.MeshBasicMaterial(), N);
+  const balls = new THREE.InstancedMesh(new THREE.SphereGeometry(0.28, 10, 8), new THREE.MeshPhongMaterial({shininess: 90}), xs.length * 8);
+  const star = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.45), new THREE.MeshBasicMaterial({color: '#ffd21a'}), xs.length);
+  let n = 0, nb = 0;
+  xs.forEach((p, k) => { const R = p.R || 2.5, th = 1.6 + R * 0.5, cy = th + R * 0.75;
+    for (let i = 0; i < 26; i++) { const a = i * 0.75, yy = -0.9 + i / 26 * 1.8, rr = Math.sqrt(Math.max(0.05, 1 - yy * yy)) * 1.02;
+      setI(bulbs, n, p.x + Math.cos(a) * rr * R, cy + yy * R * 1.15, p.y + Math.sin(a) * rr * R, 0, 1, 1, 1); bulbs.setColorAt(n++, tmpC.set(XB[i % XB.length])); }
+    for (let i = 0; i < 8; i++) { const a = i * 2.3 + k, yy = -0.6 + (i % 4) * 0.35, rr = Math.sqrt(1 - yy * yy) * 1.0;
+      setI(balls, nb, p.x + Math.cos(a) * rr * R, cy + yy * R * 1.15, p.y + Math.sin(a) * rr * R, 0, 1, 1, 1); balls.setColorAt(nb++, tmpC.set(['#c81818', '#e0b020', '#2850d0', '#c0c0c8'][i % 4])); }
+    setI(star, k, p.x, cy + R * 1.2, p.y, 0, 1, 1.3, 1); });
+  for (const m of [bulbs, balls, star]) { m.frustumCulled = false; scene.add(m); }
+}
+function carXmas(grp, c) {                       // a garland of bulbs around the top of the car
+  const k = g.K(c); if (k.fly || k.L < 2.6 || k.plane) return;
+  grp.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(grp); if (!isFinite(bb.max.y)) return;
+  const top = bb.max.y - grp.position.y - 0.02, hl = k.L * 0.36, hw = k.W * 0.42, per = 2 * (2 * hl + 2 * hw), n = Math.max(10, Math.round(per / 0.45));
+  const geo = new THREE.SphereGeometry(0.06, 6, 4);
+  for (let i = 0; i < n; i++) { let d = i / n * per, u, v;
+    if (d < 2 * hl) { u = -hl + d; v = -hw; } else if ((d -= 2 * hl) < 2 * hw) { u = hl; v = -hw + d; } else if ((d -= 2 * hw) < 2 * hl) { u = hl - d; v = hw; } else { d -= 2 * hl; u = -hl; v = hw - d; }
+    const b = new THREE.Mesh(geo, mat(XB[i % XB.length], true)); b.position.set(u, top * 0.92, v); grp.add(b); }
+  const wr = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.07, 6, 14), mat('#1f6b2a')); wr.position.set(k.L * 0.5 + 0.02, top * 0.55, 0); wr.rotation.y = Math.PI / 2; grp.add(wr);
+  const bow = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 4), mat('#d81e1e')); bow.position.set(k.L * 0.5 + 0.05, top * 0.55 - 0.24, 0); grp.add(bow);
 }
 function setI(m, i, x, y, z, ry, sx, sy, sz) { tmpP.set(x, y + hAt(x, z), z); tmpQ.setFromAxisAngle(UP, ry); tmpS.set(sx, sy, sz); tmpM.compose(tmpP, tmpQ, tmpS); m.setMatrixAt(i, tmpM); }
 function updatePosts() {
@@ -283,7 +310,7 @@ function updateForest(a) {
     const th = 2 + R * 0.6;
     setI(forestTrunks, n, x, th / 2, y, 0, 1, th, 1);
     setI(forestTrees, n, x, th * 0.7, y, t * 6, R, R * 1.6, R);
-    forestTrees.setColorAt(n, tmpC.set(['#2f5a26', '#355f2a', '#2a4f22', '#3b6a2c', '#466f2a'][Math.floor(t * 5)]));
+    forestTrees.setColorAt(n, tmpC.set(['#2f5a26', '#355f2a', '#2a4f22', '#3b6a2c', '#466f2a'][Math.floor(t * 5)]).lerp(SNOW, g.XMAS ? 0.4 : 0));
     n++; }
   forestTrees.count = forestTrunks.count = n;
   forestTrees.instanceMatrix.needsUpdate = forestTrunks.instanceMatrix.needsUpdate = true; if (forestTrees.instanceColor) forestTrees.instanceColor.needsUpdate = true;
@@ -379,6 +406,7 @@ function wheel(r, w) {
   for (let i = 0; i < 3; i++) { const s = new THREE.Mesh(geos.spoke, M3.chrome()); s.rotation.z = i * Math.PI / 3; grp.add(s); }
   return grp;
 }
+const SNOW = new THREE.Color('#f4f7fa');
 function carMesh(c) {
   makeEnv();
   const k = g.K(c), L = k.L, Wd = k.W, kind = c.kind, [mid, edge, roofc] = g.CAR_COLORS[(c.color | 0) % g.CAR_COLORS.length];
@@ -517,7 +545,7 @@ function updateCars(a, k) {
     if (Math.abs(c.x - a.x) > 260 || Math.abs(c.y - a.y) > 260) continue;
     let m = carMeshes.get(c); const sig = c.kind + (c.color | 0) + (c.cop ? 'p' : '');
     if (m && m.userData.sig !== sig) { scene.remove(m); m = null; }
-    if (!m) { m = carMesh(c); carMeshes.set(c, m); scene.add(m); }
+    if (!m) { m = carMesh(c); if (g.XMAS) carXmas(m, c); carMeshes.set(c, m); scene.add(m); }
     seen.add(c);
     const fx = Math.cos(c.h), fy = Math.sin(c.h), L2 = g.K(c).L / 2, W2 = g.K(c).W / 2;
     const pf = Math.atan2(hAt(c.x + fx * L2, c.y + fy * L2) - hAt(c.x - fx * L2, c.y - fy * L2), 2 * L2), pr = Math.atan2(hAt(c.x - fy * W2, c.y + fx * W2) - hAt(c.x + fy * W2, c.y - fx * W2), 2 * W2);
@@ -551,6 +579,10 @@ function personMesh(p) {
   inner.add(l1, l2, t, a1, a2, h, hr);
   if (p.cross) { const cr = new THREE.Mesh(box(0.04, 0.4, 0.04), mat('#e8c04a')); cr.position.set(0.3, 1.2, 0); inner.add(cr); }
   if (p.bag) { const bg = new THREE.Mesh(box(0.14, 0.34, 0.34), mat(p.bag)); bg.position.set(-0.22, 1.15, 0); inner.add(bg); }
+  if (g.XMAS && g.monsters && g.monsters.includes(p)) {          // Santa hat for the haunted-house monsters
+    const red = mat('#d81e1e'), wh = mat('#ffffff'), hat = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.42, 10), red); hat.position.set(-0.04, 1.92, 0); hat.rotation.z = 0.35;
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.055, 6, 14), wh); rim.rotation.x = Math.PI / 2; rim.position.set(0, 1.74, 0);
+    const pom = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), wh); pom.position.set(-0.12, 2.1, 0); inner.add(hat, rim, pom); }
   grp.userData = {l1, l2, a1, a2, inner};
   return grp;
 }

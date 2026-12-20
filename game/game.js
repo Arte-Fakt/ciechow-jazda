@@ -11,8 +11,10 @@ const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in wind
 if (isTouch) document.body.classList.add('touch');
 
 // ---------------------------------------------------------------- styles
+const XMAS = true;
 const ROAD_FILL = {tertiary:'#38393b', unclassified:'#3e3f41', residential:'#414244', living_street:'#48494a',
   service:'#4b4c4d', track:'#9d845b', footway:'#cdc4ab', path:'#b6a27a', cycleway:'#b06a55', steps:'#b8b8b8'};
+if (XMAS) Object.assign(ROAD_FILL, {track: '#d9d3c8', footway: '#e2e0da', path: '#ddd8ce', cycleway: '#d9c4bd'});
 const ROAD_ORDER = ['path','footway','cycleway','steps','track','service','living_street','residential','unclassified','tertiary'];
 const PAVED = new Set(['tertiary','unclassified','residential','living_street','service']);
 const AREA_ORDER = ['farmland','grass','residential','allotments','scrub','cemetery','industrial','parking','pitch','forest','water'];
@@ -50,6 +52,18 @@ function makePatterns() {
     parking: noisePattern('#7b7b7b', [['#737373', 160, 1.5]], 128, 20),
     pitch: '#5aa84a', water: '#3f7fbf',
   };
+  if (XMAS) Object.assign(FILL, {                    // winter: everything under snow, a few blades and furrows peeking through
+    ground: noisePattern('#eef2f5', [['#dfe6ec', 260, 2], ['#ffffff', 200, 1.6], ['#b9c8a8', 30, 1.2]], 128, 24),
+    grass: noisePattern('#f0f4f7', [['#e1e8ee', 220, 2], ['#ffffff', 160, 1.5], ['#bccaa9', 25, 1.2]], 128, 24),
+    residential: noisePattern('#edf1f4', [['#dde5eb', 200, 2], ['#ffffff', 120, 1.4]], 128, 24),
+    allotments: noisePattern('#e8eef0', [['#cfd9d0', 120, 3], ['#ffffff', 90, 2]], 128, 30),
+    scrub: noisePattern('#e4ebee', [['#9fb59a', 60, 5], ['#ffffff', 40, 4]], 128, 30),
+    forest: noisePattern('#dfe7ea', [['#2c5025', 40, 8], ['#3f6c34', 40, 6], ['#ffffff', 25, 4]], 128, 32),
+    farmland: noisePattern('#f2f4f6', [['#e4e9ee', 80, 2]], 128, 24, (g, s) => {
+      g.strokeStyle = 'rgba(150,140,110,.25)'; g.lineWidth = 2;
+      for (let i = -s; i < 2 * s; i += 12) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i + s * 0.6, s); g.stroke(); } }),
+    pitch: '#e9f0ea', water: '#8fb6d6',
+  });
 }
 
 // ---------------------------------------------------------------- data
@@ -2661,6 +2675,8 @@ function drawNight(vp, vc, visP) {
     .map(b => ({x: (b.bb[0] + b.bb[2]) / 2, y: (b.bb[1] + b.bb[3]) / 2, R: Math.hypot(b.bb[2] - b.bb[0], b.bb[3] - b.bb[1]) * 0.55 + 14, a: b.lb === 'Dino' ? 0.8 : 0.55}));
   for (const L of litSpots) if (visP(L.x, L.y) || Math.hypot(L.x - cam.x, L.y - cam.y) < L.R + 60) { g.globalAlpha = L.a; g.drawImage(dot, L.x - L.R, L.y - L.R, 2 * L.R, 2 * L.R); }
   g.globalAlpha = 0.5; for (const b of booths) if (visP(b.x, b.y)) g.drawImage(dot, b.x - 4, b.y - 4, 8, 8);
+  const homes = buildings.filter(b => !b.destroyed && ['house', 'residential', 'yes', 'apartments', 'detached', 'semidetached_house'].includes(b.t) && visP((b.bb[0] + b.bb[2]) / 2, (b.bb[1] + b.bb[3]) / 2));
+  g.globalAlpha = 0.45; for (const b of homes) { const x = (b.bb[0] + b.bb[2]) / 2, y = (b.bb[1] + b.bb[3]) / 2, r = Math.min(14, Math.hypot(b.bb[2] - b.bb[0], b.bb[3] - b.bb[1]) * 0.6 + 4); g.drawImage(dot, x - r, y - r, 2 * r, 2 * r); }
   if (yard && visP(yard.sx, yard.sy)) { g.globalAlpha = 0.7; g.drawImage(dot, yard.sx - 8, yard.sy - 8, 16, 16); }
   g.globalAlpha = 1;
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(lightCv, 0, 0, W * DPR, H * DPR); ctx.restore();
@@ -2674,6 +2690,15 @@ function drawNight(vp, vc, visP) {
     for (const s of [-0.6, 0.6]) ctx.drawImage(red, c.x - fx * 2.3 - fy * s - 0.9, c.y - fy * 2.3 + fx * s - 0.9, 1.8, 1.8);
     if (c.cop && ((c.police && wanted >= 1) || c.block)) { const f = Math.floor(performance.now() / 160) % 2; ctx.globalAlpha = 0.6 * k;
       ctx.drawImage(f ? red : blue, c.x - 5, c.y - 5, 10, 10); } }
+  if (XMAS) {                                      // lit windows, fairy lights on the eaves, trees and cars glowing
+    ctx.globalAlpha = 0.5 * k;
+    for (const b of homes) { const p = b.p, n = p.length / 2;
+      for (let i = 0; i < n; i++) { const x0 = p[i * 2], y0 = p[i * 2 + 1], x1 = p[(i * 2 + 2) % p.length], y1 = p[(i * 2 + 3) % p.length], L = Math.hypot(x1 - x0, y1 - y0), m = Math.floor(L / 0.9);
+        for (let j = 0; j < m; j++) { if (!blink(i * 7 + j, 1.6)) continue; const x = x0 + (x1 - x0) * j / m, y = y0 + (y1 - y0) * j / m; ctx.drawImage(glowSprite(['red', 'warm', 'blue', 'white'][(i + j) % 4]), x - 0.6, y - 0.6, 1.2, 1.2); } }
+      const cx = (b.bb[0] + b.bb[2]) / 2, cy = (b.bb[1] + b.bb[3]) / 2; ctx.globalAlpha = 0.35 * k; ctx.drawImage(warm, cx - 5, cy - 5, 10, 10); ctx.globalAlpha = 0.5 * k; }
+    for (const p of vp) if (isXTree(p)) for (let i = 0; i < 22; i += 2) { if (!blink(i)) continue; const a = i * 0.55, r = p.R * (0.25 + i / 22 * 0.7); ctx.drawImage(glowSprite(['red', 'warm', 'blue', 'white'][i % 4]), p.x + Math.cos(a) * r - 0.8, p.y + Math.sin(a) * r - 0.8, 1.6, 1.6); }
+    for (const c of vc) { const pts = carBulbs(c); if (pts) pts.forEach((q, i) => { if (i % 2 || !blink(i, 3)) return; ctx.drawImage(glowSprite(['red', 'warm', 'blue', 'white'][i % 4]), q[0] - 0.7, q[1] - 0.7, 1.4, 1.4); }); }
+  }
   ctx.restore();
 }
 
@@ -4237,7 +4262,55 @@ function drawHaunt(visP) {
   if (haunt.active && haunt.b) { const [hx, hy] = haunt.b.roof.cx, t = performance.now() / 1000;
     if (visP(hx, hy) || visP(hx + 20, hy + 20)) { const g = ctx.createRadialGradient(hx, hy, 2, hx, hy, 22); g.addColorStop(0, `rgba(150,60,255,${0.22 + Math.sin(t * 3) * 0.06})`); g.addColorStop(1, 'rgba(150,60,255,0)');
       ctx.fillStyle = g; ctx.beginPath(); ctx.arc(hx, hy, 22, 0, 7); ctx.fill(); } }
-  for (const m of monsters) if (!m.dead && m.wait <= 0 && visP(m.x, m.y)) drawMonster(m);
+  for (const m of monsters) if (!m.dead && m.wait <= 0 && visP(m.x, m.y)) { drawMonster(m); if (XMAS) drawSantaHat(m); }
+}
+// ---------------------------------------------------------------- Christmas: snow, lights on trees, houses and cars, Santa hats
+const XCOL = ['#ff3030', '#ffd21a', '#3ad1ff', '#4cff5a', '#ff5ad8', '#ffffff'];
+const isXTree = p => p.tree && ((p.x * 7.13 + p.y * 3.71) % 4 + 4) % 4 < 1.1;
+const blink = (i, sp = 2.2) => (Math.floor(performance.now() / 1000 * sp + i * 0.37) + i) % 3 !== 0;
+function xmasTree(p) {
+  const R = p.R; ctx.fillStyle = 'rgba(255,255,255,.75)';
+  ctx.beginPath(); ctx.arc(p.x - R * 0.28, p.y - R * 0.3, R * 0.5, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.arc(p.x + R * 0.35, p.y + R * 0.2, R * 0.28, 0, 7); ctx.fill();
+  if (!isXTree(p)) return;
+  for (let i = 0; i < 7; i++) { const a = i * 0.9 + p.tone * 6, r = R * (0.45 + (i % 3) * 0.15);       // baubles
+    ctx.fillStyle = ['#d81e1e', '#e8b81a', '#2a5ad8', '#c0c0c8'][i % 4]; ctx.beginPath(); ctx.arc(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r, 0.32, 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.beginPath(); ctx.arc(p.x + Math.cos(a) * r - 0.1, p.y + Math.sin(a) * r - 0.1, 0.1, 0, 7); ctx.fill(); }
+  for (let i = 0; i < 22; i++) { const a = i * 0.55, r = R * (0.25 + i / 22 * 0.7);                      // spiral of lights
+    if (!blink(i)) continue; ctx.fillStyle = XCOL[i % XCOL.length]; ctx.beginPath(); ctx.arc(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r, 0.16, 0, 7); ctx.fill(); }
+  ctx.fillStyle = '#ffd21a'; ctx.beginPath(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, r = i % 2 ? 0.25 : 0.6; ctx.lineTo(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r); } ctx.fill();
+}
+const XMAS_CAR = new Set(['car', 'taxi', 'van', 'pickup', 'suv', 'sport', 'super', 'bus', 'truck', 'cop', 'police', 'jeep', 'combi', 'hatch', 'sedan', 'monster', 'quad', 'tank']);
+function carBulbs(c) {                             // points around the roof edge and along the bonnet, in world coords
+  const k = K(c); if (k.fly || k.L < 2.6 || c.dead) return null;
+  const hl = k.L * 0.36, hw = k.W * 0.42, ca = Math.cos(c.h), sa = Math.sin(c.h), pts = [];
+  const per = 2 * (2 * hl + 2 * hw), n = Math.max(10, Math.round(per / 0.55));
+  for (let i = 0; i < n; i++) { let d = i / n * per, u, v;
+    if (d < 2 * hl) { u = -hl + d; v = -hw; } else if ((d -= 2 * hl) < 2 * hw) { u = hl; v = -hw + d; } else if ((d -= 2 * hw) < 2 * hl) { u = hl - d; v = hw; } else { d -= 2 * hl; u = -hl; v = hw - d; }
+    pts.push([c.x + u * ca - v * sa, c.y + u * sa + v * ca]); }
+  return pts;
+}
+function drawCarXmas(c) {
+  const pts = carBulbs(c); if (!pts) return; const k = K(c);
+  ctx.strokeStyle = 'rgba(30,90,40,.9)'; ctx.lineWidth = 0.12; ctx.beginPath(); for (const q of pts) ctx.lineTo(q[0], q[1]); ctx.closePath(); ctx.stroke();
+  pts.forEach((q, i) => { ctx.fillStyle = blink(i, 3) ? XCOL[i % XCOL.length] : '#555'; ctx.beginPath(); ctx.arc(q[0], q[1], 0.11, 0, 7); ctx.fill(); });
+  const fx = Math.cos(c.h), fy = Math.sin(c.h), wx = c.x + fx * k.L * 0.43, wy = c.y + fy * k.L * 0.43;      // a little wreath on the bonnet
+  ctx.strokeStyle = '#1f6b2a'; ctx.lineWidth = 0.14; ctx.beginPath(); ctx.arc(wx, wy, 0.28, 0, 7); ctx.stroke();
+  ctx.fillStyle = '#d81e1e'; ctx.beginPath(); ctx.arc(wx - fx * 0.28, wy - fy * 0.28, 0.12, 0, 7); ctx.fill();
+}
+function drawSantaHat(m) {
+  const S = (MONSTER[m.k].R || 0.6) * 0.9, hx = m.x + Math.cos(m.h) * S * 0.15, hy = m.y + Math.sin(m.h) * S * 0.15, bx = -Math.cos(m.h), by = -Math.sin(m.h);
+  ctx.fillStyle = '#d81e1e'; ctx.beginPath(); ctx.moveTo(hx - by * S * 0.45, hy + bx * S * 0.45); ctx.quadraticCurveTo(hx + bx * S * 1.2, hy + by * S * 1.2, hx + bx * S * 1.1 + by * S * 0.5, hy + by * S * 1.1 - bx * S * 0.5); ctx.lineTo(hx + by * S * 0.45, hy - bx * S * 0.45); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(hx + bx * S * 1.1 + by * S * 0.5, hy + by * S * 1.1 - bx * S * 0.5, S * 0.2, 0, 7); ctx.fill();
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = S * 0.22; ctx.beginPath(); ctx.moveTo(hx - by * S * 0.5, hy + bx * S * 0.5); ctx.lineTo(hx + by * S * 0.5, hy - bx * S * 0.5); ctx.stroke();
+}
+let flakes = null;
+function drawSnowfall() {                          // screen-space snowflakes drifting down
+  if (!XMAS) return; const w = W, h = H;
+  flakes ??= Array.from({length: 140}, () => ({x: Math.random(), y: Math.random(), s: 1 + Math.random() * 2.2, v: 0.03 + Math.random() * 0.05, p: Math.random() * 6}));
+  const t = performance.now() / 1000; ctx.save(); ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.fillStyle = 'rgba(255,255,255,.85)';
+  for (const f of flakes) { const y = ((f.y + t * f.v) % 1) * h, x = ((f.x + Math.sin(t * 0.6 + f.p) * 0.01 + 1) % 1) * w; ctx.beginPath(); ctx.arc(x, y, f.s, 0, 7); ctx.fill(); }
+  ctx.restore();
 }
 function drawMonster(m) {
   const t = m.t; ctx.save(); ctx.translate(m.x, m.y);
@@ -4624,7 +4697,7 @@ function draw() {
   if (G3 && G3.on) {                  // 3D: the ground comes from this same drawing, everything standing up from three.js
     G3.render();
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
-    drawLabels(); drawEwaName(); drawGuide(); drawMinimap(); return;
+    drawSnowfall(); drawLabels(); drawEwaName(); drawGuide(); drawMinimap(); return;
   }
   draw2D();
 }
@@ -4677,11 +4750,12 @@ function draw2D() {
   drawFurniture(vp);
   drawPickups(visP); drawPackages(visP); drawRamps(visP); drawMissionWorld(); drawDoorMarks();
   for (const b of vb) b.destroyed ? drawRubble(b) : GROUND ? 0 : drawRoof(b);
+  if (XMAS && !GROUND) { ctx.fillStyle = 'rgba(250,252,255,.62)'; for (const b of vb) if (!b.destroyed) ctx.fill(b.path); }
   if (GROUND) { if (GROUND === 1) { drawMGSpots(visP); drawCrosshair(); drawShellsFx(visP); drawArms(visP); drawNight(vp, vc, visP); }
     ctx.fillStyle = 'rgba(8,10,6,.5)'; ctx.beginPath(); ctx.rect(vx0, vy0, vx1 - vx0, vy1 - vy0); ctx.rect(P.minX, P.minY, P.maxX - P.minX, P.maxY - P.minY); ctx.fill('evenodd');
     return; }
   if (yard && vis(yard.bb)) drawSign();
-  for (const c of vc) if (!(K(c).fly && c.alt > 0.3)) drawCar(c);
+  for (const c of vc) if (!(K(c).fly && c.alt > 0.3)) { drawCar(c); if (XMAS) drawCarXmas(c); }
   drawBonusMarks(); drawBlocks(visP);
   drawLocalsUnder(visP);
   for (const n of npcs) if (!n.inside && visP(n.x, n.y)) drawPerson(n, 1.7);
@@ -4702,6 +4776,7 @@ function draw2D() {
     ctx.fillStyle = TREE_DARK[i]; ctx.beginPath(); ctx.arc(p.x, p.y, p.R, 0, 7); ctx.fill();
     ctx.fillStyle = TREE_LIGHT[i]; ctx.beginPath(); ctx.arc(p.x - p.R * 0.22, p.y - p.R * 0.25, p.R * 0.62, 0, 7); ctx.fill();
     ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.beginPath(); ctx.arc(p.x - p.R * 0.35, p.y - p.R * 0.38, p.R * 0.28, 0, 7); ctx.fill();
+    if (XMAS) xmasTree(p);
   }
   drawHaunt(visP); drawGunShop(visP); drawDealerTop(visP); drawLakeTop(); drawHotGlint(visP); drawMGSpots(visP); drawCrosshair();
   drawShellsFx(visP); drawArms(visP);
@@ -4722,7 +4797,7 @@ function draw2D() {
   ctx.rect(vx0, vy0, vx1 - vx0, vy1 - vy0); ctx.rect(P.minX, P.minY, P.maxX - P.minX, P.maxY - P.minY); ctx.fill('evenodd');
   ctx.lineWidth = 0.9; ctx.strokeStyle = '#fff'; ctx.strokeRect(P.minX, P.minY, P.maxX - P.minX, P.maxY - P.minY);
   ctx.setLineDash([2, 2]); ctx.strokeStyle = '#e02020'; ctx.strokeRect(P.minX, P.minY, P.maxX - P.minX, P.maxY - P.minY); ctx.setLineDash([]);
-  drawLabels(); drawEwaName();
+  drawSnowfall(); drawLabels(); drawEwaName();
   drawGuide();
   drawMinimap();
 }
@@ -4962,7 +5037,7 @@ function toggle3D(force) {
   if (!on) { if (r3mod) r3mod.off(); document.body.classList.remove('r3'); return; }
   if (!P) return;
   hint('Ładuję 3D…', 2);
-  import('./game3d.js?v=0.51').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
+  import('./game3d.js?v=0.52').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
     .catch(e => { console.error(e); SET.r3d = false; saveSet(); updateBtn3D(); hint('Twoje urządzenie nie obsługuje 3D', 3); });
 }
 function updateBtn3D() { const b = $('btn3d'); if (b) b.textContent = SET.r3d ? '🧊 TRYB 3D: WŁ.' : '🧊 TRYB 3D (TEST): WYŁ.'; }
@@ -5787,5 +5862,5 @@ function drawFishHUD() {                             // screen space: the reelin
   ctx.fillStyle = '#ffcf1a'; ctx.fillRect(x, y + 14, w * Math.max(0, F.t / 7), 3);
 }
 
-window.__game = {P, PB, pb, startMission, booths, getMission: () => mission, riders, PLACE, boost, AIR, PSHAPE, airShop, openAirShop, takePlane, BP, rampAt, KART, kartRace, startKartRace, kNearest, LAKE, fishing, FISH, drawFishPic, onJetty, openFishShop, sfx, playSfx, mg, openMG, MGAMES, mgInp, call, offerCall, answerCall, dealer, buyCar, homeSpots, superC, sellHot, get buildings() { return buildings; }, streetOf, pkgs, RAMPS, ramp, blocks, copShots, NAMED, SET, openBig, openMenu, get pin() { return pin; }, set pin(v) { pin = v; }, get bigOn() { return bigOn; }, get menuOpen() { return menuOpen; }, onCarKill, startRamp, set wanted(v) { wanted = v; }, gunShop, buyArm, shootArm, bullets, cycleArm, get shotKey() { return shotKey; }, set shotKey(v) { shotKey = v; }, shopAction, riders, streetLabels: () => streetLabels, haunt, monsters, awaken, KINDS, spawnBonus, explode, get bonusVeh() { return bonusVeh; }, get jets() { return jets; }, makeCar, joy, drunks, get clock() { return clock; }, set clock(v) { clock = v; }, isNight, locals, balls, get zombie() { return zombie; }, cars, npcs, posts, pickups, police, addWanted, get wanted() { return wanted; }, damage, booths, prog, get mission() { return mission; }, startMission, PLACE, wrecks, get yard() { return yard; }, ped, player, keys, cam, respawn, toggleVehicle, G, get __labels() { return labels; }, K, CAR_COLORS, darkness, actor, fx, shells, nearestEnterable, missionTarget, drawGround3D, get P() { return P; }, get W() { return W; }, get H() { return H; }, get G3() { return G3; }, set G3(v) { G3 = v; }, get roads() { return roads; }, get pitches() { return pitches; }, TREE_DARK, TREE_LIGHT, get dt3() { return lastDt; }, ewa, get areas() { return areas; }, surfaceAt, collideCircle};
+window.__game = {XMAS, isXTree, XCOL, P, PB, pb, startMission, booths, getMission: () => mission, riders, PLACE, boost, AIR, PSHAPE, airShop, openAirShop, takePlane, BP, rampAt, KART, kartRace, startKartRace, kNearest, LAKE, fishing, FISH, drawFishPic, onJetty, openFishShop, sfx, playSfx, mg, openMG, MGAMES, mgInp, call, offerCall, answerCall, dealer, buyCar, homeSpots, superC, sellHot, get buildings() { return buildings; }, streetOf, pkgs, RAMPS, ramp, blocks, copShots, NAMED, SET, openBig, openMenu, get pin() { return pin; }, set pin(v) { pin = v; }, get bigOn() { return bigOn; }, get menuOpen() { return menuOpen; }, onCarKill, startRamp, set wanted(v) { wanted = v; }, gunShop, buyArm, shootArm, bullets, cycleArm, get shotKey() { return shotKey; }, set shotKey(v) { shotKey = v; }, shopAction, riders, streetLabels: () => streetLabels, haunt, monsters, awaken, KINDS, spawnBonus, explode, get bonusVeh() { return bonusVeh; }, get jets() { return jets; }, makeCar, joy, drunks, get clock() { return clock; }, set clock(v) { clock = v; }, isNight, locals, balls, get zombie() { return zombie; }, cars, npcs, posts, pickups, police, addWanted, get wanted() { return wanted; }, damage, booths, prog, get mission() { return mission; }, startMission, PLACE, wrecks, get yard() { return yard; }, ped, player, keys, cam, respawn, toggleVehicle, G, get __labels() { return labels; }, K, CAR_COLORS, darkness, actor, fx, shells, nearestEnterable, missionTarget, drawGround3D, get P() { return P; }, get W() { return W; }, get H() { return H; }, get G3() { return G3; }, set G3(v) { G3 = v; }, get roads() { return roads; }, get pitches() { return pitches; }, TREE_DARK, TREE_LIGHT, get dt3() { return lastDt; }, ewa, get areas() { return areas; }, surfaceAt, collideCircle};
 }

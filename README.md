@@ -232,6 +232,15 @@ Każdy push na gałąź `main` automatycznie publikuje katalog `game/` na GitHub
 - Co jakiś czas ktoś kupuje auto i odjeżdża, a na plac przyjeżdża nowy towar.
 - Nowe pojazdy: Wyścigówka i Motor.
 
+## 0.52 – święta
+
+- Śnieg na całej mapie (pola, łąki, las, dachy, korony drzew), padające płatki śniegu.
+- Co czwarte drzewo we wsi to choinka z bombkami, migającymi lampkami i gwiazdą.
+- W nocy w domach palą się światła, a na krawędziach dachów migają kolorowe lampki.
+- Auta mają girlandy z lampkami i wieniec na masce (w nocy świecą).
+- Potwory z Nawiedzarki noszą czapki Mikołaja.
+- Wszystko w 2D i 3D. Przełącznik `XMAS` w game.js.
+
 ## 0.50 – twórcy
 
 - W lewym górnym rogu mapy, namalowane na ziemi: „Twórcy gry: Filip K · Franek H” (widać w 2D i 3D).
