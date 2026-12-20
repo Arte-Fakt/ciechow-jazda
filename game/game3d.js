@@ -410,6 +410,28 @@ function carMesh(c) {
     }
     grp.userData.rider = true; return grp;
   }
+  if (k.plane) {                                   // aircraft from the same outlines as the 2D drawing
+    const S = g.PSHAPE[kind], cols = S.col, paint = smat(cols[0], {metalness: 0.4, roughness: 0.35}), acc = smat(cols[1], {metalness: 0.3, roughness: 0.4});
+    const fus = new THREE.Mesh(new THREE.CylinderGeometry(S.fw * 0.3, S.fw / 2, S.nose * 0.6 - S.tailX * 0.85, 16), paint); fus.rotation.z = Math.PI / 2;
+    const fl = S.nose * 0.6 - S.tailX * 0.85, fy = S.fw / 2 + 0.6; fus.position.set(S.nose * 0.6 - fl / 2, fy, 0); grp.add(fus);
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(S.fw / 2, S.nose * 0.4, 16), paint); nose.rotation.z = -Math.PI / 2; nose.position.set(S.nose * 0.8, fy, 0); grp.add(nose);
+    const cp = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8).scale(S.nose * 0.14, S.fw * 0.3, S.fw * 0.3), glass); cp.position.set(S.nose * 0.62, fy + S.fw * 0.38, 0); grp.add(cp);
+    const flat = (pts, y, m, thick) => { const sh = new THREE.Shape(); pts.forEach(([x, z], i) => i ? sh.lineTo(x, z) : sh.moveTo(x, z));
+      const geo = new THREE.ExtrudeGeometry(sh, {depth: thick, bevelEnabled: false}); geo.rotateX(Math.PI / 2); const me = new THREE.Mesh(geo, m); me.position.y = y + thick / 2; grp.add(me); };
+    const mir = pts => pts.map(([x, y]) => [x, -y]);
+    const wy = S.high ? fy + S.fw / 2 : fy - S.fw * 0.2;
+    flat(S.wing, wy, paint, 0.18); flat(mir(S.wing), wy, paint, 0.18); flat(S.stab, fy, paint, 0.1); flat(mir(S.stab), fy, paint, 0.1);
+    const fin = (z, tilt) => { const sh = new THREE.Shape(); sh.moveTo(S.tailX * 0.65, 0); sh.lineTo(S.tailX * 0.95, S.fin); sh.lineTo(S.tailX * 1.05, S.fin); sh.lineTo(S.tailX, 0);
+      const geo = new THREE.ExtrudeGeometry(sh, {depth: 0.15, bevelEnabled: false}); const me = new THREE.Mesh(geo, acc); me.position.set(0, fy, z); me.rotation.x = tilt; grp.add(me); };
+    if (S.twin) { fin(-S.fw * 0.42, -0.35); fin(S.fw * 0.42, 0.35); } else fin(-0.07, 0);
+    for (const [x, z] of S.eng || []) { const e = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.85, 3.6, 14), smat('#b8bcc2', {metalness: 0.6, roughness: 0.3})); e.rotation.z = Math.PI / 2; e.position.set(x, wy - 1.0, z); grp.add(e); }
+    if (k.gun) for (const z of [-1, 1]) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 2.6, 8), smat('#c03a2a')); m.rotation.z = Math.PI / 2; m.position.set(-1, wy - 0.25, z * S.wing[1][1] * 0.6); grp.add(m); }
+    const gear = new THREE.Group(); for (const [x, z] of [[S.nose * 0.6, 0], [-1, S.fw * 0.9], [-1, -S.fw * 0.9]]) { const st = new THREE.Mesh(box(0.15, fy - 0.3, 0.15), dark); st.position.set(x, (fy - 0.3) / 2 + 0.3, z); gear.add(st);
+      const w = wheel(0.3, 0.2); w.position.set(x, 0.3, z); gear.add(w); } grp.add(gear); grp.userData.gear = gear;
+    grp.userData.flame = new THREE.Mesh(new THREE.ConeGeometry(S.fw * 0.25, S.fw * 1.4, 10), new THREE.MeshBasicMaterial({color: 0xffa040, transparent: true, opacity: 0.8}));
+    grp.userData.flame.rotation.z = Math.PI / 2; grp.userData.flame.position.set(S.tailX - S.fw * 0.6, fy, 0); grp.add(grp.userData.flame);
+    grp.userData.body = paint; return grp;
+  }
   if (k.fly) {
     add(new THREE.SphereGeometry(1, 16, 12).scale(L * 0.3, 1.0, Wd * 0.42), body, L * 0.05, 1.3, 0);
     add(new THREE.SphereGeometry(1, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(L * 0.16, 0.7, Wd * 0.36), glass, L * 0.2, 1.4, 0);
@@ -497,10 +519,11 @@ function updateCars(a, k) {
     seen.add(c);
     const fx = Math.cos(c.h), fy = Math.sin(c.h), L2 = g.K(c).L / 2, W2 = g.K(c).W / 2;
     const pf = Math.atan2(hAt(c.x + fx * L2, c.y + fy * L2) - hAt(c.x - fx * L2, c.y - fy * L2), 2 * L2), pr = Math.atan2(hAt(c.x - fy * W2, c.y + fx * W2) - hAt(c.x + fy * W2, c.y - fx * W2), 2 * W2);
-    m.position.set(c.x, hAt(c.x, c.y) + (g.K(c).fly ? (c.alt || 0) * 6 : 0) + (c.z || 0), c.y); m.rotation.set(-pr + (c.dead && m.userData.rider ? 1.35 : 0), -c.h, pf + (c.air ? Math.max(-0.5, Math.min(0.5, c.vz * 0.06)) : c.onRamp ? 0.35 : 0), 'YXZ');
+    m.position.set(c.x, hAt(c.x, c.y) + (g.K(c).plane ? (c.alt || 0) * g.AIR.alt : g.K(c).fly ? (c.alt || 0) * 6 : 0) + (c.z || 0), c.y); m.rotation.set(-pr + (c.dead && m.userData.rider ? 1.35 : 0) + (g.K(c).plane ? -(c.bank || 0) : 0), -c.h, pf + (g.K(c).plane && c.alt > 0 ? 0.12 : 0) + (c.air ? Math.max(-0.5, Math.min(0.5, c.vz * 0.06)) : c.onRamp ? 0.35 : 0), 'YXZ');
     m.userData.body.color.set(c.dead ? '#2a2622' : c.cop ? '#f4f4f4' : g.CAR_COLORS[(c.color | 0) % g.CAR_COLORS.length][0]);
     if (m.userData.wheels.length) { const sp = (c.vx * fx + c.vy * fy) * (g.dt3 || 0.016); for (const [w, r] of m.userData.wheels) w.rotation.z -= sp / r; }
     if (m.userData.rotor) m.userData.rotor.rotation.y += 0.9;
+    if (m.userData.gear) { m.userData.gear.visible = !(c.alt > 0.15); m.userData.flame.visible = !c.dead && ((c.thr > 0.6 && c === g.player.car) || (g.boost && g.boost.on && c === g.player.car)); m.userData.flame.scale.setScalar(0.8 + Math.random() * 0.4); }
     if (m.userData.bar) { const on = (c.police && g.wanted >= 1) || (c.block && !c.dead), f = Math.floor(performance.now() / 160) % 2; m.userData.bar.material.color.set(on ? (f ? '#3d7bff' : '#ff2a2a') : '#33405a'); }
     if (m.userData.tailM) m.userData.tailM.emissiveIntensity = c.braking ? 1.6 : k > 0.3 ? 0.7 : 0.15;
     if (m.userData.headM) m.userData.headM.emissiveIntensity = k > 0.3 && !c.dead && (c.ai || c.police || c === g.player.car) ? 2.2 : 0.1;
@@ -682,6 +705,7 @@ function project(x, y, h) {
   v.project(camera);
   return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight, front];
 }
+const dist0 = v => v === 1 ? 16 : 8;
 function render() {
   const a = g.actor(), dt = Math.min(0.05, g.dt3 || 0.016), foot = g.player.mode === 'foot', sp = Math.hypot(a.vx, a.vy);
   // which way the camera looks
@@ -696,6 +720,9 @@ function render() {
     const far2 = view === 1, dist = foot ? (far2 ? 9 : 4.6) : (far2 ? 16 : 8 + Math.min(sp, 40) * 0.1), hgt = foot ? (far2 ? 6 : 2.4) : (far2 ? 8.5 : 3.4);
     px = a.x - dx * dist; pz = a.y - dy * dist; py = hgt; lx = a.x + dx * 6; lz = a.y + dy * 6; ly = foot ? 1.3 : 1.0; groundAhead = far2 ? 30 : 38;
   }
+  if (!foot && g.K(g.player.car).plane && view !== 2) { const c = g.player.car, L = g.K(c).L, up = (c.alt || 0) * g.AIR.alt;
+    px = a.x - dx * (dist0(view) + L * 1.2); pz = a.y - dy * (dist0(view) + L * 1.2); py += L * 0.35 + up; ly += up + L * 0.1; lx = a.x + dx * L; lz = a.y + dy * L; }
+  if (!foot && view === 2 && g.K(g.player.car).plane) py += 40 + (g.player.car.alt || 0) * 60;
   const ha = hAt(a.x, a.y); py += ha; ly += ha; py = Math.max(py, hAt(px, pz) + 1.2);
   const k = first ? 1 : Math.min(1, dt * (view === 2 ? 6 : 7));
   camPos.lerp(tmpP.set(px, py, pz), k); camLook.lerp(new THREE.Vector3(lx, ly, lz), k);

@@ -232,6 +232,13 @@ Każdy push na gałąź `main` automatycznie publikuje katalog `game/` na GitHub
 - Co jakiś czas ktoś kupuje auto i odjeżdża, a na plac przyjeżdża nowy towar.
 - Nowe pojazdy: Wyścigówka i Motor.
 
+## 0.46 – Lotnisko Ciechów
+
+- Lotnisko na polu na zachód od wsi: pas 600 m (oznaczenia 18/36, światła krawędziowe nocą, rękaw wiatru), płyta postojowa, terminal i hangar (nie do zniszczenia).
+- W terminalu (E) salon samolotów: Cessna 172 (50 000), Boeing 737 (200 000), F-16 (300 000), F-22 Raptor (500 000). Kupione samoloty zostają w zapisie – można je wyprowadzać na pas.
+- Lot: rozbieg do prędkości startu, potem samolot sam się wznosi; ↓ – zniżanie i hamowanie, ←/→ – skręt z przechyłem, Shift – dopalacz; za wolno = przeciągnięcie. Lądowanie za szybko, w lesie, na wodzie albo w budynek = katastrofa; udane lądowanie na pasie daje punkty. Myśliwce strzelają rakietami (Spacja).
+- Modele 2D i 3D (kadłub, skrzydła, usterzenie, silniki 737, podwójne stateczniki F-22, chowane podwozie, płomień silnika); kamera 3D oddala się i podnosi razem z samolotem.
+
 ## 0.45 – dopalacz
 
 - Każdy pojazd gracza ma dopalacz: Shift (na telefonie przycisk 🔥) przy wciśniętym gazie – 2× wyższa prędkość maksymalna i dużo mocniejsze przyspieszenie, płomień z wydechu.
