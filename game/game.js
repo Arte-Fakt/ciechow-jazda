@@ -4019,11 +4019,19 @@ function fireMG(c) {                                // helicopter chin gun: fast
   fx.push({x: sx, y: sy, vx: 0, vy: 0, t: 0, T: 0.06, r0: 0.5, r1: 0.9, col: '255,230,150', a: 1, add: true});
   if (Math.random() < 0.5) beep(150 + Math.random() * 60, 0.03, 'square', 0.035); noise(c.x, c.y, 40);
 }
+const heliKey = {up: 0, down: 0};
+addEventListener('blur', () => { heliKey.up = heliKey.down = 0; });
 function stepHeli(c, inp, dt) {
   const mine = isMine(c);
-  c.alt = Math.max(0, Math.min(1, (c.alt || 0) + (mine ? 0.6 : -0.5) * dt));
+  if (mine) {                                       // Q climbs, F descends; holding gas on the ground lifts off a little (touch screens)
+    const v = (heliKey.up ? 0.55 : 0) - (heliKey.down ? 0.55 : 0) + (inp.up && c.alt < 0.3 ? 0.4 : 0);
+    let a = Math.max(0, Math.min(1, (c.alt || 0) + v * dt));
+    if (a < 0.12 && v < 0 && buildingHit(c.x, c.y, 2.5)) { a = 0.12; if (hintTimer <= 0) hint('Tu nie wylądujesz – znajdź płaski teren', 1.2); }
+    if (a === 0 && (c.alt || 0) > 0.02) { const sp = Math.hypot(c.vx, c.vy); hint(sp < 9 ? 'Wylądowałeś!' : 'Twarde lądowanie!', 1.4); if (sp >= 9) damage(c, sp * 3); beep(200, 0.1); }
+    c.alt = a;
+  } else c.alt = Math.max(0, Math.min(1, (c.alt || 0) - 0.5 * dt));
   c.rotor = (c.rotor || 0) + dt * (8 + 30 * (mine ? 1 : c.alt));
-  if (c.alt < 0.15 && !mine) { c.vx *= Math.exp(-dt * 3); c.vy *= Math.exp(-dt * 3); c.x += c.vx * dt; c.y += c.vy * dt; c.vf = 0; return 0; }
+  if (c.alt < 0.15 && (!mine || c.alt < 0.04)) { c.vx *= Math.exp(-dt * 3); c.vy *= Math.exp(-dt * 3); c.x += c.vx * dt; c.y += c.vy * dt; c.vf = 0; return 0; }
   const fx0 = Math.cos(c.h), fy0 = Math.sin(c.h);
   c.h += (inp.right - inp.left) * 1.7 * dt * Math.max(0.3, c.alt);
   const want = (inp.up * K(c).top * (mine && boost.on ? 2 : 1) - inp.down * 12) * c.alt, k = Math.min(1, dt * 1.1);
@@ -4971,6 +4979,8 @@ addEventListener('keydown', e => {
   if (call.m && (e.code === 'Digit2' || e.code === 'Numpad2')) { answerCall(false); return; }
   if (!$('how').hidden) { if (e.code === 'Escape') howOpen(false); return; }
   if (!running && (e.code === 'Enter' || e.code === 'Space') && !$('go').disabled) { start(); return; }
+  const inHeli = player.mode === 'car' && K(player.car).fly && !K(player.car).plane;
+  if ((e.code === 'KeyQ' || e.code === 'KeyF') && inHeli) { heliKey[e.code === 'KeyQ' ? 'up' : 'down'] = 1; return; }
   if (e.code === 'KeyE' || e.code === 'KeyF' || e.code === 'Enter') toggleVehicle();
   if (e.code === 'Escape' && shopOpen) closeShop();
   if (e.code === 'Escape' && gunShop.open) closeGunShop();
@@ -4988,7 +4998,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Escape') { if (bigOn) closeBig(); else if (menuOpen) closeMenu(); }
   if (e.code === 'KeyN') toggleSound();
 });
-addEventListener('keyup', e => { if (e.code === 'Space' || e.code === 'Enter') mgKeyHold = false; if (KEYMAP[e.code]) keys[KEYMAP[e.code]] = 0; if (e.code === 'ControlLeft' || e.code === 'ControlRight' || e.code === 'KeyX') shotKey = 0; });
+addEventListener('keyup', e => { if (e.code === 'KeyQ') heliKey.up = 0; if (e.code === 'KeyF') heliKey.down = 0; if (e.code === 'Space' || e.code === 'Enter') mgKeyHold = false; if (KEYMAP[e.code]) keys[KEYMAP[e.code]] = 0; if (e.code === 'ControlLeft' || e.code === 'ControlRight' || e.code === 'KeyX') shotKey = 0; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = 0; shotKey = 0; });
 $('tF').addEventListener('pointerdown', e => { e.preventDefault(); pressShot(); try { $('tF').setPointerCapture(e.pointerId); } catch (_) {} });
 for (const ev of ['pointerup', 'pointercancel']) $('tF').addEventListener(ev, () => { shotKey = 0; });
@@ -5069,7 +5079,7 @@ function toggle3D(force) {
   if (!on) { if (r3mod) r3mod.off(); document.body.classList.remove('r3'); return; }
   if (!P) return;
   hint('Ładuję 3D…', 2);
-  import('./game3d.js?v=0.55').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
+  import('./game3d.js?v=0.57').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
     .catch(e => { console.error(e); SET.r3d = false; saveSet(); updateBtn3D(); hint('Twoje urządzenie nie obsługuje 3D', 3); });
 }
 function updateBtn3D() { const b = $('btn3d'); if (b) b.textContent = SET.r3d ? '🧊 TRYB 3D: WŁ.' : '🧊 TRYB 3D (TEST): WYŁ.'; }
@@ -5227,10 +5237,11 @@ function renderAirShop() {
     r.append(l, bt); el.append(r); }
 }
 function takePlane(kind) {
-  for (const c of cars) if (c.kind === kind && c.ownPlane && c !== player.car) c.recycle = true;
+  for (let i = cars.length - 1; i >= 0; i--) { const c = cars[i];       // only one of your aircraft at a time: the previous one goes back to the hangar
+    if (c.ownPlane && !(player.mode === 'car' && c === player.car)) { cars.splice(i, 1); if (player.last === c) player.last = null; } }
   const hs = !KINDS[kind].plane, c = hs ? makeCar(AIR.heliSpawn.x, AIR.heliSpawn.y, -Math.PI / 2, 2, kind) : makeCar(AIR.x, AIR.y1 - 25, -Math.PI / 2, 2, kind); c.alt = 0; c.ownPlane = true; cars.push(c);
   closeAirShop(); Object.assign(player, {car: c, last: c, mode: 'car'}); setMode();
-  hint(hs ? 'Śmigłowiec gotowy: gaz – lot, Spacja – rakiety, Ctrl/X – karabin' : 'Na pasie! Trzymaj gaz, żeby wystartować', 3);
+  hint(hs ? 'Śmigłowiec: Q – w górę, F – w dół (lądowanie), gaz – lot, Spacja – rakiety, Ctrl/X – karabin' : 'Na pasie! Trzymaj gaz, żeby wystartować', 3);
 }
 function buyPlane(o) {
   if (prog.score < o.price || !spend(o.price)) return;

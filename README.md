@@ -232,6 +232,11 @@ Każdy push na gałąź `main` automatycznie publikuje katalog `game/` na GitHub
 - Co jakiś czas ktoś kupuje auto i odjeżdża, a na plac przyjeżdża nowy towar.
 - Nowe pojazdy: Wyścigówka i Motor.
 
+## 0.57 – lądowanie śmigłowcem, jeden samolot
+
+- Śmigłowiec: Q – w górę, F – w dół. Można wylądować na płaskim terenie (na budynku się nie da). Za szybkie przyziemienie = twarde lądowanie.
+- Na lotnisku stoi tylko jedna twoja maszyna: gdy wyprowadzasz nowy samolot lub śmigłowiec, poprzedni wraca do hangaru.
+
 ## 0.55 – B-52 z bombą atomową
 
 - Na lotnisku B-52 Stratofortress za 5 000 000 pkt. Spacja zrzuca bombę atomową (raz na 30 s).
