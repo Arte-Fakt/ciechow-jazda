@@ -497,7 +497,7 @@ function updateCars(a, k) {
     seen.add(c);
     const fx = Math.cos(c.h), fy = Math.sin(c.h), L2 = g.K(c).L / 2, W2 = g.K(c).W / 2;
     const pf = Math.atan2(hAt(c.x + fx * L2, c.y + fy * L2) - hAt(c.x - fx * L2, c.y - fy * L2), 2 * L2), pr = Math.atan2(hAt(c.x - fy * W2, c.y + fx * W2) - hAt(c.x + fy * W2, c.y - fx * W2), 2 * W2);
-    m.position.set(c.x, hAt(c.x, c.y) + (g.K(c).fly ? (c.alt || 0) * 6 : 0), c.y); m.rotation.set(-pr + (c.dead && m.userData.rider ? 1.35 : 0), -c.h, pf, 'YXZ');
+    m.position.set(c.x, hAt(c.x, c.y) + (g.K(c).fly ? (c.alt || 0) * 6 : 0) + (c.z || 0), c.y); m.rotation.set(-pr + (c.dead && m.userData.rider ? 1.35 : 0), -c.h, pf + (c.air ? Math.max(-0.5, Math.min(0.5, c.vz * 0.06)) : c.onRamp ? 0.35 : 0), 'YXZ');
     m.userData.body.color.set(c.dead ? '#2a2622' : c.cop ? '#f4f4f4' : g.CAR_COLORS[(c.color | 0) % g.CAR_COLORS.length][0]);
     if (m.userData.wheels.length) { const sp = (c.vx * fx + c.vy * fy) * (g.dt3 || 0.016); for (const [w, r] of m.userData.wheels) w.rotation.z -= sp / r; }
     if (m.userData.rotor) m.userData.rotor.rotation.y += 0.9;
@@ -622,7 +622,20 @@ function updateFishing() {
   fFloat.position.set(bx, wl + dip, by); fFloat.scale.setScalar(F.mode === 'spin' ? 0.55 : 1);
   const pos = fLine.geometry.attributes.position; pos.setXYZ(0, tip.x, tip.y, tip.z); pos.setXYZ(1, bx, wl + dip + 0.25, by); pos.needsUpdate = true;
 }
+let bpBuilt = false;
+function buildBikePark() {
+  bpBuilt = true; if (!g.BP) return; const wood = mat('#c49a62'), dark = mat('#5a3f22');
+  for (const r of g.BP.ramps) {                       // a wedge rising toward the lip, sitting on the terrain
+    const sh = new THREE.Shape(); sh.moveTo(-r.len / 2, 0);
+    for (let i = 0; i <= 8; i++) { const t = i / 8; sh.lineTo(-r.len / 2 + r.len * t, r.top * t * t * 0.6 + r.top * t * 0.4); }
+    sh.lineTo(r.len / 2, 0); sh.closePath();
+    const geo = new THREE.ExtrudeGeometry(sh, {depth: r.w, bevelEnabled: false}); geo.translate(0, 0, -r.w / 2);
+    const m = new THREE.Mesh(geo, wood); m.position.set(r.x, hAt(r.x, r.y), r.y); m.rotation.y = -r.h; scene.add(m);
+    for (const z of [-r.w / 2, r.w / 2]) { const p = new THREE.Mesh(box(0.15, r.top + 0.1, 0.15), dark); p.position.set(r.x + r.c * (r.len / 2 - 0.1) - r.s * z, hAt(r.x, r.y) + (r.top + 0.1) / 2, r.y + r.s * (r.len / 2 - 0.1) + r.c * z); scene.add(p); }
+  }
+}
 function updatePeople(a) {
+  if (!bpBuilt) buildBikePark();
   updateFishing();
   const seen = new Set();
   const show = (p, S, seat) => { if (Math.abs(p.x - a.x) > 140 || Math.abs(p.y - a.y) > 140) return;
@@ -634,7 +647,7 @@ function updatePeople(a) {
     m.position.set(r.x, hAt(r.x, r.y), r.y); m.rotation.set(r.down > 0 ? Math.PI / 2 : 0, -(r.down > 0 ? (r.fall || r.h) : r.h), 0, 'YXZ'); }
   if (g.ewa && g.ewa.on) show(g.ewa, 2.1, (g.ewa.b.top3 || 5) + 0.05);
   if (g.player.mode === 'foot') show(g.ped, 1.8);
-  else { const c = g.player.car, cm = carMeshes.get(c); if (cm && cm.userData.riderOn) { Object.assign(proxy, g.ped, {x: c.x, y: c.y, h: c.h, vx: 0, vy: 0, down: 0}); show(proxy, 1.8, RIDE[c.kind] || RIDE.bike); } }
+  else { const c = g.player.car, cm = carMeshes.get(c); if (cm && cm.userData.riderOn) { Object.assign(proxy, g.ped, {x: c.x, y: c.y, h: c.h, vx: 0, vy: 0, down: 0}); show(proxy, 1.8, RIDE[c.kind] || RIDE.bike); const pm = people.get(proxy); if (pm && c.z) pm.position.y += c.z; } }
   for (const c of g.kartRace ? g.kartRace.npcs : []) if (!c.dead) show(c.kartNpc.drv, 1.7, RIDE.kart);
   for (const m of g.monsters || []) if (!m.dead && m.x !== undefined) show(m, 2.2);
   for (const [p, m] of people) if (!seen.has(p)) { scene.remove(m); people.delete(p); }

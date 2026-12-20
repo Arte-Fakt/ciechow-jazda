@@ -232,6 +232,13 @@ Każdy push na gałąź `main` automatycznie publikuje katalog `game/` na GitHub
 - Co jakiś czas ktoś kupuje auto i odjeżdża, a na plac przyjeżdża nowy towar.
 - Nowe pojazdy: Wyścigówka i Motor.
 
+## 0.44 – bike park pod lasem
+
+- Bike park przy skrzyżowaniu Leśnej i Dębowej, pod lasem: pętla z ubitej ziemi, 7 drewnianych hop i duża skocznia.
+- W bike parku Spacja = skok na każdym pojeździe (oprócz czołgu, armaty, autobusu, ciężarówki i śmigłowca); hopy wybijają wyżej, Spacja na krawędzi hopy – jeszcze wyżej.
+- W powietrzu ←/→ obraca pojazd; 360° daje mnożnik punktów, krzywe lądowanie = gleba.
+- Punkty za czas lotu i wysokość; w 2D pojazd w powietrzu rośnie i rzuca odsunięty cień, w 3D leci nad skoczniami.
+
 ## 0.43 – tor kartingowy
 
 - Asfaltowy tor (ok. 310 m) z krawężnikami, oponami i szachownicą startu na polu na południe od jeziora; budynek toru i wypożyczalnia gokartów (2 darmowe gokarty).
