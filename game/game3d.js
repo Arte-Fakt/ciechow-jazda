@@ -29,8 +29,17 @@ async function loadTerrain() {
       for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const a = i + di, b = j + dj; if (a >= 0 && b >= 0 && a < nx && b < ny) { s += h[b * nx + a]; n++; } }
       o[j * nx + i] = s / n; }
     h = o; }
+  const L = g.LAKE;
+  if (L) {                                            // flatten a bowl for the lake; the water sits at the lowest shore height
+    const nAt = (i, j) => L.n(T.x0 + i * T.step, T.y0 + j * T.step);
+    let lv = 1e9; for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const n = nAt(i, j); if (n > 0.9 && n < 1.25) lv = Math.min(lv, h[j * nx + i]); }
+    if (lv < 1e8) { L.level = lv;
+      for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const n = nAt(i, j), k = j * nx + i;
+        if (n < 1) h[k] = lv - 0.3 - 1.6 * (1 - n);
+        else if (n < 1.7) { const t = (n - 1) / 0.7, s = t * t * (3 - 2 * t); h[k] = lv - 0.3 + (Math.max(lv, h[k]) - lv + 0.3) * s; } } } }
   T.h = h;
 }
+const standAt = (x, y) => (g.LAKE && g.LAKE.level !== undefined && g.onJetty(x, y)) ? g.LAKE.level + 0.45 : hAt(x, y);
 export function hAt(x, y) {
   if (!T) return 0;
   let fx = (x - T.x0) / T.step, fy = (y - T.y0) / T.step;
@@ -516,6 +525,7 @@ function gunMesh(k) {
   if (k === 'pistol') { put(box(0.2, 0.05, 0.035), metal, 0.07, 0.03, 0); put(box(0.045, 0.11, 0.032), steel, 0, -0.03, 0, 0.25); }
   else if (k === 'shotgun') { put(box(0.3, 0.07, 0.045), wood, -0.12, -0.02, 0, 0.08); put(box(0.18, 0.07, 0.05), metal, 0.11, 0.01, 0); tube(0.017, 0.6, steel, 0.18, 0.03); put(box(0.18, 0.045, 0.05), wood, 0.36, -0.015, 0); put(box(0.03, 0.08, 0.03), metal, 0.07, -0.05, 0, 0.3); }
   else if (k === 'smg') { put(box(0.22, 0.04, 0.04), metal, -0.13, 0.01, 0); put(box(0.3, 0.08, 0.055), metal, 0.1, 0.01, 0); tube(0.014, 0.14, steel, 0.25, 0.02); put(box(0.04, 0.2, 0.035), steel, 0.14, -0.11, 0, -0.1); put(box(0.035, 0.09, 0.035), metal, 0.0, -0.06, 0, 0.3); }
+  else if (k === 'rod') { tube(0.03, 0.4, mat('#c9a46a'), -0.15, 0); put(new THREE.CylinderGeometry(0.06, 0.06, 0.05, 12), steel, 0.05, -0.07, 0); tube(0.016, 1.2, metal, 0.25, 0); tube(0.009, 1.2, mat('#2a2a30'), 1.45, 0); }
   else { tube(0.055, 0.5, mat('#3f4a30'), 0.0, 0.02); put(new THREE.CylinderGeometry(0.075, 0.075, 0.08, 12), steel, 0.12, -0.02, 0); put(box(0.2, 0.06, 0.05), metal, -0.12, -0.02, 0); put(box(0.035, 0.09, 0.035), metal, 0.05, -0.07, 0, 0.3); }
   G.traverse(o => { if (o.isMesh) o.castShadow = true; });
   return gunMeshes[k] = G;
@@ -546,7 +556,7 @@ function placePerson(m, p, S, seat) {
   const ride = seat && typeof seat === 'object' ? seat : null;
   // riding: put the hips on the saddle (hip joint is 0.8 m up the figure, 0.55 m lower when sitting), or the feet on the deck
   const lift = ride ? (ride.stand ? ride.deck : ride.hip - sc * (0.8 - 0.55)) : (seat || 0);
-  m.position.set(p.x, (p === g.ewa ? (g.ewa.b.hb3 || 0) : hAt(p.x, p.y)) + lift, p.y); m.rotation.y = -p.h; m.scale.setScalar(sc);
+  m.position.set(p.x, (p === g.ewa ? (g.ewa.b.hb3 || 0) : standAt(p.x, p.y)) + lift, p.y); m.rotation.y = -p.h; m.scale.setScalar(sc);
   if (p.down > 0) { u.inner.rotation.z = -Math.PI / 2; u.inner.position.set(-0.1, 0.2, 0); u.l1.rotation.z = u.l2.rotation.z = u.a1.rotation.z = u.a2.rotation.z = 0; return; }
   u.inner.rotation.z = 0; u.inner.position.set(0, 0, 0);
   if (p === g.ewa) { const t = p.t || 0; u.l1.rotation.z = Math.sin(t * 3) * 0.2; u.l2.rotation.z = -Math.sin(t * 3) * 0.2; u.a1.rotation.x = 2.6 + Math.sin(t * 2) * 0.3; u.a2.rotation.x = -2.6 - Math.sin(t * 2.3) * 0.3; u.a1.rotation.z = u.a2.rotation.z = 0; return; }
@@ -555,6 +565,10 @@ function placePerson(m, p, S, seat) {
   const mv = Math.hypot(p.vx || 0, p.vy || 0) > 0.2, sw = mv ? Math.sin(p.walk || 0) * 0.55 : 0;
   u.l1.rotation.z = sw; u.l2.rotation.z = -sw;
   if (p.zombie) { u.a1.rotation.z = u.a2.rotation.z = 1.5 + Math.sin((p.walk || 0) * 0.7) * 0.1; }
+  else if (p === g.ped && g.fishing && g.fishing.st) {     // holding the rod up, both hands on the butt
+    const F = g.fishing, jerk = F.st === 'reel' ? Math.sin(performance.now() / 60) * 0.08 + Math.min(1, F.taps / F.need) * 0.4 : F.st === 'bite' ? 0.08 : 0;
+    placeGun(m, 'rod', true, 0); u.gun.position.set(0.42, 1.12, 0.04); u.gun.rotation.set(0, 0, 0.55 + jerk);
+    u.a2.rotation.set(0, 0.35, 1.0 + jerk); u.a1.rotation.set(0, -0.45, 1.25 + jerk); return; }
   else if (p === g.ped && g.prog.armSel && (g.prog.arms[g.prog.armSel] | 0) > 0) {
     const hold = !g.prog.holster, kick = Math.max(0, 1 - (performance.now() - (p.shotT || 0)) / 140);
     placeGun(m, g.prog.armSel, hold, kick);
@@ -562,7 +576,37 @@ function placePerson(m, p, S, seat) {
     u.a1.rotation.set(0, 0, -sw * 0.8); u.a2.rotation.set(0, 0, sw * 0.8); return; }
   else { u.a1.rotation.z = -sw * 0.8; u.a2.rotation.z = sw * 0.8; }
 }
+let lakeBuilt = false, fLine = null, fFloat = null;
+function buildLake() {
+  lakeBuilt = true; const L = g.LAKE; if (!L || L.level === undefined) return;
+  const sh = new THREE.Shape(); for (let i = 0; i < L.poly.length; i += 2) (i ? sh.lineTo : sh.moveTo).call(sh, L.poly[i], -L.poly[i + 1]);
+  const geo = new THREE.ShapeGeometry(sh); geo.rotateX(-Math.PI / 2);
+  const water = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({color: 0x3a6f96, metalness: 0.2, roughness: 0.08, transparent: true, opacity: 0.88}));
+  water.position.y = L.level + 0.05; scene.add(water);
+  const J = L.jetty, wood = mat('#9a7448'), dark = mat('#5a3f22'), top = L.level + 0.45, len = J.y1 - J.y0;
+  const deck = new THREE.Mesh(box(J.x1 - J.x0, 0.12, len), wood); deck.position.set((J.x0 + J.x1) / 2, top - 0.06, (J.y0 + J.y1) / 2); scene.add(deck);
+  for (let y = J.y0 + 1; y < J.y1; y += 3) for (const x of [J.x0, J.x1]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 2.2, 8), dark); p.position.set(x, top - 0.9, y); scene.add(p); }
+  fLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({color: 0xf4f4f4}));
+  fLine.frustumCulled = false; scene.add(fLine);
+  fFloat = new THREE.Group(); const fr = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), mat('#ff3b30')), fw = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), mat('#ffffff'));
+  const st = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.25, 6), mat('#ff3b30')); st.position.y = 0.15; fFloat.add(fr, fw, st); scene.add(fFloat);
+}
+function updateFishing() {
+  if (!lakeBuilt) buildLake(); if (!fLine) return;
+  const F = g.fishing, p = g.ped, on = F && F.st && g.player.mode === 'foot';
+  fLine.visible = fFloat.visible = !!on; if (!on) return;
+  const sc = 1.8 / 1.7, c = Math.cos(p.h), s = Math.sin(p.h), now = performance.now() / 1000;
+  const jerk = F.st === 'reel' ? Math.min(1, F.taps / F.need) * 0.4 : 0, ang = 0.55 + jerk, reach = 0.42 + 2.85 * Math.cos(ang), up = 1.12 + 2.85 * Math.sin(ang);
+  const tip = new THREE.Vector3(p.x + c * reach * sc, standAt(p.x, p.y) + up * sc, p.y + s * reach * sc);
+  let bx = F.bx, by = F.by, wl = (g.LAKE.level ?? hAt(bx, by)) + 0.05, k = 1;
+  if (F.st === 'cast') { k = 1 - Math.max(0, F.t) / 0.6; bx = tip.x + (F.bx - tip.x) * k; by = tip.z + (F.by - tip.z) * k; wl = tip.y + (wl - tip.y) * k - Math.sin(k * Math.PI) * -1.5; }
+  if (F.st === 'reel') { const q = Math.min(1, F.taps / F.need) * 0.8; bx += (p.x - bx) * q + Math.sin(now * 20) * 0.25; by += (p.y - by) * q + Math.cos(now * 17) * 0.25; }
+  const dip = F.st === 'bite' ? -0.12 - 0.08 * Math.sin(now * 25) : F.st === 'reel' ? -0.05 : Math.sin(now * 2) * 0.015;
+  fFloat.position.set(bx, wl + dip, by);
+  const pos = fLine.geometry.attributes.position; pos.setXYZ(0, tip.x, tip.y, tip.z); pos.setXYZ(1, bx, wl + dip + 0.25, by); pos.needsUpdate = true;
+}
 function updatePeople(a) {
+  updateFishing();
   const seen = new Set();
   const show = (p, S, seat) => { if (Math.abs(p.x - a.x) > 140 || Math.abs(p.y - a.y) > 140) return;
     let m = people.get(p); if (!m) { m = personMesh(p); people.set(p, m); scene.add(m); } seen.add(p); placePerson(m, p, S, seat); };

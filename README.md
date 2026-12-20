@@ -232,6 +232,14 @@ Każdy push na gałąź `main` automatycznie publikuje katalog `game/` na GitHub
 - Co jakiś czas ktoś kupuje auto i odjeżdża, a na plac przyjeżdża nowy towar.
 - Nowe pojazdy: Wyścigówka i Motor.
 
+## 0.39 – Jezioro Ciechowskie i wędkowanie
+
+- Nowe jezioro na polu na zachód od wsi, przy lesie, z pomostem i przystanią wędkarską (budka nie do zniszczenia).
+- W przystani darmowa wędka; łowi się z brzegu lub pomostu: E – zarzut, spławik nurkuje → E – zacięcie, potem klikanie E – holowanie. Ruszenie się zrywa żyłkę.
+- 10 gatunków o różnym wyglądzie (płoć, okoń, karaś, leszcz, karp, lin, szczupak, pstrąg tęczowy, sum, złota rybka) + stary kalosz; ceny wg wagi; nocą częściej sumy.
+- Siatka na 25 ryb, skup w przystani, atlas ryb z rekordami.
+- 3D: niecka jeziora w terenie, błyszcząca tafla wody, drewniany pomost, wędka w rękach, żyłka i spławik.
+
 ## 0.38 – realistyczne trzymanie broni w 3D
 
 - Modele 3D pistoletu, strzelby, pistoletu maszynowego i granatnika w rękach postaci.

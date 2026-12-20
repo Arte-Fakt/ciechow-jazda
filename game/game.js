@@ -61,6 +61,7 @@ const pathOf = (p, close) => { const q = new Path2D(); q.moveTo(p[0], p[1]);
   for (let i = 2; i < p.length; i += 2) q.lineTo(p[i], p[i + 1]); if (close) q.closePath(); return q; };
 
 function prepare(m) {
+  addLakeToMap(m);
   M = m; P = m.playable;
   roads = m.roads.map(r => ({...r, bb: bboxOf(r.p), path: pathOf(r.p)}))
     .sort((a, b) => ROAD_ORDER.indexOf(a.c) - ROAD_ORDER.indexOf(b.c));
@@ -110,6 +111,7 @@ function buildSurface() {
   g.lineCap = g.lineJoin = 'round';
   for (const w of water) { g.strokeStyle = '#00ffff'; g.lineWidth = Math.max(w.w, 2); g.stroke(w.path); }
   for (const r of roads) { g.strokeStyle = PAVED.has(r.c) ? '#ff0000' : '#ffff00'; g.lineWidth = r.w + 1; g.stroke(r.path); }
+  { const J = LAKE.jetty; g.fillStyle = '#ffff00'; g.fillRect(J.x0, J.y0, J.x1 - J.x0, J.y1 - J.y0); }
   surf = g.getImageData(0, 0, sw, sh).data;
 }
 const SURF = {
@@ -550,7 +552,7 @@ function step(dt) {
   for (const n of npcs) stepNpc(n, dt);
   stepLocals(dt); stepRiders(dt);
   if (player.mode === 'foot') stepPed(dt);
-  if (running) { stepMissions(dt); stepPolice(dt); stepShop(); stepPickups(dt); stepDayNight(dt); stepBonus(dt); stepHaunt(dt); stepGunShop(); stepDealer(dt); stepHomes(dt); stepCall(dt); stepMGWorld(); }
+  if (running) { stepMissions(dt); stepPolice(dt); stepShop(); stepPickups(dt); stepDayNight(dt); stepBonus(dt); stepHaunt(dt); stepGunShop(); stepDealer(dt); stepFishing(dt); stepHomes(dt); stepCall(dt); stepMGWorld(); }
   stepArms(dt); stepEwa(dt);
   if (running) { stepLife(dt); stepStats(dt); stepPackages(); stepRamps(dt); stepBlocks(dt); stepVillagers(dt); stepPin(); }
 }
@@ -1215,6 +1217,7 @@ function doorSpot(c) {
 }
 function toggleVehicle() {
   if (!running) return;
+  if (fishAction()) return;
   if (player.mode === 'foot' && nearGunShop()) { gunShop.open ? closeGunShop() : openGunShop(); return; }
   if (player.mode === 'foot' && nearMG()) { openMG(nearMG().k); return; }
   if (player.mode === 'foot' && nearDealer()) { dealer.open ? closeDealer() : openDealer(); return; }
@@ -1816,7 +1819,7 @@ function answerCall(yes) {
 function stepCall(dt) {
   if (call.m) { if ((call.t -= dt) <= 0 || mission) { const m = call.m; call.m = null; $('call').hidden = true; m.onEnd?.(); call.next = 60 + Math.random() * 90; if (!mission) hint('Nieodebrane połączenie', 1.6); }
     else $('callT').textContent = Math.ceil(call.t) + ' s'; return; }
-  if (mission || gunShop.open || dealer.open || menuOpen || bigOn || mg.on || ramp?.on) return;
+  if (mission || gunShop.open || dealer.open || fishShop.open || menuOpen || bigOn || mg.on || ramp?.on) return;
   if ((call.next -= dt) <= 0) offerCall();
 }
 function endMission(ok) {
@@ -1908,6 +1911,7 @@ function drawGuide() {            // screen space: arrow to the target, score po
   for (const p of popups) { const q = scr(p.x, p.y, 2), sx = q[0], sy = q[1] - (1.8 - p.t) * 40; if (!q[2]) continue;
     ctx.globalAlpha = Math.min(1, p.t); ctx.font = '22px "Russo One", sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = '#000';
     ctx.strokeText(p.txt, sx, sy); ctx.fillStyle = '#5fd38a'; ctx.fillText(p.txt, sx, sy); ctx.globalAlpha = 1; }
+  drawFishHUD(); ctx.textAlign = 'left';
   let t = missionTarget(), col = '#ffcf1a', small = false;
   if (!t && pin) { t = [pin.x, pin.y]; col = '#ff3b5a'; }
   if (!t && bonusVeh && !bonusVeh.dead && bonusVeh.armyT === null && player.car !== bonusVeh) { t = [bonusVeh.x, bonusVeh.y]; col = '#ffcf1a'; }
@@ -2626,7 +2630,7 @@ function scream(n) {
 
 // ---------------------------------------------------------------- destruction: buildings, explosions, shells
 const PROTECTED_LB = new Set(['Szkoła Podstawowa', 'Przedszkole', 'Kościół', 'Kaplica', 'Grzechu Serwis']);
-const PROTECTED_K = new Set(['school', 'kindergarten', 'church', 'chapel', 'workshop']);
+const PROTECTED_K = new Set(['school', 'kindergarten', 'church', 'chapel', 'workshop', 'fishery']);
 const isProtected = b => b.wreck || b.haunted || b.gunshop || PROTECTED_LB.has(b.lb) || PROTECTED_K.has(b.k);
 const shells = [], fx = [], decals = [];
 let lastSmash = -1e9;
@@ -3042,7 +3046,7 @@ let bigOn = false, pin = null, bigView = null;
 const big = $('big'), bctx = big.getContext('2d');
 const bv = {cx: 0, cy: 0, z: 1}, bptr = new Map(); let bdrag = null, bpinch = null, bsel = null;
 const BIG_FILL = {farmland: '#d9d29a', forest: '#3f6b35', residential: '#a9c47f', industrial: '#b4b0a6', water: '#5b95cf', grass: '#8fb86a', meadow: '#a7c77c', cemetery: '#7fa36a', park: '#86b866'};
-const KIND_DESC = {church: 'kościół – tu kręci się ksiądz', school: 'szkoła – pani dyrektor i dzieci; tu się nie strzela', kindergarten: 'przedszkole – tu się nie strzela', shop: 'sklep – pani kierowniczka, wieczorem pijaczki, w okolicy pani zombi',
+const KIND_DESC = {fishery: 'przystań wędkarska – darmowa wędka i skup ryb', church: 'kościół – tu kręci się ksiądz', school: 'szkoła – pani dyrektor i dzieci; tu się nie strzela', kindergarten: 'przedszkole – tu się nie strzela', shop: 'sklep – pani kierowniczka, wieczorem pijaczki, w okolicy pani zombi',
   community: 'świetlica – pan sołtys', workshop: 'warsztat – naprawa, lakier i tuning za punkty', gunshop: 'sklep z bronią – wejdź pieszo i wciśnij E', dealer: 'Komis u Franka, Leśna 39 – kradzione wypasione auta i motory za punkty; podejdź pieszo do budki i wciśnij E', haunt: 'nawiedzony dom – czasem wychodzą potwory', pitch: 'boisko', industrial: 'zakład'};
 function openBig() { unlockMouse();
   if (bigOn) return closeBig();
@@ -3117,7 +3121,7 @@ function bigTap(sx, sy) {
   if (!best) for (const b of buildings) if (x > b.bb[0] && x < b.bb[2] && y > b.bb[1] && y < b.bb[3] && inPoly(b.p, x, y)) {
     const n = streetOf(x, y); best = {x, y, t: b.lb || (b.destroyed ? 'Gruzy' : {house: 'Dom', shed: 'Szopa', farm: 'Zabudowania gospodarcze', garage: 'Garaż', industrial: 'Budynek przemysłowy', apartments: 'Blok'}[b.k] || 'Budynek'), d: n ? 'ul. ' + n : ''}; break; }
   if (!best) { const n = streetOf(x, y), s = surfaceAt(x, y);
-    best = {x, y, t: n && nearestRoadPoint(x, y, false) && Math.hypot(nearestRoadPoint(x, y, false).x - x, nearestRoadPoint(x, y, false).y - y) < 12 ? 'ul. ' + n : ({forest: 'Las', field: 'Pole', water: 'Rów z wodą', track: 'Droga polna', paved: 'Teren utwardzony'}[s] || 'Łąka'), d: n ? 'najbliższa ulica: ' + n : '', spot: true}; }
+    best = {x, y, t: n && nearestRoadPoint(x, y, false) && Math.hypot(nearestRoadPoint(x, y, false).x - x, nearestRoadPoint(x, y, false).y - y) < 12 ? 'ul. ' + n : ({forest: 'Las', field: 'Pole', water: LAKE.n(x, y) < 1.05 ? LAKE.name : 'Rów z wodą', track: 'Droga polna', paved: 'Teren utwardzony'}[s] || 'Łąka'), d: n ? 'najbliższa ulica: ' + n : '', spot: true}; }
   bsel = best; showBigInfo(); drawBig();
 }
 function showBigInfo() {
@@ -4454,7 +4458,7 @@ function drawLabels() {
     ctx.fillStyle = '#fff'; ctx.fillText(l.text, sx + 3, sy + 1);
   }
 }
-const LABEL_COLOR = {church: '#b98cff', chapel: '#b98cff', school: '#5aa0ff', kindergarten: '#ff9a4a', shop: '#ff5a4a', community: '#5fd38a',
+const LABEL_COLOR = {fishery: '#5fd3ff', church: '#b98cff', chapel: '#b98cff', school: '#5aa0ff', kindergarten: '#ff9a4a', shop: '#ff5a4a', community: '#5fd38a',
   shelter: '#d9b27a', workshop: '#ffb020', industrial: '#c9c9c9', locker: '#ffd21a', cemetery: '#b0b0b0', pitch: '#5fd38a', statue: '#f0c63a'};
 const MINI_ICON = {church: 'K', school: 'S', kindergarten: 'P', shop: 'D', community: 'Ś', cemetery: 'C', pitch: 'B', industrial: 'Z', workshop: 'W'};
 
@@ -4573,7 +4577,7 @@ function draw2D() {
   ctx.fillStyle = 'rgba(0,0,0,.32)';
   if (GROUND !== 2) for (const c of vc) { const k = K(c); if (k.fly) continue; ctx.save(); ctx.translate(c.x + 0.55, c.y + 0.7); ctx.rotate(c.h); ctx.beginPath(); ctx.roundRect(-k.L / 2, -k.W / 2, k.L, k.W, 0.5); ctx.fill(); ctx.restore(); }
   const vb = buildings.filter(b => vis(b.bb));
-  drawDecals(vis); drawDealerGround(vis);
+  drawDecals(vis); drawDealerGround(vis); drawLakeGround(vis);
   ctx.fillStyle = 'rgba(0,0,0,.3)'; for (const b of vb) if (!b.destroyed) ctx.fill(b.shadow);
   ctx.fillStyle = 'rgba(0,0,0,.24)';                                             // tree shadows
   for (const p of vp) if (p.tree) { ctx.beginPath(); ctx.arc(p.x + p.R * 0.45, p.y + p.R * 0.55, p.R * 0.95, 0, 7); ctx.fill(); }
@@ -4606,7 +4610,7 @@ function draw2D() {
     ctx.fillStyle = TREE_LIGHT[i]; ctx.beginPath(); ctx.arc(p.x - p.R * 0.22, p.y - p.R * 0.25, p.R * 0.62, 0, 7); ctx.fill();
     ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.beginPath(); ctx.arc(p.x - p.R * 0.35, p.y - p.R * 0.38, p.R * 0.28, 0, 7); ctx.fill();
   }
-  drawHaunt(visP); drawGunShop(visP); drawDealerTop(visP); drawHotGlint(visP); drawMGSpots(visP); drawCrosshair();
+  drawHaunt(visP); drawGunShop(visP); drawDealerTop(visP); drawLakeTop(); drawHotGlint(visP); drawMGSpots(visP); drawCrosshair();
   drawShellsFx(visP); drawArms(visP);
   for (const c of vc) if (K(c).fly && c.alt > 0.3) drawHeli(c);
   drawAir(visP);
@@ -4683,6 +4687,8 @@ function updateHud(dt) {
   if (player.mode === 'car') speedEl.firstChild.nodeValue = Math.round(Math.abs(player.car.vf) * 3.6);
   let h = '';
   if ((hintTimer -= dt) > 0) h = hintMsg;
+  else if (running && player.mode === 'foot' && ped.down <= 0 && nearHut() && !fishShop.open) h = (isTouch ? 'Dotknij AKCJA' : 'E') + ' – przystań wędkarska';
+  else if (running && player.mode === 'foot' && ped.down <= 0 && prog.rod && !fishing.st && (LAKE.n(ped.x, ped.y) < 1.6 || onJetty(ped.x, ped.y)) && castSpot()) h = (isTouch ? 'Dotknij AKCJA' : 'E') + ' – zarzuć wędkę';
   else if (running && player.mode === 'foot' && ped.down <= 0) { const c = nearestEnterable();
     if (c) h = (isTouch ? 'Dotknij WSIĄDŹ' : 'E – wsiądź') + (c.ai ? ' (zabierz auto)' : ''); }
   if (hintEl.textContent !== h) { hintEl.textContent = h; hintEl.hidden = !h; }
@@ -4696,6 +4702,7 @@ function updateHud(dt) {
   else if (best) { title = {track: 'Droga polna', service: 'Dojazd', footway: 'Chodnik', path: 'Ścieżka', cycleway: 'Ścieżka rowerowa'}[best.c] || 'Ciechów'; }
   else { const s = surfaceAt(a.x, a.y); title = SURF[s].name ? SURF[s].name[0].toUpperCase() + SURF[s].name.slice(1) : 'Plac';
     if (yard && inPoly(yard.p, a.x, a.y)) title = 'Plac warsztatu';
+    if (LAKE.n(a.x, a.y) < 1.05 || onJetty(a.x, a.y)) title = onJetty(a.x, a.y) ? 'Pomost' : LAKE.name;
     sub = player.mode === 'car' ? 'poza drogą' : ''; }
   let near = null, nd = 32; for (const l of labels) { const d = Math.hypot(l.x - a.x, l.y - a.y); if (d < nd) { nd = d; near = l; } }
   if (near) sub = (sub ? sub + ' · ' : '') + 'przy: ' + near.text;
@@ -4764,6 +4771,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Escape' && shopOpen) closeShop();
   if (e.code === 'Escape' && gunShop.open) closeGunShop();
   if (e.code === 'Escape' && dealer.open) closeDealer();
+  if (e.code === 'Escape' && fishShop.open) closeFishShop();
   if ((e.code === 'ControlLeft' || e.code === 'ControlRight' || e.code === 'KeyX') && running) { pressShot(); e.preventDefault(); }
   if (e.code === 'KeyQ') cycleArm();
   if (e.code === 'KeyL') toggleHolster();
@@ -4856,7 +4864,7 @@ function toggle3D(force) {
   if (!on) { if (r3mod) r3mod.off(); document.body.classList.remove('r3'); return; }
   if (!P) return;
   hint('Ładuję 3D…', 2);
-  import('./game3d.js?v=0.38').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
+  import('./game3d.js?v=0.39').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
     .catch(e => { console.error(e); SET.r3d = false; saveSet(); updateBtn3D(); hint('Twoje urządzenie nie obsługuje 3D', 3); });
 }
 function updateBtn3D() { const b = $('btn3d'); if (b) b.textContent = SET.r3d ? '🧊 TRYB 3D: WŁ.' : '🧊 TRYB 3D (TEST): WYŁ.'; }
@@ -4901,5 +4909,214 @@ function boot(saved) {
   }).catch(e => { console.error(e); $('go').textContent = 'Nie udało się wczytać mapy'; });
 }
 hot?.ready ? hot.ready(d => boot(d)) : boot(hot?.data ?? {});
-window.__game = {sfx, playSfx, mg, openMG, MGAMES, mgInp, call, offerCall, answerCall, dealer, buyCar, homeSpots, superC, sellHot, get buildings() { return buildings; }, streetOf, pkgs, RAMPS, ramp, blocks, copShots, NAMED, SET, openBig, openMenu, get pin() { return pin; }, set pin(v) { pin = v; }, get bigOn() { return bigOn; }, get menuOpen() { return menuOpen; }, onCarKill, startRamp, set wanted(v) { wanted = v; }, gunShop, buyArm, shootArm, bullets, cycleArm, get shotKey() { return shotKey; }, set shotKey(v) { shotKey = v; }, shopAction, riders, streetLabels: () => streetLabels, haunt, monsters, awaken, KINDS, spawnBonus, explode, get bonusVeh() { return bonusVeh; }, get jets() { return jets; }, makeCar, joy, drunks, get clock() { return clock; }, set clock(v) { clock = v; }, isNight, locals, balls, get zombie() { return zombie; }, cars, npcs, posts, pickups, police, addWanted, get wanted() { return wanted; }, damage, booths, prog, get mission() { return mission; }, startMission, PLACE, wrecks, get yard() { return yard; }, ped, player, keys, cam, respawn, toggleVehicle, G, get __labels() { return labels; }, K, CAR_COLORS, darkness, actor, fx, shells, nearestEnterable, missionTarget, drawGround3D, get P() { return P; }, get W() { return W; }, get H() { return H; }, get G3() { return G3; }, set G3(v) { G3 = v; }, get roads() { return roads; }, get pitches() { return pitches; }, TREE_DARK, TREE_LIGHT, get dt3() { return lastDt; }, ewa, get areas() { return areas; }, surfaceAt, collideCircle};
+// ---------------------------------------------------------------- the lake and fishing
+// Jezioro Ciechowskie: an empty field west of the village, by the forest. Free rod at the angling hut,
+// cast with E on the shore or the jetty, strike when the float dips, reel with E, sell the catch at the hut.
+const LAKE = {x: -705, y: -40, sx: 1.3, name: 'Jezioro Ciechowskie'};
+LAKE.R = a => 30 + 5 * Math.sin(3 * a + 1) + 3 * Math.cos(5 * a + 2);
+LAKE.n = (x, y) => { const u = (x - LAKE.x) / LAKE.sx, v = y - LAKE.y; return Math.hypot(u, v) / LAKE.R(Math.atan2(v, u)); };
+LAKE.poly = (() => { const p = []; for (let i = 0; i < 56; i++) { const a = i / 56 * Math.PI * 2, r = LAKE.R(a); p.push(+(LAKE.x + Math.cos(a) * r * LAKE.sx).toFixed(1), +(LAKE.y + Math.sin(a) * r).toFixed(1)); } return p; })();
+{ const sy = LAKE.y - LAKE.R(-Math.PI / 2);                      // the north shore: jetty sticks 11 m into the water, hut behind it
+  LAKE.jetty = {x0: LAKE.x - 1.1, x1: LAKE.x + 1.1, y0: sy - 1.5, y1: sy + 11};
+  LAKE.hut = {x: LAKE.x + 5.5, y: sy - 6.5}; LAKE.counter = {x: LAKE.x + 5.5, y: sy - 4.4}; }
+const onJetty = (x, y) => x > LAKE.jetty.x0 && x < LAKE.jetty.x1 && y > LAKE.jetty.y0 && y < LAKE.jetty.y1;
+function addLakeToMap(m) {
+  m.areas.push({k: 'water', p: LAKE.poly, lake: true});
+  const {x, y} = LAKE.hut;
+  m.buildings.push({t: 'yes', l: 1, k: 'fishery', lb: 'Przystań wędkarska', p: [x - 2.4, y - 1.7, x + 2.4, y - 1.7, x + 2.4, y + 1.7, x - 2.4, y + 1.7]});
+}
+// species: body colours, shape (h = height / length), pattern, tail, weights in kg, points per kg, how common
+const FISH = [
+  {n: 'Płoć',            back: '#4f6a78', body: '#b9c7cf', belly: '#eef2f2', fin: '#d8503a', h: .32, pat: 'scales', tail: 'fork', eye: '#d83a2a', w: [0.1, 0.6],  kg: 2200, p: 24},
+  {n: 'Okoń',            back: '#3d5a2a', body: '#8fa84a', belly: '#e8e2b0', fin: '#e8762a', h: .33, pat: 'stripes', tail: 'fork', dors: 'spiky', w: [0.1, 0.9], kg: 3000, p: 20},
+  {n: 'Karaś',           back: '#6b5a22', body: '#c9a640', belly: '#efe0a0', fin: '#a8802e', h: .46, pat: 'scales', tail: 'round', w: [0.2, 1.2], kg: 2500, p: 17},
+  {n: 'Leszcz',          back: '#4a4a3c', body: '#9a8f6c', belly: '#d8d2b8', fin: '#5a5548', h: .5,  pat: 'none', tail: 'fork', w: [0.5, 3.5], kg: 2000, p: 12},
+  {n: 'Karp',            back: '#5a4418', body: '#b08a3a', belly: '#e8cf8a', fin: '#8a5a2a', h: .38, pat: 'bigscales', tail: 'fork', whisk: 1, w: [1, 9], kg: 3500, p: 10},
+  {n: 'Lin',             back: '#2f4220', body: '#5f7a32', belly: '#c8c890', fin: '#3a4a26', h: .36, pat: 'none', tail: 'round', eye: '#e0402a', w: [0.4, 2.5], kg: 4000, p: 7},
+  {n: 'Szczupak',        back: '#2e4a26', body: '#6c8a44', belly: '#e6e8c8', fin: '#8a6a3a', h: .2,  pat: 'spots', tail: 'fork', dx: 0.27, snout: 1, w: [1, 9], kg: 4500, p: 7},
+  {n: 'Pstrąg tęczowy',  back: '#3c5a52', body: '#b8c4b0', belly: '#f2eee6', fin: '#9aa088', h: .27, pat: 'rainbow', tail: 'fork', w: [0.3, 2.5], kg: 6000, p: 5},
+  {n: 'Sum',             back: '#262a26', body: '#4c524a', belly: '#b8b8a8', fin: '#2e322e', h: .2,  pat: 'mottled', tail: 'round', whisk: 2, dors: 'tiny', w: [5, 35], kg: 3000, p: 2},
+  {n: 'Złota rybka',     back: '#e05a10', body: '#ff8a1a', belly: '#ffd27a', fin: '#ffb04a', h: .4,  pat: 'none', tail: 'fan', w: [0.05, 0.25], fixed: 25000, p: 1},
+  {n: 'Stary kalosz',    junk: 'boot', w: [1.2, 1.8], fixed: 50, p: 3},
+];
+const fishPrice = (s, w) => Math.round((s.fixed || s.kg * w) / 10) * 10;
+function drawFishPic(g, s, cx, cy, L) {
+  g.save(); g.lineJoin = 'round';
+  if (s.junk) {                                      // a muddy wellington boot
+    g.fillStyle = '#2f3a2a'; g.strokeStyle = 'rgba(0,0,0,.5)'; g.lineWidth = L * 0.02;
+    g.beginPath(); g.moveTo(cx - L * .25, cy - L * .32); g.lineTo(cx + L * .02, cy - L * .32); g.lineTo(cx + L * .04, cy + L * .05); g.lineTo(cx + L * .3, cy + L * .08);
+    g.quadraticCurveTo(cx + L * .36, cy + L * .2, cx + L * .28, cy + L * .22); g.lineTo(cx - L * .26, cy + L * .22); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#6b5a3a'; g.fillRect(cx - L * .26, cy + L * .17, L * .55, L * .05); g.fillStyle = 'rgba(120,160,80,.6)'; g.fillRect(cx - L * .2, cy - L * .1, L * .08, L * .05); g.restore(); return; }
+  const H = L * s.h, x0 = cx - L / 2, x1 = cx + L * 0.3, tx = cx + L / 2;
+  g.fillStyle = s.fin; g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = Math.max(1, L * 0.008);
+  g.beginPath();                                     // tail
+  if (s.tail === 'fork') { g.moveTo(x1 - L * .05, cy); g.lineTo(tx, cy - H * .62); g.quadraticCurveTo(tx - L * .1, cy, tx, cy + H * .62); }
+  else if (s.tail === 'fan') { g.moveTo(x1 - L * .05, cy); g.bezierCurveTo(tx + L * .15, cy - H * 1.1, tx + L * .2, cy + H * .2, tx + L * .05, cy + H * .1); g.bezierCurveTo(tx + L * .2, cy + H * .5, tx + L * .1, cy + H * 1.1, x1 - L * .05, cy); }
+  else { g.moveTo(x1 - L * .05, cy); g.quadraticCurveTo(tx + L * .05, cy - H * .7, tx, cy); g.quadraticCurveTo(tx + L * .05, cy + H * .7, x1 - L * .05, cy); }
+  g.closePath(); g.fill(); g.stroke();
+  const dx = cx + L * (s.dx || -0.05), dw = L * (s.dors === 'tiny' ? .06 : s.dx ? .12 : .22), top = cy - H * .46;
+  g.beginPath(); g.moveTo(dx - dw / 2, top + H * .05);                 // dorsal fin
+  if (s.dors === 'spiky') { for (let i = 0; i <= 6; i++) g.lineTo(dx - dw / 2 + dw * i / 6, top - H * (i % 2 ? .45 : .2)); }
+  else g.quadraticCurveTo(dx - dw * .2, top - H * (s.tail === 'fan' ? .7 : .45), dx + dw / 2, top + H * .05);
+  g.lineTo(dx + dw / 2, top + H * .1); g.closePath(); g.fill(); g.stroke();
+  for (const [fx, fw] of [[cx - L * .12, .1], [cx + L * .12, .1]]) { g.beginPath(); g.moveTo(fx - L * fw / 2, cy + H * .4); g.lineTo(fx + L * fw * .1, cy + H * .72); g.lineTo(fx + L * fw / 2, cy + H * .38); g.closePath(); g.fill(); g.stroke(); }
+  const body = new Path2D(), nose = s.snout ? L * .06 : 0;      // body
+  body.moveTo(x0 - nose, cy + H * .04);
+  body.bezierCurveTo(x0 - nose * .5, cy - H * .62, x1 - L * .18, cy - H * .64, x1, cy - H * .14);
+  body.lineTo(x1, cy + H * .14);
+  body.bezierCurveTo(x1 - L * .18, cy + H * .64, x0 - nose * .5, cy + H * .6, x0 - nose, cy + H * .04);
+  const gr = g.createLinearGradient(0, cy - H / 2, 0, cy + H / 2); gr.addColorStop(0, s.back); gr.addColorStop(0.45, s.body); gr.addColorStop(1, s.belly);
+  g.fillStyle = gr; g.fill(body);
+  g.save(); g.clip(body);
+  if (s.pat === 'stripes') { g.fillStyle = 'rgba(30,40,20,.55)'; for (let i = 0; i < 6; i++) { const x = x0 + L * (.22 + i * .1); g.beginPath(); g.moveTo(x, cy - H); g.lineTo(x + L * .045, cy - H); g.lineTo(x + L * .02, cy + H * .15); g.lineTo(x - L * .02, cy + H * .15); g.fill(); } }
+  if (s.pat === 'scales' || s.pat === 'bigscales') { const r = L * (s.pat === 'bigscales' ? .045 : .028); g.strokeStyle = 'rgba(0,0,0,.18)'; g.lineWidth = Math.max(.7, L * .004);
+    for (let y = cy - H / 2, row = 0; y < cy + H / 2; y += r * .9, row++) for (let x = x0 + L * .2 + (row % 2) * r; x < x1 + r; x += r * 1.6) { g.beginPath(); g.arc(x, y, r, -1.2, 1.2); g.stroke(); } }
+  if (s.pat === 'spots') { g.fillStyle = 'rgba(240,240,190,.7)'; let k = 7; for (let i = 0; i < 26; i++) { k = (k * 9301 + 49297) % 233280; const u = k / 233280; k = (k * 9301 + 49297) % 233280; const v = k / 233280;
+      g.beginPath(); g.ellipse(x0 + L * (.2 + u * .6), cy + H * (v - .55) * .9, L * .018, L * .01, 0, 0, 7); g.fill(); } }
+  if (s.pat === 'rainbow') { const rg = g.createLinearGradient(0, cy - H * .12, 0, cy + H * .16); rg.addColorStop(0, 'rgba(230,90,140,0)'); rg.addColorStop(.5, 'rgba(230,90,140,.85)'); rg.addColorStop(1, 'rgba(230,90,140,0)');
+    g.fillStyle = rg; g.fillRect(x0, cy - H * .12, L, H * .28); g.fillStyle = 'rgba(20,20,20,.6)'; let k = 3; for (let i = 0; i < 40; i++) { k = (k * 9301 + 49297) % 233280; const u = k / 233280; k = (k * 9301 + 49297) % 233280; const v = k / 233280;
+      g.beginPath(); g.arc(x0 + L * (.15 + u * .95), cy + H * (v - .7) * .8, L * .007, 0, 7); g.fill(); } }
+  if (s.pat === 'mottled') { g.fillStyle = 'rgba(20,24,20,.35)'; let k = 5; for (let i = 0; i < 18; i++) { k = (k * 9301 + 49297) % 233280; const u = k / 233280; k = (k * 9301 + 49297) % 233280; const v = k / 233280;
+      g.beginPath(); g.ellipse(x0 + L * (.15 + u * .7), cy + H * (v - .6) * .7, L * .05, L * .025, u * 3, 0, 7); g.fill(); } }
+  g.strokeStyle = 'rgba(255,255,255,.25)'; g.lineWidth = Math.max(1, L * .006); g.beginPath(); g.moveTo(x0 + L * .2, cy - H * .05); g.quadraticCurveTo(cx, cy - H * .12, x1, cy); g.stroke();   // lateral line
+  g.restore();
+  g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = Math.max(1, L * .008); g.stroke(body);
+  g.strokeStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.arc(x0 + L * .15, cy, H * .34, -1.1, 1.1); g.stroke();                       // gill
+  const ex = x0 + L * .07 - nose * .3, ey = cy - H * .12, er = Math.max(1.5, L * .028);
+  g.fillStyle = '#fff'; g.beginPath(); g.arc(ex, ey, er, 0, 7); g.fill(); g.fillStyle = s.eye || '#d8b020'; g.beginPath(); g.arc(ex, ey, er * .75, 0, 7); g.fill();
+  g.fillStyle = '#111'; g.beginPath(); g.arc(ex + er * .1, ey, er * .45, 0, 7); g.fill();
+  g.strokeStyle = 'rgba(0,0,0,.5)'; g.beginPath(); g.moveTo(x0 - nose, cy + H * .06); g.lineTo(x0 - nose + L * .05, cy + H * .1); g.stroke();   // mouth
+  if (s.whisk) { g.strokeStyle = s.back; g.lineWidth = Math.max(1, L * .007); for (let i = 0; i < s.whisk; i++) { g.beginPath(); g.moveTo(x0 + L * .01, cy + H * .08); g.quadraticCurveTo(x0 - L * .08, cy + H * (.3 + i * .25), x0 - L * (.05 + .12 * s.whisk), cy + H * (.5 + i * .35)); g.stroke(); } }
+  g.restore();
+}
+const fishing = {st: '', t: 0, bx: 0, by: 0, ax: 0, ay: 0, sp: null, w: 0, taps: 0, need: 0, flash: 0};
+const nearHut = () => player.mode === 'foot' && !(ped.down > 0) && Math.hypot(ped.x - LAKE.counter.x, ped.y - LAKE.counter.y) < 3;
+function castSpot() {                                 // first open water 3–14 m ahead, then a bit further out
+  if (surfaceAt(ped.x, ped.y) === 'water' && !onJetty(ped.x, ped.y)) return null;
+  const h = ped.h, c = Math.cos(h), s = Math.sin(h);
+  for (let d = 2; d < 14; d += 0.5) { const x = ped.x + c * d, y = ped.y + s * d;
+    if (surfaceAt(x, y) === 'water' && !onJetty(x, y)) { const e = Math.min(d + 4 + Math.random() * 4, 16); let ex = ped.x + c * e, ey = ped.y + s * e;
+      if (surfaceAt(ex, ey) !== 'water' || onJetty(ex, ey)) { ex = x + c; ey = y + s; } return [ex, ey]; } }
+  return null;
+}
+function pickFish() {
+  const night = isNight(), pool = FISH.map(f => f.p * (f.n === 'Sum' && night ? 4 : 1) * (onJetty(ped.x, ped.y) && !f.junk ? 1.2 : 1));
+  let r = Math.random() * pool.reduce((a, b) => a + b, 0), i = 0; while ((r -= pool[i]) > 0) i++;
+  const s = FISH[i], k = Math.pow(Math.random(), 2.2);   // big ones are rare
+  return {s, w: +(s.w[0] + (s.w[1] - s.w[0]) * k).toFixed(2)};
+}
+function fishAction() {                               // E / PPM / the action button; true when it handled the press
+  if (!running || player.mode !== 'foot') return false;
+  if (nearHut()) { fishShop.open ? closeFishShop() : openFishShop(); return true; }
+  const F = fishing;
+  if (F.st === 'wait') { F.st = ''; hint('Zwinąłeś wędkę', 1); return true; }
+  if (F.st === 'bite') { const c = pickFish(); F.sp = c.s; F.w = c.w; F.st = 'reel'; F.t = 4 + Math.min(3, c.w / 6); F.taps = 0; F.need = Math.round(3 + Math.min(9, c.w * 1.1)); beep(500, 0.05); hint('Zacięta! Klikaj E, żeby wyciągnąć!', 1.4); return true; }
+  if (F.st === 'reel') { F.taps++; F.flash = 0.12; beep(300 + F.taps * 40, 0.03, 'sine', 0.04); if (F.taps >= F.need) landFish(); return true; }
+  if (!prog.rod) return false;
+  const nc = nearestEnterable(); if (nc && Math.hypot(nc.x - ped.x, nc.y - ped.y) < 3.5) return false;
+  if (LAKE.n(ped.x, ped.y) > 1.6 && !onJetty(ped.x, ped.y)) return false;
+  const sp = castSpot(); if (!sp) { hint('Stań na brzegu albo na pomoście, przodem do wody', 1.6); return true; }
+  Object.assign(F, {st: 'cast', t: 0.6, bx: sp[0], by: sp[1], ax: ped.x, ay: ped.y});
+  prog.armSel && (prog.holster = true); beep(900, 0.04, 'sine', 0.04); beep(500, 0.08, 'sine', 0.03, 0.12); return true;
+}
+function landFish() {
+  const F = fishing, s = F.sp; F.st = '';
+  prog.fish ??= [];
+  if (prog.fish.length >= 25) { hint('Siatka pełna – sprzedaj ryby w przystani', 2); return; }
+  prog.fish.push({i: FISH.indexOf(s), w: F.w}); prog.fishLog ??= {}; prog.fishLog[s.n] = Math.max(prog.fishLog[s.n] || 0, F.w); saveProgress(); stat('fish');
+  beep(880, 0.08); beep(1320, 0.12, 'square', 0.05, 0.1);
+  showCatch(s, F.w);
+}
+let catchEl = null, catchT = 0;
+function showCatch(s, w) {
+  if (!catchEl) { catchEl = document.createElement('div'); catchEl.style.cssText = 'position:fixed;left:50%;top:18%;transform:translateX(-50%);background:rgba(16,35,44,.92);border:2px solid #5fd3ff;border-radius:14px;padding:10px 16px 12px;text-align:center;color:#e8e4da;font:600 15px Barlow,sans-serif;z-index:30;pointer-events:none;box-shadow:0 8px 30px rgba(0,0,0,.5)';
+    catchEl.innerHTML = '<div style="font:20px \'Russo One\',sans-serif;color:#5fd3ff"></div><canvas width="440" height="200" style="width:220px;height:100px;display:block;margin:4px auto"></canvas><div></div>'; document.body.append(catchEl); }
+  const [t, c, d] = catchEl.children; t.textContent = s.junk ? 'Ups… ' + s.n : 'Złowione: ' + s.n;
+  const g = c.getContext('2d'); g.clearRect(0, 0, 440, 200); drawFishPic(g, s, 220, 100, 330);
+  d.textContent = (s.junk ? '' : w.toFixed(2).replace('.', ',') + ' kg · ') + 'skup: ' + fmt(fishPrice(s, w)) + ' pkt';
+  catchEl.style.display = 'block'; catchT = 3.2;
+}
+function stepFishing(dt) {
+  if (catchEl && catchT > 0 && (catchT -= dt) <= 0) catchEl.style.display = 'none';
+  if (fishShop.open && !nearHut()) closeFishShop();
+  const F = fishing; if (!F.st) return;
+  F.flash = Math.max(0, F.flash - dt);
+  if (player.mode !== 'foot' || ped.down > 0 || Math.hypot(ped.x - F.ax, ped.y - F.ay) > 1.5) { if (F.st === 'reel') hint('Ryba uciekła – nie ruszaj się, jak łowisz', 1.6); F.st = ''; return; }
+  if (F.st === 'cast' && (F.t -= dt) <= 0) { F.st = 'wait'; F.t = 3 + Math.random() * 8; fx.push({x: F.bx, y: F.by, vx: 0, vy: 0, t: 0, T: 0.6, r0: 0.3, r1: 1.4, col: '225,240,255', a: 0.7}); beep(180, 0.06, 'sine', 0.05); }
+  else if (F.st === 'wait' && (F.t -= dt) <= 0) { F.st = 'bite'; F.t = 1.15; beep(1250, 0.05); beep(1250, 0.05, 'square', 0.05, 0.09); hint('BIERZE! Wciśnij E!', 1.1); }
+  else if (F.st === 'bite' && (F.t -= dt) <= 0) { F.st = 'wait'; F.t = 2 + Math.random() * 6; hint('Spławik wypłynął… ryba zerwała przynętę', 1.4); }
+  else if (F.st === 'reel' && (F.t -= dt) <= 0) { F.st = ''; hint('Ryba się wyrwała! Klikaj szybciej', 1.8); beep(200, 0.15); }
+}
+const fishShop = {open: false};
+function openFishShop() { unlockMouse(); fishShop.open = true; fishing.st = ''; renderFishShop(); $('shop').hidden = false; beep(660, 0.1); }
+function closeFishShop() { fishShop.open = false; $('shop').hidden = true; }
+function fishThumb(s, w = 120, h = 54) { const c = document.createElement('canvas'); c.width = w * 2; c.height = h * 2; c.style.cssText = `width:${w}px;height:${h}px;flex:none`; drawFishPic(c.getContext('2d'), s, w, h, w * 1.45); return c; }
+function renderFishShop() {
+  const el = $('shop'); el.innerHTML = ''; prog.fish ??= [];
+  const hd = document.createElement('div'); hd.className = 'shead';
+  hd.innerHTML = '<b style="color:#5fd3ff">PRZYSTAŃ WĘDKARSKA</b><span></span><button class="sx" aria-label="Wyjdź">Wyjdź ✕</button>';
+  hd.querySelector('span').textContent = 'Masz ' + fmt(prog.score) + ' pkt'; hd.querySelector('.sx').onclick = closeFishShop; el.append(hd);
+  const row = (html) => { const r = document.createElement('div'); r.className = 'srow'; r.innerHTML = html; el.append(r); return r; };
+  if (!prog.rod) { const r = row('<div><b>Wędka spławikowa</b><small>Od pana Zbyszka z przystani, za darmo. Łów z brzegu albo z pomostu.</small></div>');
+    const bt = document.createElement('button'); bt.textContent = 'Weź wędkę'; bt.onclick = () => { prog.rod = true; saveProgress(); renderFishShop(); banner('MASZ WĘDKĘ!', 'Stań przodem do wody i wciśnij E. Gdy spławik zanurkuje – E, a potem klikaj E, aż wyciągniesz rybę.', 5, '#5fd3ff'); closeFishShop(); }; r.append(bt); }
+  else row('<small>Jak łowić: stań na brzegu lub pomoście przodem do wody i wciśnij E (zarzucasz). Kiedy spławik zanurkuje – szybko E, a potem klikaj E, aż ryba wyjdzie z wody. Nie ruszaj się, jak łowisz. Nocą biorą sumy.</small>');
+  if (prog.fish.length) {
+    const tot = prog.fish.reduce((a, f) => a + fishPrice(FISH[f.i], f.w), 0);
+    const r = row('<div><b></b><small>Pan Zbyszek skupuje wszystko, nawet kalosze.</small></div>'); r.querySelector('b').textContent = 'W siatce: ' + prog.fish.length + (prog.fish.length === 1 ? ' sztuka' : ' sztuk');
+    const bt = document.createElement('button'); bt.textContent = 'Sprzedaj wszystko · +' + fmt(tot); bt.onclick = () => sellFish(-1); r.append(bt);
+    prog.fish.forEach((f, i) => { const s = FISH[f.i], r = document.createElement('div'); r.className = 'srow'; r.style.gap = '10px';
+      const l = document.createElement('div'); l.style.flex = '1'; l.innerHTML = '<b></b><small></small>'; l.querySelector('b').textContent = s.n; l.querySelector('small').textContent = s.junk ? 'śmieć z dna' : f.w.toFixed(2).replace('.', ',') + ' kg';
+      const bt = document.createElement('button'); bt.textContent = 'Sprzedaj · +' + fmt(fishPrice(s, f.w)); bt.onclick = () => sellFish(i);
+      r.append(fishThumb(s), l, bt); el.append(r); });
+  } else if (prog.rod) row('<small>Siatka pusta. Do wody!</small>');
+  const atlas = document.createElement('div'); atlas.className = 'srow'; atlas.style.cssText = 'flex-wrap:wrap;gap:6px;justify-content:center';
+  const tl = document.createElement('div'); tl.style.cssText = 'width:100%;text-align:center'; tl.innerHTML = '<b>Atlas ryb jeziora</b><small style="display:block">Rekordy twoich połowów. Szare – jeszcze nie złowione.</small>'; atlas.append(tl);
+  for (const s of FISH) { if (s.junk) continue; const rec = prog.fishLog?.[s.n], b = document.createElement('div'); b.style.cssText = 'width:96px;text-align:center;font-size:12px;line-height:1.2';
+    const c = fishThumb(s, 96, 44); if (!rec) c.style.filter = 'grayscale(1) brightness(.45)'; b.append(c); const t = document.createElement('div'); t.textContent = rec ? s.n + ' · ' + rec.toFixed(2).replace('.', ',') + ' kg' : '???'; b.append(t); atlas.append(b); }
+  el.append(atlas);
+}
+function sellFish(i) {
+  const list = i < 0 ? prog.fish.splice(0) : prog.fish.splice(i, 1); let sum = 0;
+  for (const f of list) sum += fishPrice(FISH[f.i], f.w);
+  if (sum) addScore(sum, LAKE.counter.x, LAKE.counter.y, 'Ryby'); beep(990, 0.08); saveProgress(); renderFishShop();
+}
+function drawLakeGround(vis) {
+  const J = LAKE.jetty; if (!vis([J.x0 - 60, J.y0 - 20, J.x1 + 60, J.y1 + 80])) return;
+  const now = performance.now() / 1000;
+  if (GROUND !== 2) for (let i = 0; i < 5; i++) {      // rings where fish rise
+    const ph = (now * 0.23 + i * 0.37) % 1, k = Math.floor(now * 0.23 + i * 0.37) * 7 + i * 13, a = (k * 2.39) % 6.28, r = ((k * 0.618) % 1) * 0.75;
+    const x = LAKE.x + Math.cos(a) * LAKE.R(a) * r * LAKE.sx, y = LAKE.y + Math.sin(a) * LAKE.R(a) * r;
+    ctx.strokeStyle = `rgba(230,245,255,${0.5 * (1 - ph)})`; ctx.lineWidth = 0.12; ctx.beginPath(); ctx.ellipse(x, y, 0.3 + ph * 2.2, 0.2 + ph * 1.6, 0, 0, 7); ctx.stroke(); }
+  ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(J.x0 + 0.3, J.y0 + 0.4, J.x1 - J.x0, J.y1 - J.y0);
+  ctx.fillStyle = '#9a7448'; ctx.fillRect(J.x0, J.y0, J.x1 - J.x0, J.y1 - J.y0);
+  ctx.strokeStyle = 'rgba(60,40,20,.55)'; ctx.lineWidth = 0.06;
+  for (let y = J.y0 + 0.45; y < J.y1; y += 0.45) { ctx.beginPath(); ctx.moveTo(J.x0, y); ctx.lineTo(J.x1, y); ctx.stroke(); }
+  ctx.fillStyle = '#5a3f22'; for (let y = J.y0 + 1; y < J.y1; y += 3) for (const x of [J.x0 - 0.1, J.x1 + 0.1]) { ctx.beginPath(); ctx.arc(x, y, 0.16, 0, 7); ctx.fill(); }
+  const o = LAKE.counter;
+  if (player.mode === 'foot') { ctx.strokeStyle = 'rgba(95,211,255,.95)'; ctx.lineWidth = 0.18; ctx.setLineDash([0.6, 0.45]); ctx.lineDashOffset = -now;
+    ctx.beginPath(); ctx.arc(o.x, o.y, 1.8 + Math.sin(now * 4) * 0.1, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
+}
+function rodTip() { const h = ped.h; return [ped.x + Math.cos(h) * 2.6, ped.y + Math.sin(h) * 2.6]; }
+function drawLakeTop() {                             // 2D: the rod, the line and the float
+  const F = fishing; if (!F.st || (G3 && G3.on)) return;
+  const [tx, ty] = rodTip(), now = performance.now() / 1000;
+  ctx.strokeStyle = '#3a2614'; ctx.lineWidth = 0.09; ctx.beginPath(); ctx.moveTo(ped.x + Math.cos(ped.h) * 0.3, ped.y + Math.sin(ped.h) * 0.3); ctx.lineTo(tx, ty); ctx.stroke();
+  if (F.st === 'cast') { const k = 1 - F.t / 0.6; ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 0.03; ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(tx + (F.bx - tx) * k, ty + (F.by - ty) * k); ctx.stroke(); return; }
+  let bx = F.bx, by = F.by; if (F.st === 'reel') { const k = Math.min(1, F.taps / F.need); bx += (tx - bx) * k * 0.8 + Math.sin(now * 20) * 0.3; by += (ty - by) * k * 0.8 + Math.cos(now * 17) * 0.3; }
+  ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 0.03; ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(bx, by); ctx.stroke();
+  if (F.st === 'bite' || F.st === 'reel') { ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 0.08; ctx.beginPath(); ctx.arc(bx, by, 0.5 + (now * 3 % 1) * 1.2, 0, 7); ctx.stroke(); }
+  const dip = F.st === 'bite' ? 0.5 + 0.5 * Math.sin(now * 25) : 1;
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(bx, by, 0.2, 0, 7); ctx.fill();
+  ctx.fillStyle = '#ff3b30'; ctx.beginPath(); ctx.arc(bx, by, 0.2 * dip, Math.PI, 0); ctx.fill();
+}
+function drawFishHUD() {                             // screen space: the reeling meter
+  const F = fishing; if (F.st !== 'reel') return;
+  const w = Math.min(320, W * 0.6), x = (W - w) / 2, y = H * 0.7, k = Math.min(1, F.taps / F.need);
+  ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.beginPath(); ctx.roundRect(x - 8, y - 30, w + 16, 52, 10); ctx.fill();
+  ctx.fillStyle = '#e8e4da'; ctx.font = '15px "Russo One", sans-serif'; ctx.textAlign = 'center'; ctx.fillText(isTouch ? 'Stukaj w przycisk akcji!' : 'Klikaj E!', W / 2, y - 10);
+  ctx.fillStyle = '#23384a'; ctx.fillRect(x, y, w, 12); ctx.fillStyle = F.flash > 0 ? '#bff0ff' : '#5fd3ff'; ctx.fillRect(x, y, w * k, 12);
+  ctx.fillStyle = '#ffcf1a'; ctx.fillRect(x, y + 14, w * Math.max(0, F.t / 7), 3);
+}
+
+window.__game = {LAKE, fishing, FISH, drawFishPic, onJetty, openFishShop, sfx, playSfx, mg, openMG, MGAMES, mgInp, call, offerCall, answerCall, dealer, buyCar, homeSpots, superC, sellHot, get buildings() { return buildings; }, streetOf, pkgs, RAMPS, ramp, blocks, copShots, NAMED, SET, openBig, openMenu, get pin() { return pin; }, set pin(v) { pin = v; }, get bigOn() { return bigOn; }, get menuOpen() { return menuOpen; }, onCarKill, startRamp, set wanted(v) { wanted = v; }, gunShop, buyArm, shootArm, bullets, cycleArm, get shotKey() { return shotKey; }, set shotKey(v) { shotKey = v; }, shopAction, riders, streetLabels: () => streetLabels, haunt, monsters, awaken, KINDS, spawnBonus, explode, get bonusVeh() { return bonusVeh; }, get jets() { return jets; }, makeCar, joy, drunks, get clock() { return clock; }, set clock(v) { clock = v; }, isNight, locals, balls, get zombie() { return zombie; }, cars, npcs, posts, pickups, police, addWanted, get wanted() { return wanted; }, damage, booths, prog, get mission() { return mission; }, startMission, PLACE, wrecks, get yard() { return yard; }, ped, player, keys, cam, respawn, toggleVehicle, G, get __labels() { return labels; }, K, CAR_COLORS, darkness, actor, fx, shells, nearestEnterable, missionTarget, drawGround3D, get P() { return P; }, get W() { return W; }, get H() { return H; }, get G3() { return G3; }, set G3(v) { G3 = v; }, get roads() { return roads; }, get pitches() { return pitches; }, TREE_DARK, TREE_LIGHT, get dt3() { return lastDt; }, ewa, get areas() { return areas; }, surfaceAt, collideCircle};
 }
