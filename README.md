@@ -232,6 +232,11 @@ Każdy push na gałąź `main` automatycznie publikuje katalog `game/` na GitHub
 - Co jakiś czas ktoś kupuje auto i odjeżdża, a na plac przyjeżdża nowy towar.
 - Nowe pojazdy: Wyścigówka i Motor.
 
+## 0.45 – dopalacz
+
+- Każdy pojazd gracza ma dopalacz: Shift (na telefonie przycisk 🔥) przy wciśniętym gazie – 2× wyższa prędkość maksymalna i dużo mocniejsze przyspieszenie, płomień z wydechu.
+- Starcza na 4 s, potem ładuje się 8 s (pasek nad prędkościomierzem). Działa też w śmigłowcu, a ogranicznik Surrona na asfalcie rośnie do 300 km/h.
+
 ## 0.44 – bike park pod lasem
 
 - Bike park przy skrzyżowaniu Leśnej i Dębowej, pod lasem: pętla z ubitej ziemi, 7 drewnianych hop i duża skocznia.

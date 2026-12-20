@@ -494,12 +494,12 @@ function stepCar(c, inp, dt) {
   const sk = surfaceAt(c.x, c.y); let S = SURF[sk];
   if (k.offroad) { const p = SURF.paved, f = k.offroad; S = {acc: S.acc + (p.acc - S.acc) * f, drag: S.drag + (p.drag - S.drag) * f, grip: S.grip + (p.grip - S.grip) * f, brake: S.brake + (p.brake - S.brake) * f}; }
   else if (k.offPenalty && sk !== 'paved') S = {...S, acc: S.acc * 0.55, drag: S.drag * 1.8};
-  const T = c.tune, eng = 1 + 0.18 * (T?.eng | 0);
+  const T = c.tune, bk = c === player.car && boost.on ? 2 : 1, eng = (1 + 0.18 * (T?.eng | 0)) * (bk > 1 ? 2.2 : 1);
   const thr = inp.up, brk = inp.down, hb = k.gun ? 0 : inp.hand;
   c.braking = false;
   if (thr) { if (vf < -0.5) { vf = Math.min(0, vf + 14 * thr * dt); c.braking = true; }
-             else vf += k.acc * eng * thr * S.acc * Math.max(0, 1 - Math.max(vf, 0) / ((k.topRoad && sk === 'paved' ? k.topRoad / 3.6 * 1.1 : k.top) * (1 + 0.09 * (T?.eng | 0)) * (c.tyreFlat ? 0.6 : 1))) * dt; }
-  if (k.topRoad && sk === 'paved' && vf > k.topRoad / 3.6) vf -= (vf - k.topRoad / 3.6) * 2.5 * dt;   // the Ultra Bee is limited on tarmac
+             else vf += k.acc * eng * thr * S.acc * Math.max(0, 1 - Math.max(vf, 0) / (bk * (k.topRoad && sk === 'paved' ? k.topRoad / 3.6 * 1.1 : k.top) * (1 + 0.09 * (T?.eng | 0)) * (c.tyreFlat ? 0.6 : 1))) * dt; }
+  if (k.topRoad && sk === 'paved' && vf > bk * k.topRoad / 3.6) vf -= (vf - bk * k.topRoad / 3.6) * 2.5 * dt;   // the Ultra Bee is limited on tarmac
   if (brk) { if (vf > 0.5) { vf = Math.max(0, vf - 15 * brk * S.brake * dt); c.braking = true; }
              else if (vf > -10) vf -= 5 * brk * S.acc * dt; }
   if (!thr && !brk) vf -= Math.sign(vf) * Math.min(Math.abs(vf), (inp === NO_INPUT ? 3 : 1.1) * dt);
@@ -572,7 +572,7 @@ function step(dt) {
   for (const n of npcs) stepNpc(n, dt);
   stepLocals(dt); stepRiders(dt);
   if (player.mode === 'foot') stepPed(dt);
-  if (running) { stepMissions(dt); stepPolice(dt); stepShop(); stepPickups(dt); stepDayNight(dt); stepBonus(dt); stepHaunt(dt); stepGunShop(); stepDealer(dt); stepFishing(dt); stepBurning(dt); stepKarting(dt); stepHomes(dt); stepCall(dt); stepMGWorld(); }
+  if (running) { stepMissions(dt); stepPolice(dt); stepShop(); stepPickups(dt); stepDayNight(dt); stepBonus(dt); stepHaunt(dt); stepGunShop(); stepDealer(dt); stepFishing(dt); stepBurning(dt); stepKarting(dt); stepBoost(dt); stepHomes(dt); stepCall(dt); stepMGWorld(); }
   stepArms(dt); stepEwa(dt);
   if (running) { stepLife(dt); stepStats(dt); stepPackages(); stepRamps(dt); stepBlocks(dt); stepVillagers(dt); stepPin(); }
 }
@@ -1931,7 +1931,7 @@ function drawGuide() {            // screen space: arrow to the target, score po
   for (const p of popups) { const q = scr(p.x, p.y, 2), sx = q[0], sy = q[1] - (1.8 - p.t) * 40; if (!q[2]) continue;
     ctx.globalAlpha = Math.min(1, p.t); ctx.font = '22px "Russo One", sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = '#000';
     ctx.strokeText(p.txt, sx, sy); ctx.fillStyle = '#5fd38a'; ctx.fillText(p.txt, sx, sy); ctx.globalAlpha = 1; }
-  drawFishHUD(); drawKartHUD(); ctx.textAlign = 'left';
+  drawFishHUD(); drawKartHUD(); drawBoostHUD(); ctx.textAlign = 'left';
   let t = missionTarget(), col = '#ffcf1a', small = false;
   if (!t && pin) { t = [pin.x, pin.y]; col = '#ff3b5a'; }
   if (!t && bonusVeh && !bonusVeh.dead && bonusVeh.armyT === null && player.car !== bonusVeh) { t = [bonusVeh.x, bonusVeh.y]; col = '#ffcf1a'; }
@@ -3930,7 +3930,7 @@ function stepHeli(c, inp, dt) {
   if (c.alt < 0.15 && !mine) { c.vx *= Math.exp(-dt * 3); c.vy *= Math.exp(-dt * 3); c.x += c.vx * dt; c.y += c.vy * dt; c.vf = 0; return 0; }
   const fx0 = Math.cos(c.h), fy0 = Math.sin(c.h);
   c.h += (inp.right - inp.left) * 1.7 * dt * Math.max(0.3, c.alt);
-  const want = (inp.up * 34 - inp.down * 12) * c.alt, k = Math.min(1, dt * 1.1);
+  const want = (inp.up * 34 * (mine && boost.on ? 2 : 1) - inp.down * 12) * c.alt, k = Math.min(1, dt * 1.1);
   c.vx += (fx0 * want - c.vx) * k; c.vy += (fy0 * want - c.vy) * k;
   c.x += c.vx * dt; c.y += c.vy * dt; clampToMap(c, 4);
   c.vf = c.vx * fx0 + c.vy * fy0; c.braking = false; c.reverse = false;
@@ -4917,7 +4917,7 @@ function toggle3D(force) {
   if (!on) { if (r3mod) r3mod.off(); document.body.classList.remove('r3'); return; }
   if (!P) return;
   hint('Ładuję 3D…', 2);
-  import('./game3d.js?v=0.44').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
+  import('./game3d.js?v=0.45').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
     .catch(e => { console.error(e); SET.r3d = false; saveSet(); updateBtn3D(); hint('Twoje urządzenie nie obsługuje 3D', 3); });
 }
 function updateBtn3D() { const b = $('btn3d'); if (b) b.textContent = SET.r3d ? '🧊 TRYB 3D: WŁ.' : '🧊 TRYB 3D (TEST): WYŁ.'; }
@@ -4984,6 +4984,26 @@ function addBikeParkToMap(m) {
 }
 const NOJUMP = new Set(['tank', 'arty', 'heli', 'truck', 'bus']);
 const jumpState = {prev: 0};
+// nitro: Shift (or 🔥 on a phone) in any vehicle doubles top speed and pulls much harder for 4 s, then recharges in 8 s
+const boost = {e: 1, on: false, lock: false};
+function stepBoost(dt) {
+  const c = player.mode === 'car' ? player.car : null, want = c && !c.dead && keys.run && (keys.up || K(c).fly);
+  if (boost.e <= 0) boost.lock = true; if (boost.lock && boost.e > 0.3) boost.lock = false;
+  boost.on = !!(want && !boost.lock && boost.e > 0);
+  if (boost.on) { if (!boost.was) { beep(180, 0.25, 'sawtooth', 0.05); beep(90, 0.4, 'sawtooth', 0.04, 0.05); } boost.e = Math.max(0, boost.e - dt / 4);
+    const k = K(c), fx0 = Math.cos(c.h), fy0 = Math.sin(c.h), bx = c.x - fx0 * k.L * 0.55, by = c.y - fy0 * k.L * 0.55;
+    for (let i = 0; i < 2; i++) fx.push({x: bx + (Math.random() - .5) * 0.3, y: by + (Math.random() - .5) * 0.3, vx: c.vx * 0.6 - fx0 * 6, vy: c.vy * 0.6 - fy0 * 6, t: 0, T: 0.18 + Math.random() * 0.12,
+      r0: k.L < 2.6 ? 0.25 : 0.4, r1: 0.1, col: Math.random() < 0.5 ? '120,190,255' : '255,170,60', a: 0.95, add: true, h0: 0.45 + (c.z || 0), rise: 0}); }
+  else boost.e = Math.min(1, boost.e + dt / 8);
+  boost.was = boost.on;
+}
+function drawBoostHUD() {
+  if (player.mode !== 'car') return;
+  const w = 120, x = W - w - 16, y = H - 112;
+  ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.beginPath(); ctx.roundRect(x - 6, y - 18, w + 12, 30, 8); ctx.fill();
+  ctx.font = '11px "Russo One", sans-serif'; ctx.textAlign = 'left'; ctx.fillStyle = boost.on ? '#7fc8ff' : '#e8e4da'; ctx.fillText(isTouch ? 'DOPALACZ 🔥' : 'DOPALACZ (Shift)', x, y - 5);
+  ctx.fillStyle = '#23384a'; ctx.fillRect(x, y, w, 7); ctx.fillStyle = boost.lock ? '#8a5a3a' : boost.on ? '#7fc8ff' : '#ff8a3a'; ctx.fillRect(x, y, w * boost.e, 7);
+}
 function stepJump(c, dt) {                            // true while the vehicle is airborne (then stepCar is skipped)
   const k = K(c); if (k.fly || NOJUMP.has(c.kind)) return false;
   const press = keys.hand && !jumpState.prev; jumpState.prev = keys.hand;
