@@ -1681,6 +1681,14 @@ const MISSIONS = {
         brief: `Zostawiłem zakupy przy kasie w Dino. Przywieź je pod mój dom – ulica ${h.street}.`};
       m.steps = [goStep(a, 'Odbierz zakupy z Dino', {onDone: () => hint('Zakupy w aucie!', 1.5)}), goStep(h, `Zawieź zakupy: ul. ${h.street}`, {slow: true})];
       m.time = tripTime([actor(), a, h], 10, 25); return m; },
+    () => { const a = PLACE.kosciol, m = {title: 'Pieniądze z tacy', from: 'Ksiądz proboszcz',
+        brief: 'Szczęść Boże… ale nie temu łobuzowi! Kukiriniarz wyrwał ministrantowi tacę z pieniędzmi i ucieka na hulajnodze. Potrąć go, zabierz pieniądze i oddaj je pod kościół!'};
+      const r = chaseRider('scooter', a, {shirt: '#ff7a1a', pants: '#2b2b30', hair: '#3a2a1a'}), loot = {x: a.x, y: a.y};
+      m.steps = [{text: 'Dogoń kukiriniarza i go potrąć', r: 3, target: () => [r.x, r.y], check: () => r.down > 0,
+          onDone: () => { Object.assign(loot, {x: r.x, y: r.y}); r.flee = false; r.mission = false; hint('Wypadła mu taca! Zbierz pieniądze', 2); beep(700, 0.1); }},
+        {text: 'Zbierz pieniądze z tacy', r: 4, target: () => [loot.x, loot.y], check: () => Math.hypot(actor().x - loot.x, actor().y - loot.y) < 4, onDone: () => { hint('Pieniądze odzyskane!', 1.5); beep(1100, 0.1); }},
+        goStep(a, 'Oddaj pieniądze księdzu pod kościołem', {slow: true, onDone: () => hint('Bóg zapłać, dziecko!', 2)})];
+      m.onEnd = () => { r.flee = false; r.mission = false; }; m.time = 160; return m; },
   ],
   y: [
     () => { const ci = pickColor(player.car ? player.car.color % 9 : -1), y0 = PLACE.yard, m = {title: 'Części dla Grzechu', from: 'Grzechu',
@@ -1701,6 +1709,10 @@ const MISSIONS = {
         brief: `Klient z Buczek czeka na opony. Weź je z placu i zawieź – ulica ${h.street}. Pospiesz się!`};
       m.steps = [goStep(y0, 'Zabierz opony z placu Grzechu', {r: 7, onDone: () => hint('Opony załadowane!', 1.5)}), goStep(h, `Zawieź opony: ul. ${h.street}`, {slow: true})];
       m.time = tripTime([actor(), y0, h], 12, 20); return m; },
+    () => { const y0 = PLACE.grzechu, t = spotNear(AIR.counter.x, AIR.counter.y), m = {title: 'Paliwo na lotnisko', from: 'Kontroler lotów',
+        brief: 'Cessna stoi bez paliwa, a pilot już się niecierpliwi. Weź kanistry od Grzechu i przywieź je na lotnisko!'};
+      m.steps = [goStep(y0, 'Zabierz kanistry z placu Grzechu', {r: 7, onDone: () => hint('Kanistry załadowane – tylko nie pal!', 1.6)}), goStep(t, 'Zawieź paliwo pod terminal lotniska', {slow: true, r: 7})];
+      m.time = tripTime([actor(), y0, t], 12, 25); return m; },
   ],
   r: [
     () => { const vict = cars.filter(c => c.ai).sort(() => Math.random() - .5)[0], y0 = PLACE.yard, m = {title: 'Na zamówienie', from: 'Nieznajomy',
@@ -1719,6 +1731,11 @@ const MISSIONS = {
       m.steps = [goStep(a, 'Odbierz trzy paczki z Paczkomatu', {onDone: () => hint('Paczki odebrane!', 1.5)}),
         ...hs.map((h, i) => goStep(h, `Paczka ${i + 1} z 3: ul. ${h.street}`, {slow: true, onDone: () => beep(880, 0.12)}))];
       m.time = tripTime([actor(), a, ...hs], 13, 20); return m; },
+    () => { const sw = PLACE.swietlica, m = {title: 'Rower ministranta', from: 'Ministrant Kuba',
+        brief: 'Ktoś ukradł mi rower spod świetlicy i właśnie na nim ucieka! Zatrzymaj go, a rower odprowadź z powrotem pod świetlicę.'};
+      const r = chaseRider('bike', sw, {shirt: '#4a4a52', pants: '#1f2a3a', hair: '#2a1d12', helmet: null, frame: '#2f7de1'});
+      m.steps = [...chaseSteps(m, r, 'złodzieja roweru'), goStep(sw, 'Wróć pod świetlicę z wieściami', {slow: true})];
+      m.onEnd = () => { r.flee = false; r.mission = false; }; m.time = 140; return m; },
   ],
 };
 // ---- chapter 2: unlocked at the first point goal; jobs for the villagers themselves
@@ -4943,7 +4960,7 @@ function toggle3D(force) {
   if (!on) { if (r3mod) r3mod.off(); document.body.classList.remove('r3'); return; }
   if (!P) return;
   hint('Ładuję 3D…', 2);
-  import('./game3d.js?v=0.47').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
+  import('./game3d.js?v=0.48').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
     .catch(e => { console.error(e); SET.r3d = false; saveSet(); updateBtn3D(); hint('Twoje urządzenie nie obsługuje 3D', 3); });
 }
 function updateBtn3D() { const b = $('btn3d'); if (b) b.textContent = SET.r3d ? '🧊 TRYB 3D: WŁ.' : '🧊 TRYB 3D (TEST): WYŁ.'; }
@@ -5627,5 +5644,5 @@ function drawFishHUD() {                             // screen space: the reelin
   ctx.fillStyle = '#ffcf1a'; ctx.fillRect(x, y + 14, w * Math.max(0, F.t / 7), 3);
 }
 
-window.__game = {boost, AIR, PSHAPE, airShop, openAirShop, takePlane, BP, rampAt, KART, kartRace, startKartRace, kNearest, LAKE, fishing, FISH, drawFishPic, onJetty, openFishShop, sfx, playSfx, mg, openMG, MGAMES, mgInp, call, offerCall, answerCall, dealer, buyCar, homeSpots, superC, sellHot, get buildings() { return buildings; }, streetOf, pkgs, RAMPS, ramp, blocks, copShots, NAMED, SET, openBig, openMenu, get pin() { return pin; }, set pin(v) { pin = v; }, get bigOn() { return bigOn; }, get menuOpen() { return menuOpen; }, onCarKill, startRamp, set wanted(v) { wanted = v; }, gunShop, buyArm, shootArm, bullets, cycleArm, get shotKey() { return shotKey; }, set shotKey(v) { shotKey = v; }, shopAction, riders, streetLabels: () => streetLabels, haunt, monsters, awaken, KINDS, spawnBonus, explode, get bonusVeh() { return bonusVeh; }, get jets() { return jets; }, makeCar, joy, drunks, get clock() { return clock; }, set clock(v) { clock = v; }, isNight, locals, balls, get zombie() { return zombie; }, cars, npcs, posts, pickups, police, addWanted, get wanted() { return wanted; }, damage, booths, prog, get mission() { return mission; }, startMission, PLACE, wrecks, get yard() { return yard; }, ped, player, keys, cam, respawn, toggleVehicle, G, get __labels() { return labels; }, K, CAR_COLORS, darkness, actor, fx, shells, nearestEnterable, missionTarget, drawGround3D, get P() { return P; }, get W() { return W; }, get H() { return H; }, get G3() { return G3; }, set G3(v) { G3 = v; }, get roads() { return roads; }, get pitches() { return pitches; }, TREE_DARK, TREE_LIGHT, get dt3() { return lastDt; }, ewa, get areas() { return areas; }, surfaceAt, collideCircle};
+window.__game = {startMission, booths, getMission: () => mission, riders, PLACE, boost, AIR, PSHAPE, airShop, openAirShop, takePlane, BP, rampAt, KART, kartRace, startKartRace, kNearest, LAKE, fishing, FISH, drawFishPic, onJetty, openFishShop, sfx, playSfx, mg, openMG, MGAMES, mgInp, call, offerCall, answerCall, dealer, buyCar, homeSpots, superC, sellHot, get buildings() { return buildings; }, streetOf, pkgs, RAMPS, ramp, blocks, copShots, NAMED, SET, openBig, openMenu, get pin() { return pin; }, set pin(v) { pin = v; }, get bigOn() { return bigOn; }, get menuOpen() { return menuOpen; }, onCarKill, startRamp, set wanted(v) { wanted = v; }, gunShop, buyArm, shootArm, bullets, cycleArm, get shotKey() { return shotKey; }, set shotKey(v) { shotKey = v; }, shopAction, riders, streetLabels: () => streetLabels, haunt, monsters, awaken, KINDS, spawnBonus, explode, get bonusVeh() { return bonusVeh; }, get jets() { return jets; }, makeCar, joy, drunks, get clock() { return clock; }, set clock(v) { clock = v; }, isNight, locals, balls, get zombie() { return zombie; }, cars, npcs, posts, pickups, police, addWanted, get wanted() { return wanted; }, damage, booths, prog, get mission() { return mission; }, startMission, PLACE, wrecks, get yard() { return yard; }, ped, player, keys, cam, respawn, toggleVehicle, G, get __labels() { return labels; }, K, CAR_COLORS, darkness, actor, fx, shells, nearestEnterable, missionTarget, drawGround3D, get P() { return P; }, get W() { return W; }, get H() { return H; }, get G3() { return G3; }, set G3(v) { G3 = v; }, get roads() { return roads; }, get pitches() { return pitches; }, TREE_DARK, TREE_LIGHT, get dt3() { return lastDt; }, ewa, get areas() { return areas; }, surfaceAt, collideCircle};
 }

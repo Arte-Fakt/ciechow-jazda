@@ -232,6 +232,11 @@ Każdy push na gałąź `main` automatycznie publikuje katalog `game/` na GitHub
 - Co jakiś czas ktoś kupuje auto i odjeżdża, a na plac przyjeżdża nowy towar.
 - Nowe pojazdy: Wyścigówka i Motor.
 
+## 0.48 – nowe misje
+
+- „Pieniądze z tacy” (ksiądz): kukiriniarz ukradł tacę – potrąć go, zbierz pieniądze i oddaj pod kościół.
+- „Paliwo na lotnisko” (Grzechu → terminal) i „Rower ministranta” (pościg za złodziejem roweru).
+
 ## 0.47 – Apache i B-2
 
 - Na lotnisku: śmigłowiec szturmowy AH-64 Apache (350 000 pkt; startuje z lądowiska H, Spacja – rakiety, Ctrl/X/LPM – karabin) i bombowiec B-2 Spirit (800 000 pkt; latające skrzydło, Spacja – bomby).
