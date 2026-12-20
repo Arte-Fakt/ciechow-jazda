@@ -596,7 +596,7 @@ function step(dt) {
   for (const n of npcs) stepNpc(n, dt);
   stepLocals(dt); stepRiders(dt);
   if (player.mode === 'foot') stepPed(dt);
-  if (running) { stepMissions(dt); stepPolice(dt); stepShop(); stepPickups(dt); stepDayNight(dt); stepBonus(dt); stepHaunt(dt); stepGunShop(); stepDealer(dt); stepFishing(dt); stepBurning(dt); stepKarting(dt); stepPaintball(dt); stepNuke(dt); stepWear(); stepArmyAir(dt); stepBoost(dt); stepAirport(dt); stepHomes(dt); stepCall(dt); stepMGWorld(); }
+  if (running) { stepMissions(dt); stepPolice(dt); stepShop(); stepPickups(dt); stepDayNight(dt); stepBonus(dt); stepHaunt(dt); stepGunShop(); stepDealer(dt); stepFishing(dt); stepBurning(dt); stepKarting(dt); stepPaintball(dt); stepNuke(dt); stepWear(); stepArmyAir(dt); stepXmasGift(dt); stepBoost(dt); stepAirport(dt); stepHomes(dt); stepCall(dt); stepMGWorld(); }
   stepArms(dt); stepEwa(dt);
   if (running) { stepLife(dt); stepStats(dt); stepPackages(); stepRamps(dt); stepBlocks(dt); stepVillagers(dt); stepPin(); }
 }
@@ -5156,7 +5156,7 @@ function toggle3D(force) {
   if (!on) { if (r3mod) r3mod.off(); document.body.classList.remove('r3'); return; }
   if (!P) return;
   hint('Ładuję 3D…', 2);
-  import('./game3d.js?v=0.61').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
+  import('./game3d.js?v=0.62').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
     .catch(e => { console.error(e); SET.r3d = false; saveSet(); updateBtn3D(); hint('Twoje urządzenie nie obsługuje 3D', 3); });
 }
 function updateBtn3D() { const b = $('btn3d'); if (b) b.textContent = SET.r3d ? '🧊 TRYB 3D: WŁ.' : '🧊 TRYB 3D (TEST): WYŁ.'; }
@@ -5655,6 +5655,15 @@ function renderWear() {
   if (prog.shoes) pal('Buty:', 'shoes', WEAR_COL, true);
   else { const r = document.createElement('div'); r.className = 'srow'; r.innerHTML = '<div><b>Buty</b><small>potem wybierasz im dowolny kolor</small></div>'; const bt = document.createElement('button'); bt.textContent = fmt(SHOES_PRICE) + ' pkt'; bt.disabled = prog.score < SHOES_PRICE;
     bt.onclick = () => { if (!spend(SHOES_PRICE)) return; prog.shoes = 1; set(() => { L.shoes = '#151515'; }); }; r.append(bt); el.append(r); }
+}
+// ---- Christmas Day gift: 10 000 000 pkt once on 25 December (player's own calendar), never on any other day
+let xmasGiftT = 2;
+function stepXmasGift(dt) {
+  if ((xmasGiftT -= dt) > 0) return; xmasGiftT = 10;
+  const d = new Date(); if (d.getMonth() !== 11 || d.getDate() !== 25 || prog.xmasGift === d.getFullYear()) return;
+  prog.xmasGift = d.getFullYear(); addScore(10000000, actor().x, actor().y, 'Prezent');
+  banner('🎄 WESOŁYCH ŚWIĄT! 🎄', 'Od twórców gry, Filipa K i Franka H: 10 000 000 pkt pod choinkę!', 7, '#ffcf1a');
+  [523, 659, 784, 1047].forEach((f, i) => beep(f, 0.25, 'sine', 0.05, i * 0.18)); saveProgress();
 }
 function stepWear() { if (wear.open && !nearWear()) closeWear(); }
 function drawWearSpots(visP) {

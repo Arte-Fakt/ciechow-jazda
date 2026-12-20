@@ -232,6 +232,10 @@ Każdy push na gałąź `main` automatycznie publikuje katalog `game/` na GitHub
 - Co jakiś czas ktoś kupuje auto i odjeżdża, a na plac przyjeżdża nowy towar.
 - Nowe pojazdy: Wyścigówka i Motor.
 
+## 0.62 – prezent na Boże Narodzenie
+
+- 25 grudnia (według daty na urządzeniu gracza) każdy dostaje raz 10 000 000 pkt z napisem „Wesołych Świąt!” od twórców. W inne dni nic.
+
 ## 0.61 – helikoptery wojskowe
 
 - Przy wszystkich gwiazdkach przylatują wojskowe helikoptery (do 2 naraz, kolejne co ok. 14 s): krążą nad tobą, strzelają z karabinu i rakietami. Auto się psuje, pieszo po kilku trafieniach – „ZESTRZELONY!”, tracisz życie i budzisz się pod kościołem.
