@@ -232,6 +232,14 @@ Każdy push na gałąź `main` automatycznie publikuje katalog `game/` na GitHub
 - Co jakiś czas ktoś kupuje auto i odjeżdża, a na plac przyjeżdża nowy towar.
 - Nowe pojazdy: Wyścigówka i Motor.
 
+## 0.31 – tryb 3D (test)
+
+- Przycisk „TRYB 3D” na ekranie startowym albo klawisz `T` w grze. Symulacja zostaje ta sama, zmienia się tylko obraz (three.js, `game/game3d.js`, biblioteka w `game/vendor/`).
+- Budynki z mapy OSM jako bryły z oknami i dachami (dwuspadowe, kopertowe, płaskie), kościół z wieżą, drzewa, latarnie, budki telefoniczne, auta, autobusy, ciągniki, rowery i hulajnogi, ludzie z animacją chodu, piłki, wybuchy.
+- Podłoże (drogi, znaczniki misji, ślady opon, światła nocą) rysowane tak samo jak w 2D, więc wszystkie znaczniki działają.
+- Noc: zapalone okna i latarnie. Kamery (`V` albo 🎥): za autem/postacią, dalej, z góry. Na telefonie gałka kieruje względem kamery.
+- Słabsze urządzenia: automatycznie mniejsza rozdzielczość i rzadsze odświeżanie podłoża.
+
 ## 0.30 – mądrzejsi mieszkańcy
 
 - Boisko: drużyny grają w ustawieniu – bramkarz w bramce, do piłki biegnie 1 zawodnik z drużyny (drugi asekuruje), reszta trzyma pozycje i przesuwa się z akcją. Strzały na bramkę przeciwnika i podania do przodu.

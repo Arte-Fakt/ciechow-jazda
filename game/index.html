@@ -73,6 +73,8 @@ body.touch #speed{bottom:auto;top:calc(max(12px,env(safe-area-inset-top)) + 54px
 #go:active{transform:translateY(3px);box-shadow:0 1px 0 #000}
 #go:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #go:disabled{opacity:.6;cursor:wait}
+#btn3d{width:100%;height:44px;margin-top:10px;border:3px solid #000;border-radius:12px;background:#c9b8ff;color:#000;font:17px "Russo One",sans-serif;cursor:pointer;box-shadow:0 4px 0 #000}
+#bCam{display:none}body.r3 #bCam{display:inline-block}
 #howbtn{width:100%;height:56px;margin-top:10px;border:3px solid #000;border-radius:12px;background:#5fd3ff;color:#000;font:22px "Russo One",sans-serif;cursor:pointer;box-shadow:0 4px 0 #000}
 #howbtn:active{transform:translateY(3px);box-shadow:0 1px 0 #000}
 #how{position:fixed;inset:0;z-index:60;background:rgba(10,12,14,.94);overflow-y:auto;color:#eee;font:16px/1.45 Barlow,sans-serif}
@@ -177,7 +179,7 @@ body.touch #banner{top:54%}
 <canvas id="cv"></canvas>
 <div class="hud" id="street">Ciechów<small>&nbsp;</small></div>
 <canvas id="mini"></canvas>
-<div id="btns"><button id="bMap" title="Duża mapa (M)" aria-label="Otwórz dużą mapę">M</button><button id="bSnd" title="Dźwięk (N)" aria-label="Włącz lub wyłącz dźwięk">♪</button><button id="bRes" title="Wróć na drogę (R)" aria-label="Wróć na drogę">R</button><button id="bOpt" title="Statystyki i ustawienia (O)" aria-label="Statystyki i ustawienia">⚙</button></div>
+<div id="btns"><button id="bCam" title="Kamera 3D (V)" aria-label="Zmień kamerę 3D">🎥</button><button id="bMap" title="Duża mapa (M)" aria-label="Otwórz dużą mapę">M</button><button id="bSnd" title="Dźwięk (N)" aria-label="Włącz lub wyłącz dźwięk">♪</button><button id="bRes" title="Wróć na drogę (R)" aria-label="Wróć na drogę">R</button><button id="bOpt" title="Statystyki i ustawienia (O)" aria-label="Statystyki i ustawienia">⚙</button></div>
 <canvas id="big" hidden></canvas>
 <div id="bigui" hidden><div id="bigtop"><b>MAPA CIECHOWA</b><span>Przeciągaj, przybliżaj, dotknij punktu – zobaczysz co to. Gra stoi.</span></div>
 <div id="bigbtns"><button id="bigplus" aria-label="Przybliż">+</button><button id="bigminus" aria-label="Oddal">−</button><button id="bigme" aria-label="Pokaż mnie">◎</button><button id="bigx" aria-label="Zamknij mapę">✕</button></div>
@@ -225,6 +227,7 @@ body.touch #banner{top:54%}
     </ul>
     <button id="go" disabled>Ładowanie mapy…</button>
     <button id="howbtn" type="button">JAK GRAĆ?</button>
+    <button id="btn3d" type="button">🧊 TRYB 3D (TEST): WYŁ.</button>
     <button id="newgame" type="button">Nowa gra (kasuje postęp)</button>
     <p class="note">Na telefonie te same przyciski w aucie i pieszo; pieszo RĘCZNY zmienia się w BIEG. Dane mapy: © OpenStreetMap contributors (ODbL).</p>
   </div>
@@ -254,6 +257,7 @@ body.touch #banner{top:54%}
 <li>Zlecenia dają dzwoniące budki telefoniczne – wysiądź i podejdź do budki. Co jakiś czas ktoś też dzwoni do ciebie z ofertą: <b>Wchodzę w to</b> (<kbd>1</kbd>) albo <b>Rezygnuję</b> (<kbd>2</kbd>). Strzałka u góry ekranu prowadzi do celu. Każda misja daje punkty i podnosi mnożnik.</li>
 <li>Po zdobyciu 100 000 i 250 000 punktów odblokowujesz kolejne rozdziały z nowymi misjami.</li>
 <li>Na mapie ukryto 15 paczek – każda daje nagrodę, komplet daje dużą premię.</li>
+<li><b>Tryb 3D (test)</b> – włącz przyciskiem na starcie albo klawiszem <kbd>T</kbd>. <kbd>V</kbd> lub 🎥 zmienia kamerę: za autem, dalej, z góry.</li>
 <li>Rajdy zniszczenia: wjedź w znacznik i rozbij jak najwięcej aut w limicie czasu.</li>
 <li>Wieś żyje własnym rytmem: rano ludzie jadą do pracy i szkoły, w południe do Dino, wieczorem wracają do domów, w niedzielę do kościoła. Zegar pokazuje dzień tygodnia.</li>
 <li>Policja dowiaduje się o wybrykach tylko od świadków – jeśli nikt nie widział, gwiazdka nie rośnie. Ludzie pamiętają, kto do nich strzelał, i uciekają na widok broni.</li>
@@ -280,6 +284,6 @@ body.touch #banner{top:54%}
 <li>Gra zapisuje się sama. „Nowa gra” kasuje postęp.</li>
 </ul>
 </div><div class="bot"><button id="howgo">Rozumiem – wracam</button></div></div>
-<script src="game.js?v=0.30"></script>
+<script src="game.js?v=0.31"></script>
 </body>
 </html>

@@ -1,7 +1,9 @@
 // Ciechów – top-down driving prototype with walking. World units: metres, +x east, +y south.
 {
 const $ = id => document.getElementById(id);
-const cv = $('cv'), ctx = cv.getContext('2d');
+const cv = $('cv'); let ctx = cv.getContext('2d');
+let G3 = null, GROUND = 0;      // 3D mode (game3d.js) and the ground-texture pass it asks for
+const scr = (x, y, h = 0) => G3 && G3.on ? G3.project(x, y, h) : [(x - cam.x) * cam.z + W / 2, (y - cam.y) * cam.z + H / 2, 1];
 const mini = $('mini'), mctx = mini.getContext('2d');
 let W = 0, H = 0, DPR = 1;
 
@@ -513,10 +515,12 @@ function stepPed(dt) {
   let run = keys.run || keys.hand, turn = keys.right - keys.left, fwd = keys.up - keys.down * 0.6;
   const s = surfaceAt(ped.x, ped.y), slow = s === 'water' ? 0.5 : s === 'forest' ? 0.75 : 1, k = Math.min(1, dt * 12);
   if (joy.on) {                             // stick: walk the way you push it, push far to run
-    const m = Math.min(1, Math.hypot(joy.x, joy.y)); run = m > 0.85; turn = 0; fwd = m > 0.1 ? 1 : 0;
+    let J = joy;
+    if (G3 && G3.on) { const yw = G3.yaw, f = -joy.y, r = joy.x; J = {x: f * Math.cos(yw) - r * Math.sin(yw), y: f * Math.sin(yw) + r * Math.cos(yw)}; }   // stick follows the 3D camera
+    const m = Math.min(1, Math.hypot(J.x, J.y)); run = m > 0.85; turn = 0; fwd = m > 0.1 ? 1 : 0;
     const sp = (run ? 5.2 : 1.9) * slow * (m > 0.1 ? Math.max(0.5, m) : 0);
-    if (m > 0.1) ped.h += angDiff(Math.atan2(joy.y, joy.x), ped.h) * Math.min(1, dt * 14);
-    ped.vx += (joy.x / (m || 1) * sp - ped.vx) * k; ped.vy += (joy.y / (m || 1) * sp - ped.vy) * k;
+    if (m > 0.1) ped.h += angDiff(Math.atan2(J.y, J.x), ped.h) * Math.min(1, dt * 14);
+    ped.vx += (J.x / (m || 1) * sp - ped.vx) * k; ped.vy += (J.y / (m || 1) * sp - ped.vy) * k;
   } else {
     ped.h += turn * (run ? 3.2 : 3.8) * dt;
     const sp = (fwd > 0 ? (run ? 5.2 : 1.9) : 1.3) * slow * Math.abs(fwd), dir = fwd >= 0 ? 1 : -1;
@@ -1901,7 +1905,7 @@ function drawMissionWorld() {
 function drawGuide() {            // screen space: arrow to the target, score popups
   const z = cam.z;
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  for (const p of popups) { const sx = (p.x - cam.x) * z + W / 2, sy = (p.y - cam.y) * z + H / 2 - (1.8 - p.t) * 40;
+  for (const p of popups) { const q = scr(p.x, p.y, 2), sx = q[0], sy = q[1] - (1.8 - p.t) * 40; if (!q[2]) continue;
     ctx.globalAlpha = Math.min(1, p.t); ctx.font = '22px "Russo One", sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = '#000';
     ctx.strokeText(p.txt, sx, sy); ctx.fillStyle = '#5fd38a'; ctx.fillText(p.txt, sx, sy); ctx.globalAlpha = 1; }
   let t = missionTarget(), col = '#ffcf1a', small = false;
@@ -1910,7 +1914,8 @@ function drawGuide() {            // screen space: arrow to the target, score po
   if (!t) { const a = actor(); let bd = 1e9; for (const b of booths) if (ringing(b)) { const d = Math.hypot(b.x - a.x, b.y - a.y); if (d < bd) { bd = d; t = [b.x, b.y]; col = DIFF[b.k].col; } } small = true; }
   if (!t) return;
   const a = actor(), dist = Math.hypot(t[0] - a.x, t[1] - a.y);
-  const sx = (t[0] - cam.x) * z + W / 2, sy = (t[1] - cam.y) * z + H / 2, m = 46;
+  let [sx, sy, front] = scr(t[0], t[1], 2.5); const m = 46;
+  if (!front) { sx = W - sx; sy = H + 200; }                                    // behind the 3D camera: point down/back
   const s = small ? 0.7 : 1;
   if (sx > m && sx < W - m && sy > m + 40 && sy < H - m) {
     const b = Math.sin(performance.now() / 150) * 6;
@@ -2550,7 +2555,7 @@ function drawNight(vp, vc, visP) {
   g.globalAlpha = 0.5; for (const b of booths) if (visP(b.x, b.y)) g.drawImage(dot, b.x - 4, b.y - 4, 8, 8);
   if (yard && visP(yard.sx, yard.sy)) { g.globalAlpha = 0.7; g.drawImage(dot, yard.sx - 8, yard.sy - 8, 16, 16); }
   g.globalAlpha = 1;
-  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(lightCv, 0, 0, cv.width, cv.height); ctx.restore();
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(lightCv, 0, 0, W * DPR, H * DPR); ctx.restore();
   // coloured glow on top (additive)
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
   const warm = glowSprite('warm'), red = glowSprite('red'), blue = glowSprite('blue');
@@ -4255,6 +4260,7 @@ function prepRoof(b, idx) {
     lineUV(o.u0 + h, vc, o.u1 - h, vc);
     for (const [cu, cv, eu] of [[o.u0, o.v0, o.u0 + h], [o.u0, o.v1, o.u0 + h], [o.u1, o.v0, o.u1 - h], [o.u1, o.v1, o.u1 - h]]) lineUV(cu, cv, eu, vc);
   }
+  b.r3 = {type, col, o, ridge: r()};
   const inB = (u, v) => { const [x, y] = W(u, v); return inPoly(b.p, x, y); };
   const rectIn = (ua, va, ub, vb) => inB(ua, va) && inB(ub, va) && inB(ub, vb) && inB(ua, vb);
   const pitched = type === 'hip' || type === 'gable';
@@ -4410,7 +4416,8 @@ function drawLabels() {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   ctx.font = '600 13px Barlow, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   for (const l of labels) {
-    const sx = (l.x - cam.x) * z + W / 2, sy = (l.y - cam.y) * z + H / 2;
+    const q = scr(l.x, l.y, l.h3 || 0), sx = q[0], sy = q[1]; if (!q[2]) continue;
+    if (G3 && G3.on && Math.hypot(l.x - cam.x, l.y - cam.y) > 160) continue;
     if (sx < -100 || sx > W + 100 || sy < -30 || sy > H + 30) continue;
     const w = ctx.measureText(l.text).width + 16;
     ctx.fillStyle = 'rgba(14,16,14,.78)'; ctx.beginPath(); ctx.roundRect(sx - w / 2, sy - 11, w, 22, 6); ctx.fill();
@@ -4489,6 +4496,19 @@ function drawPerson(p, S) {
 }
 const TREE_DARK = ['#2f5a26', '#355f2a', '#3b6a2c', '#466f2a'], TREE_LIGHT = ['#4f8a3a', '#57923f', '#63a043', '#78a83f'];
 function draw() {
+  if (G3 && G3.on) {                  // 3D: the ground comes from this same drawing, everything standing up from three.js
+    G3.render();
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
+    drawLabels(); drawGuide(); drawMinimap(); return;
+  }
+  draw2D();
+}
+function drawGround3D(g, cx, cy, ppm, size, stat) {
+  const sv = [ctx, W, H, DPR, cam.x, cam.y, cam.z, cam.shake];
+  ctx = g; W = H = size; DPR = 1; cam.x = cx; cam.y = cy; cam.z = ppm; cam.shake = 0; GROUND = stat ? 2 : 1;
+  try { ctx.setTransform(1, 0, 0, 1, 0, 0); draw2D(); } finally { [ctx, W, H, DPR, cam.x, cam.y, cam.z, cam.shake] = sv; GROUND = 0; }
+}
+function draw2D() {
   const z = cam.z, sx = (Math.random() - .5) * cam.shake * 6, sy = (Math.random() - .5) * cam.shake * 6;
   ctx.setTransform(DPR * z, 0, 0, DPR * z, DPR * (W / 2 - cam.x * z + sx), DPR * (H / 2 - cam.y * z + sy));
   const vx0 = cam.x - W / 2 / z - 10, vy0 = cam.y - H / 2 / z - 10, vx1 = cam.x + W / 2 / z + 10, vy1 = cam.y + H / 2 / z + 10;
@@ -4522,7 +4542,7 @@ function draw() {
   for (const p of vp) if (p.lamp && p.broken) { ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + Math.cos(p.fall) * 5, p.y + Math.sin(p.fall) * 5); ctx.stroke(); }
   const vc = cars.filter(c => visP(c.x, c.y) || (K(c).L > 6 && visP(c.x + 5, c.y + 5)));
   ctx.fillStyle = 'rgba(0,0,0,.32)';
-  for (const c of vc) { const k = K(c); if (k.fly) continue; ctx.save(); ctx.translate(c.x + 0.55, c.y + 0.7); ctx.rotate(c.h); ctx.beginPath(); ctx.roundRect(-k.L / 2, -k.W / 2, k.L, k.W, 0.5); ctx.fill(); ctx.restore(); }
+  if (GROUND !== 2) for (const c of vc) { const k = K(c); if (k.fly) continue; ctx.save(); ctx.translate(c.x + 0.55, c.y + 0.7); ctx.rotate(c.h); ctx.beginPath(); ctx.roundRect(-k.L / 2, -k.W / 2, k.L, k.W, 0.5); ctx.fill(); ctx.restore(); }
   const vb = buildings.filter(b => vis(b.bb));
   drawDecals(vis); drawDealerGround(vis);
   ctx.fillStyle = 'rgba(0,0,0,.3)'; for (const b of vb) if (!b.destroyed) ctx.fill(b.shadow);
@@ -4531,7 +4551,10 @@ function draw() {
   for (const p of vp) if (p.junk && !p.baked) drawJunk(p, ctx);
   drawFurniture(vp);
   drawPickups(visP); drawPackages(visP); drawRamps(visP); drawMissionWorld(); drawDoorMarks();
-  for (const b of vb) b.destroyed ? drawRubble(b) : drawRoof(b);
+  for (const b of vb) b.destroyed ? drawRubble(b) : GROUND ? 0 : drawRoof(b);
+  if (GROUND) { if (GROUND === 1) { drawMGSpots(visP); drawCrosshair(); drawShellsFx(visP); drawArms(visP); drawNight(vp, vc, visP); }
+    ctx.fillStyle = 'rgba(8,10,6,.5)'; ctx.beginPath(); ctx.rect(vx0, vy0, vx1 - vx0, vy1 - vy0); ctx.rect(P.minX, P.minY, P.maxX - P.minX, P.maxY - P.minY); ctx.fill('evenodd');
+    return; }
   if (yard && vis(yard.bb)) drawSign();
   for (const c of vc) if (!(K(c).fly && c.alt > 0.3)) drawCar(c);
   drawBonusMarks(); drawBlocks(visP);
@@ -4666,8 +4689,9 @@ function setMode() { unlockMouse();
 
 // ---------------------------------------------------------------- loop
 let last = 0, acc = 0;
+let lastDt = 0;
 function frame(t) {
-  const dt = Math.min(0.05, (t - last) / 1000 || 0); last = t;
+  const dt = Math.min(0.05, (t - last) / 1000 || 0); last = t; lastDt = dt;
   if (mg.on) { stepMG(dt); mgDraw(); }
   if (running && !bigOn && !menuOpen && !mg.on) { acc += dt; while (acc >= 1 / 120) { step(1 / 120); acc -= 1 / 120; }
     if ((worldTimer -= dt) <= 0) { worldTimer = 1; recycleWorld(); } }
@@ -4716,6 +4740,8 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyL') toggleHolster();
   if (e.code === 'KeyR') respawn();
   if (e.code === 'KeyM') openBig();
+  if (e.code === 'KeyV' && G3 && G3.on) { G3.cycle(); hint(['Kamera: za autem', 'Kamera: dalej', 'Kamera: z góry'][G3.view], 1.4); }
+  if (e.code === 'KeyT') toggle3D();
   if (e.code === 'KeyO') menuOpen ? closeMenu() : openMenu();
   if (e.code === 'Escape') { if (bigOn) closeBig(); else if (menuOpen) closeMenu(); }
   if (e.code === 'KeyN') toggleSound();
@@ -4793,8 +4819,21 @@ $('bOpt').addEventListener('click', () => menuOpen ? closeMenu() : openMenu());
 addEventListener('resize', () => { if (bigOn) drawBig(); });
 $('bSnd').addEventListener('click', toggleSound);
 $('bRes').addEventListener('click', () => { cam.px = cam.py = 0; respawn(); });
-function start() { $('start').classList.add('hide'); running = true; if (!ac) startAudio(); else ac.resume?.(); hint(player.mode === 'foot' ? (isTouch ? 'WSIĄDŹ – wsiadasz do auta obok' : 'E – wsiądź do auta obok') : (isTouch ? 'WYSIĄDŹ – wyjście z auta' : 'E – wysiądź z auta'), 3); }
+function start() { $('start').classList.add('hide'); if (SET.r3d) toggle3D(true); running = true; if (!ac) startAudio(); else ac.resume?.(); hint(player.mode === 'foot' ? (isTouch ? 'WSIĄDŹ – wsiadasz do auta obok' : 'E – wsiądź do auta obok') : (isTouch ? 'WYSIĄDŹ – wyjście z auta' : 'E – wysiądź z auta'), 3); }
 $('go').addEventListener('click', start);
+let r3mod = null;
+function toggle3D(force) {
+  const on = force ?? !(G3 && G3.on); SET.r3d = on; saveSet(); updateBtn3D();
+  if (!on) { if (r3mod) r3mod.off(); document.body.classList.remove('r3'); return; }
+  if (!P) return;
+  hint('Ładuję 3D…', 2);
+  import('./game3d.js?v=0.31').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
+    .catch(e => { console.error(e); SET.r3d = false; saveSet(); updateBtn3D(); hint('Twoje urządzenie nie obsługuje 3D', 3); });
+}
+function updateBtn3D() { const b = $('btn3d'); if (b) b.textContent = SET.r3d ? '🧊 TRYB 3D: WŁ.' : '🧊 TRYB 3D (TEST): WYŁ.'; }
+$('bCam')?.addEventListener('click', () => { if (G3 && G3.on) { G3.cycle(); hint(['Kamera: za autem', 'Kamera: dalej', 'Kamera: z góry'][G3.view], 1.4); } });
+$('btn3d')?.addEventListener('click', () => { SET.r3d = !SET.r3d; saveSet(); updateBtn3D(); });
+updateBtn3D();
 $('callYes').addEventListener('click', () => answerCall(true)); $('callNo').addEventListener('click', () => answerCall(false));
 const howOpen = v => { $('how').hidden = !v; if (!v) $('howbtn').focus(); else $('howx').focus(); };
 $('howbtn').addEventListener('click', () => howOpen(true));
@@ -4833,5 +4872,5 @@ function boot(saved) {
   }).catch(e => { console.error(e); $('go').textContent = 'Nie udało się wczytać mapy'; });
 }
 hot?.ready ? hot.ready(d => boot(d)) : boot(hot?.data ?? {});
-window.__game = {sfx, playSfx, mg, openMG, MGAMES, mgInp, call, offerCall, answerCall, dealer, buyCar, homeSpots, superC, sellHot, get buildings() { return buildings; }, streetOf, pkgs, RAMPS, ramp, blocks, copShots, NAMED, SET, openBig, openMenu, get pin() { return pin; }, set pin(v) { pin = v; }, get bigOn() { return bigOn; }, get menuOpen() { return menuOpen; }, onCarKill, startRamp, set wanted(v) { wanted = v; }, gunShop, buyArm, shootArm, bullets, cycleArm, get shotKey() { return shotKey; }, set shotKey(v) { shotKey = v; }, shopAction, riders, streetLabels: () => streetLabels, haunt, monsters, awaken, KINDS, spawnBonus, explode, get bonusVeh() { return bonusVeh; }, get jets() { return jets; }, makeCar, joy, drunks, get clock() { return clock; }, set clock(v) { clock = v; }, isNight, locals, balls, get zombie() { return zombie; }, cars, npcs, posts, pickups, police, addWanted, get wanted() { return wanted; }, damage, booths, prog, get mission() { return mission; }, startMission, PLACE, wrecks, get yard() { return yard; }, ped, player, keys, cam, respawn, toggleVehicle, G, get __labels() { return labels; }};
+window.__game = {sfx, playSfx, mg, openMG, MGAMES, mgInp, call, offerCall, answerCall, dealer, buyCar, homeSpots, superC, sellHot, get buildings() { return buildings; }, streetOf, pkgs, RAMPS, ramp, blocks, copShots, NAMED, SET, openBig, openMenu, get pin() { return pin; }, set pin(v) { pin = v; }, get bigOn() { return bigOn; }, get menuOpen() { return menuOpen; }, onCarKill, startRamp, set wanted(v) { wanted = v; }, gunShop, buyArm, shootArm, bullets, cycleArm, get shotKey() { return shotKey; }, set shotKey(v) { shotKey = v; }, shopAction, riders, streetLabels: () => streetLabels, haunt, monsters, awaken, KINDS, spawnBonus, explode, get bonusVeh() { return bonusVeh; }, get jets() { return jets; }, makeCar, joy, drunks, get clock() { return clock; }, set clock(v) { clock = v; }, isNight, locals, balls, get zombie() { return zombie; }, cars, npcs, posts, pickups, police, addWanted, get wanted() { return wanted; }, damage, booths, prog, get mission() { return mission; }, startMission, PLACE, wrecks, get yard() { return yard; }, ped, player, keys, cam, respawn, toggleVehicle, G, get __labels() { return labels; }, K, CAR_COLORS, darkness, actor, fx, shells, nearestEnterable, missionTarget, drawGround3D, get P() { return P; }, get W() { return W; }, get H() { return H; }, get G3() { return G3; }, set G3(v) { G3 = v; }, get roads() { return roads; }, get pitches() { return pitches; }, TREE_DARK, TREE_LIGHT, get dt3() { return lastDt; }};
 }
