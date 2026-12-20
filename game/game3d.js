@@ -490,6 +490,7 @@ function updateCars(a, k) {
 const legG = box(0.16, 0.8, 0.14); legG.translate(0, -0.4, 0);
 const torsoG = box(0.26, 0.62, 0.46), headG = new THREE.SphereGeometry(0.15, 10, 8), hairG = new THREE.SphereGeometry(0.16, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), armG = box(0.12, 0.6, 0.12);
 armG.translate(0, -0.3, 0);
+const handG = box(0.1, 0.1, 0.1);
 function personMesh(p) {
   const grp = new THREE.Group(), inner = new THREE.Group(); grp.add(inner);
   const pants = mat(p.pants || '#333'), shirt = mat(p.shirt || '#888'), skin = mat(p.skin || '#e8b48c'), hair = mat(p.hair || '#3a2a1a');
@@ -497,6 +498,7 @@ function personMesh(p) {
   const t = new THREE.Mesh(torsoG, shirt); t.position.set(0, 1.12, 0); if (p.bw) t.scale.set(p.bw * 0.9, 1, p.bw);
   const a1 = new THREE.Mesh(armG, shirt), a2 = new THREE.Mesh(armG, shirt); a1.position.set(0, 1.4, -0.3); a2.position.set(0, 1.4, 0.3);
   const h = new THREE.Mesh(headG, skin); h.position.set(0, 1.6, 0); const hr = new THREE.Mesh(hairG, hair); hr.position.set(-0.01, 1.62, 0);
+  for (const a of [a1, a2]) { const hd = new THREE.Mesh(handG, skin); hd.position.y = -0.62; a.add(hd); }
   inner.add(l1, l2, t, a1, a2, h, hr);
   if (p.cross) { const cr = new THREE.Mesh(box(0.04, 0.4, 0.04), mat('#e8c04a')); cr.position.set(0.3, 1.2, 0); inner.add(cr); }
   if (p.bag) { const bg = new THREE.Mesh(box(0.14, 0.34, 0.34), mat(p.bag)); bg.position.set(-0.22, 1.15, 0); inner.add(bg); }
@@ -504,8 +506,43 @@ function personMesh(p) {
   return grp;
 }
 const RIDE = {bike: {hip: 0.98}, moto: {hip: 0.9}, quad: {hip: 0.9}, escoot: {stand: true, deck: 0.21}, kukirin: {stand: true, deck: 0.21}, scooter: {stand: true, deck: 0.21}};
+// guns in the hands (built along +x, origin at the grip / shoulder stock)
+const gunMeshes = {};
+function gunMesh(k) {
+  if (gunMeshes[k]) return gunMeshes[k];
+  const G = new THREE.Group(), metal = mat('#1d1f22'), steel = mat('#3a3d42'), wood = mat('#6b4426');
+  const put = (geo, m, x, y, z, rz = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.z = rz; G.add(o); return o; };
+  const tube = (r, L, m, x, y) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, L, 10), m); o.rotation.z = Math.PI / 2; o.position.set(x + L / 2, y, 0); G.add(o); };
+  if (k === 'pistol') { put(box(0.2, 0.05, 0.035), metal, 0.07, 0.03, 0); put(box(0.045, 0.11, 0.032), steel, 0, -0.03, 0, 0.25); }
+  else if (k === 'shotgun') { put(box(0.3, 0.07, 0.045), wood, -0.12, -0.02, 0, 0.08); put(box(0.18, 0.07, 0.05), metal, 0.11, 0.01, 0); tube(0.017, 0.6, steel, 0.18, 0.03); put(box(0.18, 0.045, 0.05), wood, 0.36, -0.015, 0); put(box(0.03, 0.08, 0.03), metal, 0.07, -0.05, 0, 0.3); }
+  else if (k === 'smg') { put(box(0.22, 0.04, 0.04), metal, -0.13, 0.01, 0); put(box(0.3, 0.08, 0.055), metal, 0.1, 0.01, 0); tube(0.014, 0.14, steel, 0.25, 0.02); put(box(0.04, 0.2, 0.035), steel, 0.14, -0.11, 0, -0.1); put(box(0.035, 0.09, 0.035), metal, 0.0, -0.06, 0, 0.3); }
+  else { tube(0.055, 0.5, mat('#3f4a30'), 0.0, 0.02); put(new THREE.CylinderGeometry(0.075, 0.075, 0.08, 12), steel, 0.12, -0.02, 0); put(box(0.2, 0.06, 0.05), metal, -0.12, -0.02, 0); put(box(0.035, 0.09, 0.035), metal, 0.05, -0.07, 0, 0.3); }
+  G.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  return gunMeshes[k] = G;
+}
+function placeGun(m, k, hold, kick) {
+  const u = m.userData;
+  if (!k) { if (u.gun) u.gun.visible = false; return; }
+  if (u.gunK !== k) { if (u.gun) u.inner.remove(u.gun); u.gun = gunMesh(k).clone(); u.gunK = k; u.inner.add(u.gun); }
+  const G = u.gun; G.visible = true; G.rotation.set(0, 0, 0);
+  if (!hold) { // holstered: pistol on the right hip, long guns slung across the back
+    if (k === 'pistol') { G.position.set(0.02, 0.98, 0.3); G.rotation.z = -1.5; }
+    else { G.position.set(-0.2, 1.15, 0.05); G.rotation.set(0.0, 0.25, 0.9); }
+    return; }
+  if (k === 'pistol') { G.position.set(0.6 - kick * 0.05, 1.36, 0.0); G.rotation.z = kick * 0.5; }
+  else G.position.set(0.4 - kick * 0.07, 1.3, 0.1), G.rotation.z = kick * 0.18;
+}
+function armPose(u, k, kick) {
+  for (const a of [u.a1, u.a2]) a.rotation.set(0, 0, 0);
+  if (k === 'pistol') { // two-handed grip, arms straight out, hands meeting in front of the chest
+    u.a2.rotation.set(0, 0.5, 1.5 + kick * 0.4); u.a1.rotation.set(0, -0.5, 1.5 + kick * 0.4); }
+  else { // long gun shouldered: right hand on the grip, left hand forward under the barrel
+    u.a2.rotation.set(0, 0.3, 1.25 + kick * 0.2); u.a1.rotation.set(0, -0.5, 1.5 + kick * 0.15); }
+}
 function placePerson(m, p, S, seat) {
   const u = m.userData, sc = S / 1.7;
+  if (u.gun) u.gun.visible = false;
+  u.a1.rotation.y = u.a2.rotation.y = 0;
   const ride = seat && typeof seat === 'object' ? seat : null;
   // riding: put the hips on the saddle (hip joint is 0.8 m up the figure, 0.55 m lower when sitting), or the feet on the deck
   const lift = ride ? (ride.stand ? ride.deck : ride.hip - sc * (0.8 - 0.55)) : (seat || 0);
@@ -518,7 +555,11 @@ function placePerson(m, p, S, seat) {
   const mv = Math.hypot(p.vx || 0, p.vy || 0) > 0.2, sw = mv ? Math.sin(p.walk || 0) * 0.55 : 0;
   u.l1.rotation.z = sw; u.l2.rotation.z = -sw;
   if (p.zombie) { u.a1.rotation.z = u.a2.rotation.z = 1.5 + Math.sin((p.walk || 0) * 0.7) * 0.1; }
-  else if (p === g.ped && g.SET && g.prog.armSel && !g.prog.holster) { u.a2.rotation.z = 1.5; u.a1.rotation.z = -sw * 0.8; }
+  else if (p === g.ped && g.prog.armSel && (g.prog.arms[g.prog.armSel] | 0) > 0) {
+    const hold = !g.prog.holster, kick = Math.max(0, 1 - (performance.now() - (p.shotT || 0)) / 140);
+    placeGun(m, g.prog.armSel, hold, kick);
+    if (hold) { armPose(u, g.prog.armSel, kick); u.inner.rotation.y = 0; return; }
+    u.a1.rotation.set(0, 0, -sw * 0.8); u.a2.rotation.set(0, 0, sw * 0.8); return; }
   else { u.a1.rotation.z = -sw * 0.8; u.a2.rotation.z = sw * 0.8; }
 }
 function updatePeople(a) {
@@ -587,6 +628,7 @@ function render() {
   first = false;
   const sh = (g.cam.shake || 0) * 0.6;
   camera.position.set(camPos.x + (Math.random() - .5) * sh, camPos.y + (Math.random() - .5) * sh, camPos.z + (Math.random() - .5) * sh); camera.lookAt(camLook);
+  if (g.G3.dbgCam) g.G3.dbgCam(camera, hAt);
   scene.fog.near = view === 2 ? 200 : 110; scene.fog.far = view === 2 ? 480 : 330;
   // ground texture around the area we look at
   const gx = view === 2 ? a.x : a.x + dx * groundAhead, gy = view === 2 ? a.y - 8 : a.y + dy * groundAhead;

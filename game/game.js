@@ -2893,7 +2893,7 @@ function shootArm() {
   if (!a || !prog.arms[k]) { if (!a) hint('Nie masz broni – kup ją na Leśnej 33', 1.5); else { hint('Brak amunicji – dokup na Leśnej 33', 1.5); beep(220, 0.05); } fireCD = 0.4; return; }
   if (noFireZone(ped.x, ped.y)) { hint('Tu są dzieci – tu się nie strzela', 1.5); fireCD = 0.6; return; }
   prog.arms[k]--; fireCD = a.reload; updateWeapHud(); stat('shots');
-  const h = aimDir(); ped.h = h;
+  const h = aimDir(); ped.h = h; ped.shotT = performance.now();
   const mx = ped.x + Math.cos(h) * 0.9, my = ped.y + Math.sin(h) * 0.9;
   if (a.lob) {
     const g = GUNS.grenade; shells.push({x: mx, y: my, x0: mx, y0: my, tx: ped.x + Math.cos(h) * g.range, ty: ped.y + Math.sin(h) * g.range, T: g.lob, t: 0, g, owner: ped, mine: true, gun: 'grenade'});
@@ -4856,7 +4856,7 @@ function toggle3D(force) {
   if (!on) { if (r3mod) r3mod.off(); document.body.classList.remove('r3'); return; }
   if (!P) return;
   hint('Ładuję 3D…', 2);
-  import('./game3d.js?v=0.37').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
+  import('./game3d.js?v=0.38').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
     .catch(e => { console.error(e); SET.r3d = false; saveSet(); updateBtn3D(); hint('Twoje urządzenie nie obsługuje 3D', 3); });
 }
 function updateBtn3D() { const b = $('btn3d'); if (b) b.textContent = SET.r3d ? '🧊 TRYB 3D: WŁ.' : '🧊 TRYB 3D (TEST): WYŁ.'; }

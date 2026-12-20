@@ -232,6 +232,13 @@ Każdy push na gałąź `main` automatycznie publikuje katalog `game/` na GitHub
 - Co jakiś czas ktoś kupuje auto i odjeżdża, a na plac przyjeżdża nowy towar.
 - Nowe pojazdy: Wyścigówka i Motor.
 
+## 0.38 – realistyczne trzymanie broni w 3D
+
+- Modele 3D pistoletu, strzelby, pistoletu maszynowego i granatnika w rękach postaci.
+- Pistolet trzymany oburącz na wyprostowanych rękach, broń długa przyłożona do ramienia (prawa ręka na chwycie, lewa pod lufą).
+- Odrzut przy strzale; schowana broń: pistolet przy biodrze, długa na plecach.
+- Postacie mają dłonie.
+
 ## 0.37 – jeźdźcy siedzą na siodełku
 
 - W 3D rowerzyści, motocykliści i kierowcy quada siedzą nisko na siodełku (już nie „lewitują”); na hulajnogach i Kukirinie stoją na podeście.
