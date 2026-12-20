@@ -232,6 +232,12 @@ Każdy push na gałąź `main` automatycznie publikuje katalog `game/` na GitHub
 - Co jakiś czas ktoś kupuje auto i odjeżdża, a na plac przyjeżdża nowy towar.
 - Nowe pojazdy: Wyścigówka i Motor.
 
+## 0.40 – stanowisko spinningowe
+
+- Drugie stanowisko na Jeziorze Ciechowskim: drewniany podest na południowym brzegu, tylko na spinning.
+- Wędka spinningowa za darmo w przystani. E – rzut przynętą, klikanie E prowadzi przynętę do brzegu; w trakcie może uderzyć drapieżnik – E i hol.
+- Drapieżniki: szczupak, okoń, sum oraz nowe – sandacz (ciemne pręgi) i boleń (srebrny); czasem zaczepiona gałąź. Sandacz i boleń tylko na spinning.
+
 ## 0.39 – Jezioro Ciechowskie i wędkowanie
 
 - Nowe jezioro na polu na zachód od wsi, przy lesie, z pomostem i przystanią wędkarską (budka nie do zniszczenia).

@@ -111,7 +111,7 @@ function buildSurface() {
   g.lineCap = g.lineJoin = 'round';
   for (const w of water) { g.strokeStyle = '#00ffff'; g.lineWidth = Math.max(w.w, 2); g.stroke(w.path); }
   for (const r of roads) { g.strokeStyle = PAVED.has(r.c) ? '#ff0000' : '#ffff00'; g.lineWidth = r.w + 1; g.stroke(r.path); }
-  { const J = LAKE.jetty; g.fillStyle = '#ffff00'; g.fillRect(J.x0, J.y0, J.x1 - J.x0, J.y1 - J.y0); }
+  for (const J of [LAKE.jetty, LAKE.plat]) { g.fillStyle = '#ffff00'; g.fillRect(J.x0, J.y0, J.x1 - J.x0, J.y1 - J.y0); }
   surf = g.getImageData(0, 0, sw, sh).data;
 }
 const SURF = {
@@ -4688,6 +4688,7 @@ function updateHud(dt) {
   let h = '';
   if ((hintTimer -= dt) > 0) h = hintMsg;
   else if (running && player.mode === 'foot' && ped.down <= 0 && nearHut() && !fishShop.open) h = (isTouch ? 'Dotknij AKCJA' : 'E') + ' – przystań wędkarska';
+  else if (running && player.mode === 'foot' && nearSpin() && !fishing.st) h = prog.spin ? (isTouch ? 'Dotknij AKCJA' : 'E') + ' – rzuć przynętę (spinning)' : 'Stanowisko spinningowe – wędkę weź w przystani';
   else if (running && player.mode === 'foot' && ped.down <= 0 && prog.rod && !fishing.st && (LAKE.n(ped.x, ped.y) < 1.6 || onJetty(ped.x, ped.y)) && castSpot()) h = (isTouch ? 'Dotknij AKCJA' : 'E') + ' – zarzuć wędkę';
   else if (running && player.mode === 'foot' && ped.down <= 0) { const c = nearestEnterable();
     if (c) h = (isTouch ? 'Dotknij WSIĄDŹ' : 'E – wsiądź') + (c.ai ? ' (zabierz auto)' : ''); }
@@ -4864,7 +4865,7 @@ function toggle3D(force) {
   if (!on) { if (r3mod) r3mod.off(); document.body.classList.remove('r3'); return; }
   if (!P) return;
   hint('Ładuję 3D…', 2);
-  import('./game3d.js?v=0.39').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
+  import('./game3d.js?v=0.40').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
     .catch(e => { console.error(e); SET.r3d = false; saveSet(); updateBtn3D(); hint('Twoje urządzenie nie obsługuje 3D', 3); });
 }
 function updateBtn3D() { const b = $('btn3d'); if (b) b.textContent = SET.r3d ? '🧊 TRYB 3D: WŁ.' : '🧊 TRYB 3D (TEST): WYŁ.'; }
@@ -4918,30 +4919,40 @@ LAKE.n = (x, y) => { const u = (x - LAKE.x) / LAKE.sx, v = y - LAKE.y; return Ma
 LAKE.poly = (() => { const p = []; for (let i = 0; i < 56; i++) { const a = i / 56 * Math.PI * 2, r = LAKE.R(a); p.push(+(LAKE.x + Math.cos(a) * r * LAKE.sx).toFixed(1), +(LAKE.y + Math.sin(a) * r).toFixed(1)); } return p; })();
 { const sy = LAKE.y - LAKE.R(-Math.PI / 2);                      // the north shore: jetty sticks 11 m into the water, hut behind it
   LAKE.jetty = {x0: LAKE.x - 1.1, x1: LAKE.x + 1.1, y0: sy - 1.5, y1: sy + 11};
-  LAKE.hut = {x: LAKE.x + 5.5, y: sy - 6.5}; LAKE.counter = {x: LAKE.x + 5.5, y: sy - 4.4}; }
-const onJetty = (x, y) => x > LAKE.jetty.x0 && x < LAKE.jetty.x1 && y > LAKE.jetty.y0 && y < LAKE.jetty.y1;
+  LAKE.hut = {x: LAKE.x + 5.5, y: sy - 6.5}; LAKE.counter = {x: LAKE.x + 5.5, y: sy - 4.4};
+  const ss = LAKE.y + LAKE.R(Math.PI / 2), sx = LAKE.x + 8;         // the spinning stand on the south shore: a small deck over the water
+  LAKE.plat = {x0: sx - 2, x1: sx + 2, y0: ss - 3.5, y1: ss + 1}; LAKE.spinC = {x: sx, y: ss - 1.5}; }
+const inRect = (J, x, y) => x > J.x0 && x < J.x1 && y > J.y0 && y < J.y1;
+const onJetty = (x, y) => inRect(LAKE.jetty, x, y) || inRect(LAKE.plat, x, y);
+const nearSpin = () => player.mode === 'foot' && !(ped.down > 0) && Math.hypot(ped.x - LAKE.spinC.x, ped.y - LAKE.spinC.y) < 3.2;
 function addLakeToMap(m) {
   m.areas.push({k: 'water', p: LAKE.poly, lake: true});
   const {x, y} = LAKE.hut;
+  (m.landmarks ||= []).push({x: LAKE.spinC.x, y: LAKE.spinC.y + 2.5, lb: 'Stanowisko spinningowe', k: 'fishery'});
   m.buildings.push({t: 'yes', l: 1, k: 'fishery', lb: 'Przystań wędkarska', p: [x - 2.4, y - 1.7, x + 2.4, y - 1.7, x + 2.4, y + 1.7, x - 2.4, y + 1.7]});
 }
 // species: body colours, shape (h = height / length), pattern, tail, weights in kg, points per kg, how common
 const FISH = [
   {n: 'Płoć',            back: '#4f6a78', body: '#b9c7cf', belly: '#eef2f2', fin: '#d8503a', h: .32, pat: 'scales', tail: 'fork', eye: '#d83a2a', w: [0.1, 0.6],  kg: 2200, p: 24},
-  {n: 'Okoń',            back: '#3d5a2a', body: '#8fa84a', belly: '#e8e2b0', fin: '#e8762a', h: .33, pat: 'stripes', tail: 'fork', dors: 'spiky', w: [0.1, 0.9], kg: 3000, p: 20},
+  {n: 'Okoń',            back: '#3d5a2a', body: '#8fa84a', belly: '#e8e2b0', fin: '#e8762a', h: .33, pat: 'stripes', tail: 'fork', dors: 'spiky', w: [0.1, 0.9], kg: 3000, p: 20, pred: 26},
   {n: 'Karaś',           back: '#6b5a22', body: '#c9a640', belly: '#efe0a0', fin: '#a8802e', h: .46, pat: 'scales', tail: 'round', w: [0.2, 1.2], kg: 2500, p: 17},
   {n: 'Leszcz',          back: '#4a4a3c', body: '#9a8f6c', belly: '#d8d2b8', fin: '#5a5548', h: .5,  pat: 'none', tail: 'fork', w: [0.5, 3.5], kg: 2000, p: 12},
   {n: 'Karp',            back: '#5a4418', body: '#b08a3a', belly: '#e8cf8a', fin: '#8a5a2a', h: .38, pat: 'bigscales', tail: 'fork', whisk: 1, w: [1, 9], kg: 3500, p: 10},
   {n: 'Lin',             back: '#2f4220', body: '#5f7a32', belly: '#c8c890', fin: '#3a4a26', h: .36, pat: 'none', tail: 'round', eye: '#e0402a', w: [0.4, 2.5], kg: 4000, p: 7},
-  {n: 'Szczupak',        back: '#2e4a26', body: '#6c8a44', belly: '#e6e8c8', fin: '#8a6a3a', h: .2,  pat: 'spots', tail: 'fork', dx: 0.27, snout: 1, w: [1, 9], kg: 4500, p: 7},
+  {n: 'Szczupak',        back: '#2e4a26', body: '#6c8a44', belly: '#e6e8c8', fin: '#8a6a3a', h: .2,  pat: 'spots', tail: 'fork', dx: 0.27, snout: 1, w: [1, 9], kg: 4500, p: 7, pred: 18},
+  {n: 'Sandacz',         back: '#3a4a40', body: '#8a9a88', belly: '#e8ece0', fin: '#6a7468', h: .24, pat: 'bars', tail: 'fork', dors: 'spiky', eye: '#e8e8d0', snout: 1, w: [0.8, 7], kg: 6500, p: 0, pred: 14},
+  {n: 'Boleń',           back: '#3a4c5a', body: '#b8c4cc', belly: '#f4f6f6', fin: '#9aa4a8', h: .25, pat: 'none', tail: 'fork', w: [0.8, 5], kg: 5000, p: 0, pred: 12},
   {n: 'Pstrąg tęczowy',  back: '#3c5a52', body: '#b8c4b0', belly: '#f2eee6', fin: '#9aa088', h: .27, pat: 'rainbow', tail: 'fork', w: [0.3, 2.5], kg: 6000, p: 5},
-  {n: 'Sum',             back: '#262a26', body: '#4c524a', belly: '#b8b8a8', fin: '#2e322e', h: .2,  pat: 'mottled', tail: 'round', whisk: 2, dors: 'tiny', w: [5, 35], kg: 3000, p: 2},
+  {n: 'Sum',             back: '#262a26', body: '#4c524a', belly: '#b8b8a8', fin: '#2e322e', h: .2,  pat: 'mottled', tail: 'round', whisk: 2, dors: 'tiny', w: [5, 35], kg: 3000, p: 2, pred: 5},
   {n: 'Złota rybka',     back: '#e05a10', body: '#ff8a1a', belly: '#ffd27a', fin: '#ffb04a', h: .4,  pat: 'none', tail: 'fan', w: [0.05, 0.25], fixed: 25000, p: 1},
   {n: 'Stary kalosz',    junk: 'boot', w: [1.2, 1.8], fixed: 50, p: 3},
+  {n: 'Zaczepiona gałąź', junk: 'branch', w: [0.3, 1], fixed: 20, p: 0, pred: 4},
 ];
 const fishPrice = (s, w) => Math.round((s.fixed || s.kg * w) / 10) * 10;
 function drawFishPic(g, s, cx, cy, L) {
   g.save(); g.lineJoin = 'round';
+  if (s.junk === 'branch') { g.strokeStyle = '#5a4026'; g.lineCap = 'round'; g.lineWidth = L * .05; g.beginPath(); g.moveTo(cx - L * .45, cy + L * .05); g.lineTo(cx + L * .4, cy - L * .04); g.moveTo(cx - L * .05, cy); g.lineTo(cx + L * .15, cy - L * .2); g.moveTo(cx + L * .15, cy - L * .02); g.lineTo(cx + L * .3, cy + L * .15); g.stroke();
+    g.fillStyle = '#5f8a3a'; for (const [a, b] of [[.15, -.2], [.3, .15], [.4, -.04]]) { g.beginPath(); g.ellipse(cx + L * a, cy + L * b, L * .05, L * .025, .5, 0, 7); g.fill(); } g.restore(); return; }
   if (s.junk) {                                      // a muddy wellington boot
     g.fillStyle = '#2f3a2a'; g.strokeStyle = 'rgba(0,0,0,.5)'; g.lineWidth = L * 0.02;
     g.beginPath(); g.moveTo(cx - L * .25, cy - L * .32); g.lineTo(cx + L * .02, cy - L * .32); g.lineTo(cx + L * .04, cy + L * .05); g.lineTo(cx + L * .3, cy + L * .08);
@@ -4969,6 +4980,7 @@ function drawFishPic(g, s, cx, cy, L) {
   g.fillStyle = gr; g.fill(body);
   g.save(); g.clip(body);
   if (s.pat === 'stripes') { g.fillStyle = 'rgba(30,40,20,.55)'; for (let i = 0; i < 6; i++) { const x = x0 + L * (.22 + i * .1); g.beginPath(); g.moveTo(x, cy - H); g.lineTo(x + L * .045, cy - H); g.lineTo(x + L * .02, cy + H * .15); g.lineTo(x - L * .02, cy + H * .15); g.fill(); } }
+  if (s.pat === 'bars') { g.fillStyle = 'rgba(25,35,28,.45)'; for (let i = 0; i < 7; i++) { const x = x0 + L * (.2 + i * .085); g.fillRect(x, cy - H, L * .035, H * .95); } }
   if (s.pat === 'scales' || s.pat === 'bigscales') { const r = L * (s.pat === 'bigscales' ? .045 : .028); g.strokeStyle = 'rgba(0,0,0,.18)'; g.lineWidth = Math.max(.7, L * .004);
     for (let y = cy - H / 2, row = 0; y < cy + H / 2; y += r * .9, row++) for (let x = x0 + L * .2 + (row % 2) * r; x < x1 + r; x += r * 1.6) { g.beginPath(); g.arc(x, y, r, -1.2, 1.2); g.stroke(); } }
   if (s.pat === 'spots') { g.fillStyle = 'rgba(240,240,190,.7)'; let k = 7; for (let i = 0; i < 26; i++) { k = (k * 9301 + 49297) % 233280; const u = k / 233280; k = (k * 9301 + 49297) % 233280; const v = k / 233280;
@@ -4989,7 +5001,7 @@ function drawFishPic(g, s, cx, cy, L) {
   if (s.whisk) { g.strokeStyle = s.back; g.lineWidth = Math.max(1, L * .007); for (let i = 0; i < s.whisk; i++) { g.beginPath(); g.moveTo(x0 + L * .01, cy + H * .08); g.quadraticCurveTo(x0 - L * .08, cy + H * (.3 + i * .25), x0 - L * (.05 + .12 * s.whisk), cy + H * (.5 + i * .35)); g.stroke(); } }
   g.restore();
 }
-const fishing = {st: '', t: 0, bx: 0, by: 0, ax: 0, ay: 0, sp: null, w: 0, taps: 0, need: 0, flash: 0};
+const fishing = {mode: '', st: '', t: 0, bx: 0, by: 0, ax: 0, ay: 0, sp: null, w: 0, taps: 0, need: 0, flash: 0};
 const nearHut = () => player.mode === 'foot' && !(ped.down > 0) && Math.hypot(ped.x - LAKE.counter.x, ped.y - LAKE.counter.y) < 3;
 function castSpot() {                                 // first open water 3–14 m ahead, then a bit further out
   if (surfaceAt(ped.x, ped.y) === 'water' && !onJetty(ped.x, ped.y)) return null;
@@ -5000,7 +5012,7 @@ function castSpot() {                                 // first open water 3–14
   return null;
 }
 function pickFish() {
-  const night = isNight(), pool = FISH.map(f => f.p * (f.n === 'Sum' && night ? 4 : 1) * (onJetty(ped.x, ped.y) && !f.junk ? 1.2 : 1));
+  const night = isNight(), spin = fishing.mode === 'spin', pool = FISH.map(f => (spin ? (f.pred || 0) : f.p) * (f.n === 'Sum' && night ? 4 : 1));
   let r = Math.random() * pool.reduce((a, b) => a + b, 0), i = 0; while ((r -= pool[i]) > 0) i++;
   const s = FISH[i], k = Math.pow(Math.random(), 2.2);   // big ones are rare
   return {s, w: +(s.w[0] + (s.w[1] - s.w[0]) * k).toFixed(2)};
@@ -5009,14 +5021,26 @@ function fishAction() {                               // E / PPM / the action bu
   if (!running || player.mode !== 'foot') return false;
   if (nearHut()) { fishShop.open ? closeFishShop() : openFishShop(); return true; }
   const F = fishing;
+  if (F.st === 'wait' && F.mode === 'spin') {         // each press reels the lure in a bit; a predator may grab it on the way
+    const d = Math.hypot(F.bx - ped.x, F.by - ped.y), k = Math.min(1, 1.6 / d); F.bx += (ped.x - F.bx) * k; F.by += (ped.y - F.by) * k; F.flash = 0.1;
+    beep(260, 0.02, 'sine', 0.03);
+    if (d < 4) { F.st = ''; hint('Przynęta wróciła – rzuć jeszcze raz', 1.3); return true; }
+    if (Math.random() < 0.09 + (d > 10 ? 0.04 : 0)) { F.st = 'bite'; F.t = 0.9; beep(1250, 0.05); beep(1250, 0.05, 'square', 0.05, 0.09); hint('UDERZENIE! Wciśnij E!', 0.9); }
+    return true; }
   if (F.st === 'wait') { F.st = ''; hint('Zwinąłeś wędkę', 1); return true; }
   if (F.st === 'bite') { const c = pickFish(); F.sp = c.s; F.w = c.w; F.st = 'reel'; F.t = 4 + Math.min(3, c.w / 6); F.taps = 0; F.need = Math.round(3 + Math.min(9, c.w * 1.1)); beep(500, 0.05); hint('Zacięta! Klikaj E, żeby wyciągnąć!', 1.4); return true; }
   if (F.st === 'reel') { F.taps++; F.flash = 0.12; beep(300 + F.taps * 40, 0.03, 'sine', 0.04); if (F.taps >= F.need) landFish(); return true; }
+  if (nearSpin()) { if (!prog.spin) { hint('Wędka spinningowa – weź ją w przystani wędkarskiej', 1.8); return true; }
+    const c = Math.cos(ped.h), s0 = Math.sin(ped.h); let ok = null;
+    for (let d = 22; d > 8; d -= 1) { const x = ped.x + c * d, y = ped.y + s0 * d; if (surfaceAt(x, y) === 'water' && !onJetty(x, y)) { ok = [x, y]; break; } }
+    if (!ok) { hint('Obróć się przodem do jeziora', 1.4); return true; }
+    Object.assign(F, {mode: 'spin', st: 'cast', t: 0.7, bx: ok[0], by: ok[1], ax: ped.x, ay: ped.y}); prog.armSel && (prog.holster = true);
+    beep(1100, 0.05, 'sine', 0.04); hint('Klikaj E, żeby prowadzić przynętę', 1.6); return true; }
   if (!prog.rod) return false;
   const nc = nearestEnterable(); if (nc && Math.hypot(nc.x - ped.x, nc.y - ped.y) < 3.5) return false;
   if (LAKE.n(ped.x, ped.y) > 1.6 && !onJetty(ped.x, ped.y)) return false;
   const sp = castSpot(); if (!sp) { hint('Stań na brzegu albo na pomoście, przodem do wody', 1.6); return true; }
-  Object.assign(F, {st: 'cast', t: 0.6, bx: sp[0], by: sp[1], ax: ped.x, ay: ped.y});
+  Object.assign(F, {mode: 'float', st: 'cast', t: 0.6, bx: sp[0], by: sp[1], ax: ped.x, ay: ped.y});
   prog.armSel && (prog.holster = true); beep(900, 0.04, 'sine', 0.04); beep(500, 0.08, 'sine', 0.03, 0.12); return true;
 }
 function landFish() {
@@ -5042,9 +5066,9 @@ function stepFishing(dt) {
   const F = fishing; if (!F.st) return;
   F.flash = Math.max(0, F.flash - dt);
   if (player.mode !== 'foot' || ped.down > 0 || Math.hypot(ped.x - F.ax, ped.y - F.ay) > 1.5) { if (F.st === 'reel') hint('Ryba uciekła – nie ruszaj się, jak łowisz', 1.6); F.st = ''; return; }
-  if (F.st === 'cast' && (F.t -= dt) <= 0) { F.st = 'wait'; F.t = 3 + Math.random() * 8; fx.push({x: F.bx, y: F.by, vx: 0, vy: 0, t: 0, T: 0.6, r0: 0.3, r1: 1.4, col: '225,240,255', a: 0.7}); beep(180, 0.06, 'sine', 0.05); }
-  else if (F.st === 'wait' && (F.t -= dt) <= 0) { F.st = 'bite'; F.t = 1.15; beep(1250, 0.05); beep(1250, 0.05, 'square', 0.05, 0.09); hint('BIERZE! Wciśnij E!', 1.1); }
-  else if (F.st === 'bite' && (F.t -= dt) <= 0) { F.st = 'wait'; F.t = 2 + Math.random() * 6; hint('Spławik wypłynął… ryba zerwała przynętę', 1.4); }
+  if (F.st === 'cast' && (F.t -= dt) <= 0) { F.st = 'wait'; F.t = F.mode === 'spin' ? 99 : 3 + Math.random() * 8; fx.push({x: F.bx, y: F.by, vx: 0, vy: 0, t: 0, T: 0.6, r0: 0.3, r1: 1.4, col: '225,240,255', a: 0.7}); beep(180, 0.06, 'sine', 0.05); }
+  else if (F.st === 'wait' && F.mode !== 'spin' && (F.t -= dt) <= 0) { F.st = 'bite'; F.t = 1.15; beep(1250, 0.05); beep(1250, 0.05, 'square', 0.05, 0.09); hint('BIERZE! Wciśnij E!', 1.1); }
+  else if (F.st === 'bite' && (F.t -= dt) <= 0) { F.st = 'wait'; F.t = 2 + Math.random() * 6; hint(F.mode === 'spin' ? 'Pusto… drapieżnik spadł, prowadź dalej' : 'Spławik wypłynął… ryba zerwała przynętę', 1.4); }
   else if (F.st === 'reel' && (F.t -= dt) <= 0) { F.st = ''; hint('Ryba się wyrwała! Klikaj szybciej', 1.8); beep(200, 0.15); }
 }
 const fishShop = {open: false};
@@ -5059,7 +5083,9 @@ function renderFishShop() {
   const row = (html) => { const r = document.createElement('div'); r.className = 'srow'; r.innerHTML = html; el.append(r); return r; };
   if (!prog.rod) { const r = row('<div><b>Wędka spławikowa</b><small>Od pana Zbyszka z przystani, za darmo. Łów z brzegu albo z pomostu.</small></div>');
     const bt = document.createElement('button'); bt.textContent = 'Weź wędkę'; bt.onclick = () => { prog.rod = true; saveProgress(); renderFishShop(); banner('MASZ WĘDKĘ!', 'Stań przodem do wody i wciśnij E. Gdy spławik zanurkuje – E, a potem klikaj E, aż wyciągniesz rybę.', 5, '#5fd3ff'); closeFishShop(); }; r.append(bt); }
-  else row('<small>Jak łowić: stań na brzegu lub pomoście przodem do wody i wciśnij E (zarzucasz). Kiedy spławik zanurkuje – szybko E, a potem klikaj E, aż ryba wyjdzie z wody. Nie ruszaj się, jak łowisz. Nocą biorą sumy.</small>');
+  if (prog.rod && !prog.spin) { const r = row('<div><b>Wędka spinningowa</b><small>Na drapieżniki: szczupak, sandacz, okoń, boleń, sum. Łowi się tylko ze stanowiska spinningowego na południowym brzegu.</small></div>');
+    const bt = document.createElement('button'); bt.textContent = 'Weź'; bt.onclick = () => { prog.spin = true; saveProgress(); banner('MASZ SPINNING!', 'Idź na stanowisko spinningowe po drugiej stronie jeziora. E – rzut, potem klikaj E, żeby prowadzić przynętę. Uderzenie – E i holuj!', 5, '#5fd3ff'); closeFishShop(); }; r.append(bt); }
+  if (prog.rod) row('<small>Jak łowić: stań na brzegu lub pomoście przodem do wody i wciśnij E (zarzucasz). Kiedy spławik zanurkuje – szybko E, a potem klikaj E, aż ryba wyjdzie z wody. Nie ruszaj się, jak łowisz. Nocą biorą sumy.</small>');
   if (prog.fish.length) {
     const tot = prog.fish.reduce((a, f) => a + fishPrice(FISH[f.i], f.w), 0);
     const r = row('<div><b></b><small>Pan Zbyszek skupuje wszystko, nawet kalosze.</small></div>'); r.querySelector('b').textContent = 'W siatce: ' + prog.fish.length + (prog.fish.length === 1 ? ' sztuka' : ' sztuk');
@@ -5068,7 +5094,9 @@ function renderFishShop() {
       const l = document.createElement('div'); l.style.flex = '1'; l.innerHTML = '<b></b><small></small>'; l.querySelector('b').textContent = s.n; l.querySelector('small').textContent = s.junk ? 'śmieć z dna' : f.w.toFixed(2).replace('.', ',') + ' kg';
       const bt = document.createElement('button'); bt.textContent = 'Sprzedaj · +' + fmt(fishPrice(s, f.w)); bt.onclick = () => sellFish(i);
       r.append(fishThumb(s), l, bt); el.append(r); });
-  } else if (prog.rod) row('<small>Siatka pusta. Do wody!</small>');
+  }
+  if (prog.spin) row('<small>Spinning: na stanowisku na południowym brzegu E – rzut, klikaj E – prowadzisz przynętę. Kiedy drapieżnik uderzy – szybko E i holuj.</small>');
+  if (!prog.fish.length && prog.rod) row('<small>Siatka pusta. Do wody!</small>');
   const atlas = document.createElement('div'); atlas.className = 'srow'; atlas.style.cssText = 'flex-wrap:wrap;gap:6px;justify-content:center';
   const tl = document.createElement('div'); tl.style.cssText = 'width:100%;text-align:center'; tl.innerHTML = '<b>Atlas ryb jeziora</b><small style="display:block">Rekordy twoich połowów. Szare – jeszcze nie złowione.</small>'; atlas.append(tl);
   for (const s of FISH) { if (s.junk) continue; const rec = prog.fishLog?.[s.n], b = document.createElement('div'); b.style.cssText = 'width:96px;text-align:center;font-size:12px;line-height:1.2';
@@ -5081,7 +5109,7 @@ function sellFish(i) {
   if (sum) addScore(sum, LAKE.counter.x, LAKE.counter.y, 'Ryby'); beep(990, 0.08); saveProgress(); renderFishShop();
 }
 function drawLakeGround(vis) {
-  const J = LAKE.jetty; if (!vis([J.x0 - 60, J.y0 - 20, J.x1 + 60, J.y1 + 80])) return;
+  const J = LAKE.jetty; if (!vis([LAKE.x - 70, LAKE.y - 60, LAKE.x + 70, LAKE.y + 60])) return;
   const now = performance.now() / 1000;
   if (GROUND !== 2) for (let i = 0; i < 5; i++) {      // rings where fish rise
     const ph = (now * 0.23 + i * 0.37) % 1, k = Math.floor(now * 0.23 + i * 0.37) * 7 + i * 13, a = (k * 2.39) % 6.28, r = ((k * 0.618) % 1) * 0.75;
@@ -5092,6 +5120,11 @@ function drawLakeGround(vis) {
   ctx.strokeStyle = 'rgba(60,40,20,.55)'; ctx.lineWidth = 0.06;
   for (let y = J.y0 + 0.45; y < J.y1; y += 0.45) { ctx.beginPath(); ctx.moveTo(J.x0, y); ctx.lineTo(J.x1, y); ctx.stroke(); }
   ctx.fillStyle = '#5a3f22'; for (let y = J.y0 + 1; y < J.y1; y += 3) for (const x of [J.x0 - 0.1, J.x1 + 0.1]) { ctx.beginPath(); ctx.arc(x, y, 0.16, 0, 7); ctx.fill(); }
+  const Q = LAKE.plat; ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(Q.x0 + 0.3, Q.y0 + 0.4, Q.x1 - Q.x0, Q.y1 - Q.y0);
+  ctx.fillStyle = '#8a6440'; ctx.fillRect(Q.x0, Q.y0, Q.x1 - Q.x0, Q.y1 - Q.y0); ctx.strokeStyle = 'rgba(60,40,20,.55)'; ctx.lineWidth = 0.06;
+  for (let x = Q.x0 + 0.45; x < Q.x1; x += 0.45) { ctx.beginPath(); ctx.moveTo(x, Q.y0); ctx.lineTo(x, Q.y1); ctx.stroke(); }
+  if (player.mode === 'foot' && prog.spin) { ctx.strokeStyle = 'rgba(255,176,32,.9)'; ctx.lineWidth = 0.16; ctx.setLineDash([0.6, 0.45]); ctx.lineDashOffset = -now;
+    ctx.beginPath(); ctx.arc(LAKE.spinC.x, LAKE.spinC.y, 1.6, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
   const o = LAKE.counter;
   if (player.mode === 'foot') { ctx.strokeStyle = 'rgba(95,211,255,.95)'; ctx.lineWidth = 0.18; ctx.setLineDash([0.6, 0.45]); ctx.lineDashOffset = -now;
     ctx.beginPath(); ctx.arc(o.x, o.y, 1.8 + Math.sin(now * 4) * 0.1, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
@@ -5105,6 +5138,7 @@ function drawLakeTop() {                             // 2D: the rod, the line an
   let bx = F.bx, by = F.by; if (F.st === 'reel') { const k = Math.min(1, F.taps / F.need); bx += (tx - bx) * k * 0.8 + Math.sin(now * 20) * 0.3; by += (ty - by) * k * 0.8 + Math.cos(now * 17) * 0.3; }
   ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 0.03; ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(bx, by); ctx.stroke();
   if (F.st === 'bite' || F.st === 'reel') { ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 0.08; ctx.beginPath(); ctx.arc(bx, by, 0.5 + (now * 3 % 1) * 1.2, 0, 7); ctx.stroke(); }
+  if (F.mode === 'spin') { ctx.fillStyle = '#e8eef2'; ctx.beginPath(); ctx.ellipse(bx, by, 0.18, 0.09, Math.atan2(ty - by, tx - bx), 0, 7); ctx.fill(); return; }
   const dip = F.st === 'bite' ? 0.5 + 0.5 * Math.sin(now * 25) : 1;
   ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(bx, by, 0.2, 0, 7); ctx.fill();
   ctx.fillStyle = '#ff3b30'; ctx.beginPath(); ctx.arc(bx, by, 0.2 * dip, Math.PI, 0); ctx.fill();

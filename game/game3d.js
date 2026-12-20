@@ -586,6 +586,8 @@ function buildLake() {
   const J = L.jetty, wood = mat('#9a7448'), dark = mat('#5a3f22'), top = L.level + 0.45, len = J.y1 - J.y0;
   const deck = new THREE.Mesh(box(J.x1 - J.x0, 0.12, len), wood); deck.position.set((J.x0 + J.x1) / 2, top - 0.06, (J.y0 + J.y1) / 2); scene.add(deck);
   for (let y = J.y0 + 1; y < J.y1; y += 3) for (const x of [J.x0, J.x1]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 2.2, 8), dark); p.position.set(x, top - 0.9, y); scene.add(p); }
+  { const Q = L.plat, d = new THREE.Mesh(box(Q.x1 - Q.x0, 0.12, Q.y1 - Q.y0), wood); d.position.set((Q.x0 + Q.x1) / 2, top - 0.06, (Q.y0 + Q.y1) / 2); scene.add(d);
+    for (const x of [Q.x0, Q.x1]) for (const y of [Q.y0, Q.y1]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 2.2, 8), dark); p.position.set(x, top - 0.9, y); scene.add(p); } }
   fLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({color: 0xf4f4f4}));
   fLine.frustumCulled = false; scene.add(fLine);
   fFloat = new THREE.Group(); const fr = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), mat('#ff3b30')), fw = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), mat('#ffffff'));
@@ -602,7 +604,7 @@ function updateFishing() {
   if (F.st === 'cast') { k = 1 - Math.max(0, F.t) / 0.6; bx = tip.x + (F.bx - tip.x) * k; by = tip.z + (F.by - tip.z) * k; wl = tip.y + (wl - tip.y) * k - Math.sin(k * Math.PI) * -1.5; }
   if (F.st === 'reel') { const q = Math.min(1, F.taps / F.need) * 0.8; bx += (p.x - bx) * q + Math.sin(now * 20) * 0.25; by += (p.y - by) * q + Math.cos(now * 17) * 0.25; }
   const dip = F.st === 'bite' ? -0.12 - 0.08 * Math.sin(now * 25) : F.st === 'reel' ? -0.05 : Math.sin(now * 2) * 0.015;
-  fFloat.position.set(bx, wl + dip, by);
+  fFloat.position.set(bx, wl + dip, by); fFloat.scale.setScalar(F.mode === 'spin' ? 0.55 : 1);
   const pos = fLine.geometry.attributes.position; pos.setXYZ(0, tip.x, tip.y, tip.z); pos.setXYZ(1, bx, wl + dip + 0.25, by); pos.needsUpdate = true;
 }
 function updatePeople(a) {
