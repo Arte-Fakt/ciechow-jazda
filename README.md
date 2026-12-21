@@ -232,6 +232,10 @@ Każdy push na gałąź `main` automatycznie publikuje katalog `game/` na GitHub
 - Co jakiś czas ktoś kupuje auto i odjeżdża, a na plac przyjeżdża nowy towar.
 - Nowe pojazdy: Wyścigówka i Motor.
 
+## 0.88 – lepsza grafika 3D (etap 1)
+
+Zdjęciowe tekstury (asfalt, śnieg, trawa, ściółka leśna, beton, tynk, dachówka) – CC0 z Poly Haven (polyhaven.com), w `game/tex/`. Prawdziwe miękkie cienie od słońca (budynki, drzewa, auta, latarnie) i niebo z chmurami. W ustawieniach: „3D: tekstury ziemi i dróg” oraz „3D: cienie i chmury” (na telefonach domyślnie wyłączone).
+
 ## 0.87 – atomówka niszczy wszystkie auta
 
 Fala uderzeniowa bomby atomowej z B-52 niszczy każde auto na mapie (nie tylko w promieniu 160 m). Ludzie jak wcześniej: dorośli się przewracają, dzieci uciekają.

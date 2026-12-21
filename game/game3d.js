@@ -66,13 +66,29 @@ export async function init() {
   camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.3, 900);
   scene.fog = new THREE.Fog(0xcfe3f2, 110, 330); scene.background = new THREE.Color(0xcfe3f2);
   hemi = new THREE.HemisphereLight(0xe8f2ff, 0x5d6b45, 1.9); scene.add(hemi);
-  sun = new THREE.DirectionalLight(0xfff1d6, 1.7); sun.position.set(-60, 120, -40); scene.add(sun);
+  sun = new THREE.DirectionalLight(0xfff1d6, 1.7); sun.position.set(-60, 120, -40); scene.add(sun); scene.add(sun.target);
+  if (HQ) { R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap; sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+    const sc = sun.shadow.camera; sc.left = sc.bottom = -70; sc.right = sc.top = 70; sc.near = 10; sc.far = 400; sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.05; }
+  buildSky();
   buildGround(); buildMaterials(); buildBuildings(); buildPosts(); buildMisc();
   const api = {on: true, project, render, cycle, get view() { return view; }, get yaw() { return view === 2 ? -Math.PI / 2 : camYaw; }};
   g.G3 = api; return api;
 }
 export function off() { if (g.G3) { g.G3.on = false; cvs.style.display = 'none'; } }
 
+// quality: photo textures always; soft shadows and the cloudy sky dome on computers (phones keep it light), switchable in settings
+const HQ = window.__hq3 = g.SET.hq ?? !matchMedia('(pointer: coarse)').matches;
+let skyDome = null, shadowRecv = null;
+function buildSky() {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const x = c.getContext('2d');
+  const gr = x.createLinearGradient(0, 0, 0, 512); gr.addColorStop(0, '#5f93cf'); gr.addColorStop(0.42, '#a9cbea'); gr.addColorStop(0.5, '#dfeaf3'); gr.addColorStop(1, '#dfeaf3'); x.fillStyle = gr; x.fillRect(0, 0, 1024, 512);
+  for (let i = 0; i < 70; i++) { const cx = Math.random() * 1024, cy = 60 + Math.random() * 170, r = 18 + Math.random() * 40;
+    for (let j = 0; j < 7; j++) { const rr = r * (0.5 + Math.random() * 0.6), gx = cx + (Math.random() - 0.5) * r * 2.4, gy = cy + (Math.random() - 0.5) * r * 0.5, q = x.createRadialGradient(gx, gy, 0, gx, gy, rr);
+      q.addColorStop(0, 'rgba(255,255,255,.55)'); q.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = q; x.fillRect(gx - rr, gy - rr, rr * 2, rr * 2); } }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping;
+  skyDome = new THREE.Mesh(new THREE.SphereGeometry(800, 32, 16), new THREE.MeshBasicMaterial({map: t, side: THREE.BackSide, fog: false, depthWrite: false}));
+  skyDome.renderOrder = -10; scene.add(skyDome);
+}
 function cycle() { view = (view + 1) % 3; first = true; }
 
 // ------------------------------------------------------------ ground: the 2D map drawn into textures
@@ -95,21 +111,24 @@ function buildGround() {
     const gr = m.createLinearGradient(x0, y0, x1, y1); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,1)'); m.fillStyle = gr; m.fillRect(0, 0, NEAR_PX, NEAR_PX); }
   nearTex = new THREE.CanvasTexture(nearCv); nearTex.colorSpace = THREE.SRGBColorSpace; nearTex.anisotropy = 8;
   nearMesh = new THREE.Mesh(groundGeo(NEAR_M, 64), new THREE.MeshBasicMaterial({map: nearTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4})); nearMesh.renderOrder = -1; scene.add(nearMesh);
+  if (HQ) { shadowRecv = new THREE.Mesh(nearMesh.geometry, new THREE.ShadowMaterial({opacity: 0.3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6})); shadowRecv.receiveShadow = true; shadowRecv.renderOrder = 0; scene.add(shadowRecv); }
 }
 function updateNear(cx, cy) {
   const ppm = NEAR_PX / NEAR_M; cx = Math.round(cx * ppm) / ppm; cy = Math.round(cy * ppm) / ppm;
   g.drawGround3D(nearCtx, cx, cy, ppm, NEAR_PX, false);
   nearCtx.setTransform(1, 0, 0, 1, 0, 0); nearCtx.globalCompositeOperation = 'destination-in'; nearCtx.drawImage(maskCv, 0, 0); nearCtx.globalCompositeOperation = 'source-over';
-  nearTex.needsUpdate = true; nearMesh.position.set(cx, 0, cy); liftGeo(nearMesh.geometry, cx, cy, 0.12);
+  nearTex.needsUpdate = true; nearMesh.position.set(cx, 0, cy); if (shadowRecv) shadowRecv.position.set(cx, 0, cy); liftGeo(nearMesh.geometry, cx, cy, 0.12);
 }
 
 // ------------------------------------------------------------ buildings
-function texCanvas(w, h, f) { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c);
+const TIMG = {}; function texImg(k, cb) { if (TIMG[k]) return cb(TIMG[k]); const im = new Image(); im.onload = () => { TIMG[k] = im; cb(im); }; im.src = 'tex/' + k + '.jpg'; }
+function texCanvas(w, h, f, photo) { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c);
+  if (photo) texImg(photo, im => { const x = c.getContext('2d'); x.fillStyle = x.createPattern(im, 'repeat'); x.fillRect(0, 0, w, h); x.save(); x.globalAlpha = 1; f(x, w, h, true); x.restore(); t.needsUpdate = true; });
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
 function buildMaterials() {
   // one storey (3 m) x two window bays (6.4 m); the emissive map lights some windows at night
-  const win = (lit) => (x, w, h) => {
-    x.fillStyle = lit ? '#000' : '#f4f1ea'; x.fillRect(0, 0, w, h);
+  const win = (lit) => (x, w, h, ph) => {
+    if (!ph || lit) { x.fillStyle = lit ? '#000' : '#f4f1ea'; x.fillRect(0, 0, w, h); }
     if (!lit) { x.fillStyle = 'rgba(0,0,0,.05)'; for (let i = 0; i < 300; i++) x.fillRect(Math.random() * w, Math.random() * h, 2, 2);
       x.fillStyle = 'rgba(0,0,0,.18)'; x.fillRect(0, h - 3, w, 3); }
     for (const [ox, on] of [[0, 1], [w / 2, 0]]) {
@@ -121,13 +140,13 @@ function buildMaterials() {
       x.fillStyle = '#d8d2c4'; x.fillRect(X + WW / 2 - 1.5, Y, 3, HH); x.fillRect(X, Y + HH * 0.4, WW, 3);
       x.fillStyle = '#e9e5dc'; x.fillRect(X - 5, Y + HH + 2, WW + 10, 4);
     } };
-  const wt = texCanvas(256, 128, win(false)), we = texCanvas(256, 128, win(true));
+  const wt = texCanvas(256, 128, win(false), 'plaster'), we = texCanvas(256, 128, win(true));
   winMat = new THREE.MeshLambertMaterial({map: wt, vertexColors: true, side: THREE.DoubleSide, emissive: 0xffffff, emissiveMap: we, emissiveIntensity: 0});
-  const pt = texCanvas(128, 128, (x, w, h) => { x.fillStyle = '#eeeeee'; x.fillRect(0, 0, w, h); x.fillStyle = 'rgba(0,0,0,.07)'; for (let i = 0; i < 16; i++) x.fillRect(i * 8, 0, 2, h);
-    x.fillStyle = 'rgba(0,0,0,.05)'; for (let i = 0; i < 400; i++) x.fillRect(Math.random() * w, Math.random() * h, 2, 2); });
+  const pt = texCanvas(128, 128, (x, w, h, ph) => { if (!ph) { x.fillStyle = '#eeeeee'; x.fillRect(0, 0, w, h); } x.fillStyle = 'rgba(0,0,0,.07)'; for (let i = 0; i < 16; i++) x.fillRect(i * 8, 0, 2, h);
+    x.fillStyle = 'rgba(0,0,0,.05)'; for (let i = 0; i < 400; i++) x.fillRect(Math.random() * w, Math.random() * h, 2, 2); }, 'plaster');
   plainMat = new THREE.MeshLambertMaterial({map: pt, vertexColors: true, side: THREE.DoubleSide});
-  const rt = texCanvas(64, 64, (x, w, h) => { x.fillStyle = '#ffffff'; x.fillRect(0, 0, w, h); x.fillStyle = 'rgba(0,0,0,.16)'; for (let i = 0; i < 8; i++) x.fillRect(0, i * 8, w, 2);
-    for (let i = 0; i < 8; i++) for (let j = 0; j < 4; j++) x.fillRect(j * 16 + (i % 2) * 8, i * 8, 1.5, 8); });
+  const rt = texCanvas(512, 512, (x, w, h, ph) => { if (ph) return; x.fillStyle = '#ffffff'; x.fillRect(0, 0, w, h); x.fillStyle = 'rgba(0,0,0,.16)'; for (let i = 0; i < 8; i++) x.fillRect(0, i * 64, w, 16);
+    for (let i = 0; i < 8; i++) for (let j = 0; j < 4; j++) x.fillRect(j * 128 + (i % 2) * 64, i * 64, 12, 64); }, 'roof');
   roofMat = new THREE.MeshLambertMaterial({map: rt, vertexColors: true, side: THREE.DoubleSide});
 }
 const WALLS = {house: ['#f3ead8', '#efe2c4', '#e8e4dc', '#f1d9b8', '#dfe4e2', '#f5f0e6', '#e6d3b3', '#d9c8a8'], school: ['#f0d08a'], kindergarten: ['#f6c49a'],
@@ -221,7 +240,7 @@ function rebuildChunk(ch) {
   for (const b of ch.list) { if (b.destroyed) { dead++; continue; } const q = bParts(b, b.i3); b.top3 = q.top;
     for (const k of ['W', 'Pn', 'Rf']) { A[k].p.push(...q[k].p); A[k].u.push(...q[k].u); A[k].c.push(...q[k].c); } }
   ch.dead = dead;
-  for (const [k, m] of [['W', winMat], ['Pn', plainMat], ['Rf', roofMat]]) if (A[k].p.length) { const me = new THREE.Mesh(bufGeom(A[k]), m); scene.add(me); ch.meshes.push(me); }
+  for (const [k, m] of [['W', winMat], ['Pn', plainMat], ['Rf', roofMat]]) if (A[k].p.length) { const me = new THREE.Mesh(bufGeom(A[k]), m); me.castShadow = HQ; scene.add(me); ch.meshes.push(me); }
 }
 
 // ------------------------------------------------------------ trees, lamps, phone booths (instanced)
@@ -230,6 +249,7 @@ function buildPosts() {
   posts3 = {tr, lp, bo};
   const crownG = new THREE.IcosahedronGeometry(1, 1);
   trees = new THREE.InstancedMesh(crownG, new THREE.MeshLambertMaterial({flatShading: true}), Math.max(1, tr.length));
+  trees.castShadow = HQ;
   trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.18, 0.26, 1, 6), mat('#6b4a2e'), Math.max(1, tr.length));
   tr.forEach((p, i) => trees.setColorAt(i, tmpC.set(i % 3 ? g.TREE_LIGHT[Math.floor(p.tone * 4)] : g.TREE_DARK[Math.floor(p.tone * 4)]).lerp(SNOW, g.XMAS && !g.isXTree(p) ? 0.45 : 0)));
   if (g.XMAS) buildXmasTrees(tr);
@@ -578,7 +598,7 @@ function updateCars(a, k) {
     if (Math.abs(c.x - a.x) > 260 || Math.abs(c.y - a.y) > 260) continue;
     let m = carMeshes.get(c); const sig = (c.kind || 'car').replace('Air', '') + (c.color | 0) + (c.cop ? 'p' : '');
     if (m && m.userData.sig !== sig) { scene.remove(m); m = null; }
-    if (!m) { m = carMesh(c); if (g.XMAS) carXmas(m, c); carMeshes.set(c, m); scene.add(m); }
+    if (!m) { m = carMesh(c); if (g.XMAS) carXmas(m, c); if (HQ) m.traverse(o => { if (o.isMesh) o.castShadow = true; }); carMeshes.set(c, m); scene.add(m); }
     seen.add(c);
     const fx = Math.cos(c.h), fy = Math.sin(c.h), L2 = g.K(c).L / 2, W2 = g.K(c).W / 2;
     const pf = Math.atan2(hAt(c.x + fx * L2, c.y + fy * L2) - hAt(c.x - fx * L2, c.y - fy * L2), 2 * L2), pr = Math.atan2(hAt(c.x - fy * W2, c.y + fx * W2) - hAt(c.x + fy * W2, c.y - fx * W2), 2 * W2);
@@ -964,7 +984,9 @@ function render() {
   // day and night
   const dk = g.darkness();
   hemi.intensity = 1.9 * (1 - 0.78 * dk); sun.intensity = 1.7 * (1 - 0.95 * dk);
-  const sky = tmpC.set('#cfe3f2').lerp(new THREE.Color('#0b1230'), dk); scene.background.copy(sky); scene.fog.color.copy(sky);
+  const sky = tmpC.set(skyDome ? '#dfeaf3' : '#cfe3f2').lerp(new THREE.Color('#0b1230'), dk); scene.background.copy(sky); scene.fog.color.copy(sky);
+  if (skyDome) { skyDome.position.copy(camera.position); skyDome.material.color.setScalar(1 - 0.9 * dk); }
+  if (HQ) { sun.target.position.set(a.x, hAt(a.x, a.y), a.y); sun.position.set(a.x - 80, hAt(a.x, a.y) + 90, a.y - 55); }
   winMat.emissiveIntensity = dk * 0.9; scene.environmentIntensity = 1 - 0.85 * dk; lampHeadMat.color.set(dk > 0.2 ? '#fff1b8' : '#9a9a92');
   // buildings blown up since the last frame
   for (const ch of chunks.values()) { let d = 0; for (const b of ch.list) if (b.destroyed) d++; if (d !== ch.dead) rebuildChunk(ch); }

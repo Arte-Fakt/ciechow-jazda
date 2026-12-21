@@ -3276,6 +3276,9 @@ function renderMenu() {
     row('Głośność', range('vol', 0, 1, 0.05));
     row('Czułość gałki (telefon)', range('joy', 0.6, 1.8, 0.1));
     row('Krzyki ludzi', check('screams'));
+    SET.tex ??= true; SET.hq ??= !matchMedia('(pointer: coarse)').matches;
+    row('3D: tekstury ziemi i dróg', check('tex'));
+    row('3D: cienie i chmury (wolniejsze; po przeładowaniu)', check('hq'));
     row('Minimapa w rogu', check('mini', () => { miniOn = SET.mini; mini.style.display = miniOn ? '' : 'none'; buildMinimap(); }));
     const n = document.createElement('p'); n.className = 'setn'; n.textContent = 'Ustawienia zapisują się w przeglądarce i zostają po „Nowej grze”.'; el.append(n);
   }
@@ -4130,7 +4133,7 @@ function mgDraw() {
   const s = mg.s || {W: c.clientWidth, H: c.clientHeight, time: 0, score: 0, msgs: []};
   if (!mg.s) { const d = MGAMES[mg.k]; const tmp = {...s, msg() {}, end() {}}; d.init(tmp); d.draw(tmp, g); return; }
   const ride3 = mg.k === 'sled' || mg.k === 'jump';
-  if (ride3 && !r3mod && !r3loading) { r3loading = true; import('./game3d.js?v=0.87').then(m => { r3mod = m; }).catch(() => {}); }
+  if (ride3 && !r3mod && !r3loading) { r3loading = true; import('./game3d.js?v=0.88').then(m => { r3mod = m; }).catch(() => {}); }
   s.r3 = ride3 && r3mod && r3mod.rideDraw ? r3mod.rideDraw(mg.k, s, c) : false; if (!s.r3 && r3mod && r3mod.rideHide) r3mod.rideHide();
   MGAMES[mg.k].draw(s, g);
   $('mgScore').textContent = s.score + (MGAMES[mg.k].unit || ''); $('mgTime').textContent = mg.k === 'jump' ? '' : mg.k === 'sled' ? s.time.toFixed(1).replace('.', ',') + ' s' : Math.max(0, Math.ceil(s.left)) + ' s';
@@ -4894,6 +4897,13 @@ function draw() {
   }
   draw2D();
 }
+// ---- photo textures (CC0, Poly Haven) laid over the 3D ground as detail: asphalt on roads, snow / grass / forest floor / concrete on areas
+const TEXI = {}, TEXM = {asphalt: 5, snow: 4, grass: 7, forest: 5, concrete: 4};
+for (const k in TEXM) { const im = new Image(); im.onload = () => { TEXI[k] = im; texReady++; }; im.src = 'tex/' + k + '.jpg'; }
+let texReady = 0; const texPC = new WeakMap();
+function texPat(k) { const im = TEXI[k]; if (!im) return null; let m = texPC.get(ctx); if (!m) texPC.set(ctx, m = {});
+  if (!m[k]) { m[k] = ctx.createPattern(im, 'repeat'); const sc = TEXM[k] / im.width; m[k].setTransform(new DOMMatrix([sc, 0, 0, sc, 0, 0])); } return m[k]; }
+const texDetail = () => GROUND === 1 && SET.tex !== false && texReady > 0;
 function drawGround3D(g, cx, cy, ppm, size, stat) {
   const sv = [ctx, W, H, DPR, cam.x, cam.y, cam.z, cam.shake];
   ctx = g; W = H = size; DPR = 1; cam.x = cx; cam.y = cy; cam.z = ppm; cam.shake = 0; GROUND = stat ? 2 : 1;
@@ -4907,6 +4917,11 @@ function draw2D() {
   const visP = (x, y) => x > vx0 && x < vx1 && y > vy0 && y < vy1;
   ctx.fillStyle = FILL.ground; ctx.fillRect(vx0, vy0, vx1 - vx0, vy1 - vy0);
   for (const a of areas) if (vis(a.bb)) { ctx.fillStyle = GROUND && a.k === 'cemetery' ? '#7c9a68' : FILL[a.k] || FILL.grass; ctx.fill(a.path); }   // 3D stands the graves up
+  if (texDetail()) { ctx.save(); ctx.globalCompositeOperation = 'overlay'; const sn = texPat('snow');
+    if (sn) { ctx.globalAlpha = 0.6; ctx.fillStyle = sn; ctx.fillRect(vx0, vy0, vx1 - vx0, vy1 - vy0); }
+    for (const a of areas) if (vis(a.bb)) { const k = a.k === 'forest' || a.k === 'scrub' ? 'forest' : a.k === 'parking' || a.k === 'industrial' ? 'concrete' : a.k === 'grass' || a.k === 'farmland' || a.k === 'allotments' || a.k === 'pitch' ? 'grass' : null; const pt = k && texPat(k);
+      if (pt) { ctx.globalAlpha = k === 'grass' ? 0.4 : 0.6; ctx.fillStyle = pt; ctx.fill(a.path); } }
+    ctx.restore(); }
   for (const q of pitches) if (vis(q.bb)) drawPitch(q);
   ctx.lineCap = ctx.lineJoin = 'round';
   for (const l of lines) if (vis(l.bb)) { ctx.strokeStyle = l.k === 'barrier_hedge' ? '#2d5524' : '#6b6b6b'; ctx.lineWidth = l.k === 'barrier_hedge' ? 1.6 : 0.5; ctx.stroke(l.path); }
@@ -4918,6 +4933,7 @@ function draw2D() {
   const vr = roads.filter(r => vis(r.bb));
   for (const r of vr) if (PAVED.has(r.c)) { ctx.strokeStyle = '#6d6c66'; ctx.lineWidth = r.w + 1.4; ctx.stroke(r.path); }
   for (const r of vr) { ctx.strokeStyle = ROAD_FILL[r.c] || '#444'; ctx.lineWidth = r.w; ctx.stroke(r.path); }
+  if (texDetail() && texPat('asphalt')) { ctx.save(); ctx.globalCompositeOperation = 'overlay'; ctx.globalAlpha = 0.85; ctx.strokeStyle = texPat('asphalt'); for (const r of vr) { ctx.lineWidth = r.w; ctx.stroke(r.path); } ctx.restore(); }
   ctx.setLineDash([3, 4]); ctx.strokeStyle = 'rgba(235,230,190,.75)'; ctx.lineWidth = 0.15;
   for (const r of vr) if (r.c === 'tertiary' || r.c === 'unclassified') ctx.stroke(r.path);
   ctx.setLineDash([]);
@@ -4933,12 +4949,13 @@ function draw2D() {
   for (const p of vp) if (p.lamp && p.broken) { ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + Math.cos(p.fall) * 5, p.y + Math.sin(p.fall) * 5); ctx.stroke(); }
   const vc = cars.filter(c => visP(c.x, c.y) || (K(c).L > 6 && visP(c.x + 5, c.y + 5)));
   ctx.fillStyle = 'rgba(0,0,0,.32)';
-  if (GROUND !== 2) for (const c of vc) { const k = K(c); if (k.fly) continue; ctx.save(); ctx.translate(c.x + 0.55 + (c.z || 0) * 0.8, c.y + 0.7 + (c.z || 0) * 1.1); ctx.rotate(c.h); ctx.beginPath(); ctx.roundRect(-k.L / 2, -k.W / 2, k.L, k.W, 0.5); ctx.fill(); ctx.restore(); }
+  const real3 = GROUND === 1 && window.__hq3;            // 3D with real shadows: skip the painted ones
+  if (GROUND !== 2 && !real3) for (const c of vc) { const k = K(c); if (k.fly) continue; ctx.save(); ctx.translate(c.x + 0.55 + (c.z || 0) * 0.8, c.y + 0.7 + (c.z || 0) * 1.1); ctx.rotate(c.h); ctx.beginPath(); ctx.roundRect(-k.L / 2, -k.W / 2, k.L, k.W, 0.5); ctx.fill(); ctx.restore(); }
   const vb = buildings.filter(b => vis(b.bb));
   drawDecals(vis); drawDealerGround(vis); drawLakeGround(vis); drawKartGround(vis); drawBikeParkGround(vis); drawAirGround(vis); drawPBGround(vis); drawCredits(vis); drawWearSpots(visP); drawBMGround(vis); drawSledGround(vis); drawWinterGround(vis); drawBunkerGround(vis, visP); drawMFC(visP); drawMBase(vis, visP); if (BM.seller && !GROUND && visP(BM.seller.x, BM.seller.y)) drawPerson(BM.seller, 1.75);
-  ctx.fillStyle = 'rgba(0,0,0,.3)'; for (const b of vb) if (!b.destroyed) ctx.fill(b.shadow);
+  ctx.fillStyle = 'rgba(0,0,0,.3)'; if (!real3) for (const b of vb) if (!b.destroyed) ctx.fill(b.shadow);
   ctx.fillStyle = 'rgba(0,0,0,.24)';                                             // tree shadows
-  for (const p of vp) if (p.tree) { ctx.beginPath(); ctx.arc(p.x + p.R * 0.45, p.y + p.R * 0.55, p.R * 0.95, 0, 7); ctx.fill(); }
+  if (!real3) for (const p of vp) if (p.tree) { ctx.beginPath(); ctx.arc(p.x + p.R * 0.45, p.y + p.R * 0.55, p.R * 0.95, 0, 7); ctx.fill(); }
   for (const p of vp) if (p.junk && !p.baked) drawJunk(p, ctx);
   drawFurniture(vp);
   drawPickups(visP); drawPackages(visP); drawRamps(visP); drawMissionWorld(); drawDoorMarks();
@@ -5253,7 +5270,7 @@ function toggle3D(force) {
   if (!on) { if (r3mod) r3mod.off(); document.body.classList.remove('r3'); return; }
   if (!P) return;
   hint('Ładuję 3D…', 2);
-  import('./game3d.js?v=0.87').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
+  import('./game3d.js?v=0.88').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
     .catch(e => { console.error(e); SET.r3d = false; saveSet(); updateBtn3D(); hint('Twoje urządzenie nie obsługuje 3D', 3); });
 }
 function updateBtn3D() { const b = $('btn3d'); if (b) b.textContent = SET.r3d ? '🧊 TRYB 3D: WŁ.' : '🧊 TRYB 3D (TEST): WYŁ.'; }
