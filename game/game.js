@@ -614,7 +614,7 @@ function step(dt) {
   for (const n of npcs) stepNpc(n, dt);
   stepLocals(dt); stepRiders(dt);
   if (player.mode === 'foot') stepPed(dt);
-  if (running) { stepMissions(dt); stepPolice(dt); stepShop(); stepPickups(dt); stepDayNight(dt); stepBonus(dt); stepHaunt(dt); stepGunShop(); stepDealer(dt); stepFishing(dt); stepBurning(dt); stepKarting(dt); stepPaintball(dt); stepNuke(dt); stepWear(); stepSledWorld(); stepWinterWorld(); stepBunker(dt); stepArmyAir(dt); stepXmasGift(dt); stepBM(); stepBoost(dt); stepAirport(dt); stepHomes(dt); stepCall(dt); stepMGWorld(); }
+  if (running) { stepMissions(dt); stepPolice(dt); stepShop(); stepPickups(dt); stepDayNight(dt); stepBonus(dt); stepHaunt(dt); stepGunShop(); stepDealer(dt); stepFishing(dt); stepBurning(dt); stepKarting(dt); stepPaintball(dt); stepNuke(dt); stepWear(); stepSledWorld(); stepWinterWorld(); stepBunker(dt); stepMFC(dt); stepArmyAir(dt); stepXmasGift(dt); stepBM(); stepBoost(dt); stepAirport(dt); stepHomes(dt); stepCall(dt); stepMGWorld(); }
   stepArms(dt); stepEwa(dt);
   if (running) { stepLife(dt); stepStats(dt); stepPackages(); stepRamps(dt); stepBlocks(dt); stepVillagers(dt); stepPin(); }
 }
@@ -1280,6 +1280,7 @@ function doorSpot(c) {
 function toggleVehicle() {
   if (!running) return;
   if (player.mode === 'foot' && nearAirShop()) { airShop.open ? closeAirShop() : openAirShop(); return; }
+  if (nearMFC()) { MFC.open ? closeMFC() : openMFC(); return; }
   if (BUNK.near === 'vault') { BUNK.open ? closeVault() : openVault(); return; }
   if (BUNK.near === 'plane') { takeSR70(); return; }
   if (player.mode === 'foot' && nearSki()) { SKI.open ? closeSki() : openSki(); return; }
@@ -2814,7 +2815,7 @@ function scream(n) {
 // ---------------------------------------------------------------- destruction: buildings, explosions, shells
 const PROTECTED_LB = new Set(['Szkoła Podstawowa', 'Przedszkole', 'Kościół', 'Kaplica', 'Grzechu Serwis']);
 const PROTECTED_K = new Set(['airport', 'hangar', 'school', 'kindergarten', 'church', 'chapel', 'workshop', 'fishery', 'karting']);
-const isProtected = b => b.wreck || b.haunted || b.gunshop || PROTECTED_LB.has(b.lb) || PROTECTED_K.has(b.k);
+const isProtected = b => b.wreck || b.haunted || b.gunshop || b.mfc || PROTECTED_LB.has(b.lb) || PROTECTED_K.has(b.k);
 const shells = [], fx = [], decals = [];
 let lastSmash = -1e9;
 function buildingHit(x, y, r) {          // first building (not rubble) touched by this circle
@@ -4119,7 +4120,7 @@ function mgDraw() {
   const s = mg.s || {W: c.clientWidth, H: c.clientHeight, time: 0, score: 0, msgs: []};
   if (!mg.s) { const d = MGAMES[mg.k]; const tmp = {...s, msg() {}, end() {}}; d.init(tmp); d.draw(tmp, g); return; }
   const ride3 = mg.k === 'sled' || mg.k === 'jump';
-  if (ride3 && !r3mod && !r3loading) { r3loading = true; import('./game3d.js?v=0.76').then(m => { r3mod = m; }).catch(() => {}); }
+  if (ride3 && !r3mod && !r3loading) { r3loading = true; import('./game3d.js?v=0.77').then(m => { r3mod = m; }).catch(() => {}); }
   s.r3 = ride3 && r3mod && r3mod.rideDraw ? r3mod.rideDraw(mg.k, s, c) : false; if (!s.r3 && r3mod && r3mod.rideHide) r3mod.rideHide();
   MGAMES[mg.k].draw(s, g);
   $('mgScore').textContent = s.score + (MGAMES[mg.k].unit || ''); $('mgTime').textContent = mg.k === 'jump' ? '' : mg.k === 'sled' ? s.time.toFixed(1).replace('.', ',') + ' s' : Math.max(0, Math.ceil(s.left)) + ' s';
@@ -4924,7 +4925,7 @@ function draw2D() {
   ctx.fillStyle = 'rgba(0,0,0,.32)';
   if (GROUND !== 2) for (const c of vc) { const k = K(c); if (k.fly) continue; ctx.save(); ctx.translate(c.x + 0.55 + (c.z || 0) * 0.8, c.y + 0.7 + (c.z || 0) * 1.1); ctx.rotate(c.h); ctx.beginPath(); ctx.roundRect(-k.L / 2, -k.W / 2, k.L, k.W, 0.5); ctx.fill(); ctx.restore(); }
   const vb = buildings.filter(b => vis(b.bb));
-  drawDecals(vis); drawDealerGround(vis); drawLakeGround(vis); drawKartGround(vis); drawBikeParkGround(vis); drawAirGround(vis); drawPBGround(vis); drawCredits(vis); drawWearSpots(visP); drawBMGround(vis); drawSledGround(vis); drawWinterGround(vis); drawBunkerGround(vis, visP); if (BM.seller && !GROUND && visP(BM.seller.x, BM.seller.y)) drawPerson(BM.seller, 1.75);
+  drawDecals(vis); drawDealerGround(vis); drawLakeGround(vis); drawKartGround(vis); drawBikeParkGround(vis); drawAirGround(vis); drawPBGround(vis); drawCredits(vis); drawWearSpots(visP); drawBMGround(vis); drawSledGround(vis); drawWinterGround(vis); drawBunkerGround(vis, visP); drawMFC(visP); if (BM.seller && !GROUND && visP(BM.seller.x, BM.seller.y)) drawPerson(BM.seller, 1.75);
   ctx.fillStyle = 'rgba(0,0,0,.3)'; for (const b of vb) if (!b.destroyed) ctx.fill(b.shadow);
   ctx.fillStyle = 'rgba(0,0,0,.24)';                                             // tree shadows
   for (const p of vp) if (p.tree) { ctx.beginPath(); ctx.arc(p.x + p.R * 0.45, p.y + p.R * 0.55, p.R * 0.95, 0, 7); ctx.fill(); }
@@ -5041,6 +5042,7 @@ function updateHud(dt) {
   else if (running && player.mode === 'foot' && ped.down <= 0 && nearHut() && !fishShop.open) h = (isTouch ? 'Dotknij AKCJA' : 'E') + ' – przystań wędkarska';
   else if (running && player.mode === 'foot' && ped.down <= 0 && nearAirShop() && !airShop.open) h = (isTouch ? 'Dotknij WEJDŹ' : 'E') + ' – salon samolotów';
   else if (running && player.mode === 'foot' && ped.down <= 0 && nearBM() && !BM.open) h = (isTouch ? 'Dotknij WEJDŹ' : 'E') + ' – czarny rynek';
+  else if (running && nearMFC() && !MFC.open) h = (isTouch ? 'Dotknij WEJDŹ' : 'E') + ' – wejdź do MFC (jedzenie, kucharze)';
   else if (running && BUNK.near === 'vault' && !BUNK.open) h = (isTouch ? 'Dotknij WEJDŹ' : 'E') + ' – otwórz skarbiec';
   else if (running && BUNK.near === 'plane') h = (isTouch ? 'Dotknij WEJDŹ' : 'E') + ' – zdobądź SR-70 Blackbird (edycja limitowana)';
   else if (running && player.mode === 'foot' && ped.down <= 0 && nearSki() && !SKI.open) h = (isTouch ? 'Dotknij WEJDŹ' : 'E') + ' – stok narciarski (narty, snowboardy)';
@@ -5144,6 +5146,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Escape' && SLED.open) closeSled();
   if (e.code === 'Escape' && SKI.open) closeSki();
   if (e.code === 'Escape' && BUNK.open) closeVault();
+  if (e.code === 'Escape' && MFC.open) closeMFC();
   if ((e.code === 'ControlLeft' || e.code === 'ControlRight' || e.code === 'KeyX') && running) { pressShot(); e.preventDefault(); }
   if (e.code === 'KeyQ') cycleArm();
   if (e.code === 'KeyL') toggleHolster();
@@ -5236,7 +5239,7 @@ function toggle3D(force) {
   if (!on) { if (r3mod) r3mod.off(); document.body.classList.remove('r3'); return; }
   if (!P) return;
   hint('Ładuję 3D…', 2);
-  import('./game3d.js?v=0.76').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
+  import('./game3d.js?v=0.77').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
     .catch(e => { console.error(e); SET.r3d = false; saveSet(); updateBtn3D(); hint('Twoje urządzenie nie obsługuje 3D', 3); });
 }
 function updateBtn3D() { const b = $('btn3d'); if (b) b.textContent = SET.r3d ? '🧊 TRYB 3D: WŁ.' : '🧊 TRYB 3D (TEST): WYŁ.'; }
@@ -5262,7 +5265,7 @@ function boot(saved) {
     const p = startPoint();
     cars.push(makeCar(p.x, p.y, p.h, 0));
     placeParkedCars(10, p.x, p.y);
-    placeProps(); placeFurniture(); clearPostsUnderCars(); placePickups(); setupLocals(); setupHaunt(); setupGunShop(); setupDealer(); setupKarting(); setupAirport(); setupPaintball(); wearSpots(); applyLook(); bmSetup(); sledSetup(); winterSetup(); bunkSetup(); setupStreetLabels();
+    placeProps(); placeFurniture(); clearPostsUnderCars(); placePickups(); setupLocals(); setupHaunt(); setupGunShop(); setupDealer(); setupKarting(); setupAirport(); setupPaintball(); wearSpots(); applyLook(); bmSetup(); sledSetup(); winterSetup(); bunkSetup(); setupMFC(); setupStreetLabels();
     player.car = player.last = cars[0];
     if (prog.myCar) { const m = prog.myCar, c0 = cars[0]; if (KINDS[m.kind] && !KINDS[m.kind].bonus) c0.kind = m.kind; c0.color = m.color | 0; c0.tune = {...(m.tune || {})}; refreshSprite(c0); }
     if (prog.pos && !(saved?.v === 3)) { const q = prog.pos; [cars[0].x, cars[0].y, cars[0].h] = q.car; [ped.x, ped.y, ped.h] = q.ped; player.mode = q.mode === 'foot' ? 'foot' : 'car'; }
@@ -6235,6 +6238,81 @@ function drawBunkerGround(vis, visP) {
   for (const g of BUNK.guards) if (visP(g.x, g.y)) { drawPerson(g, 1.75); if (!g.ko && !(g.down > 0)) { ctx.save(); ctx.translate(g.x, g.y); ctx.rotate(g.h); ctx.fillStyle = '#111'; ctx.fillRect(0.3, 0.12, 0.5, 0.12); ctx.restore(); } }
 }
 
+// ---------------------------------------------------------------- MFC: the TikTok-famous diner between Dębowa, Malinowa and Jagodowa – eat the signature dishes, meet the cooks
+const MFC = {b: null, door: null, open: false, cooks: [], eatT: 0};
+const MFC_MENU = [
+  {id: 'cuponesa', name: 'Spaghetti cuponesa', desc: 'firmowe danie MFC – makaron z sosem „cuponesa”', price: 900, ic: '🍝', eff: 'boost', txt: 'Najedzony! Dopalacz naładowany do pełna.'},
+  {id: 'boxmix', name: 'Box mix', desc: 'wszystkiego po trochu w jednym pudełku – frytki, mięsko, sosy', price: 1200, ic: '🍱', eff: 'mult', txt: 'Box mix daje kopa: ×2 punkty przez 60 s!'},
+  {id: 'frytki', name: 'Frytki z serem', desc: 'na szybko, na wynos', price: 400, ic: '🍟', eff: 'heal', txt: 'Auto naprawione – zjadłeś frytki, a mechanik w tym czasie je załatał.'},
+  {id: 'zestaw', name: 'Zestaw szefa', desc: 'cuponesa + box mix + napój – na wielki głód', price: 3000, ic: '👨‍🍳', eff: 'all', txt: 'Zestaw szefa: dopalacz pełny, ×2 punkty przez 90 s i auto jak nowe!'},
+];
+const MFC_COOKS = [
+  {name: 'Szef kuchni', shirt: '#f4f4f0', pants: '#222', hair: '#2a1a10', skin: '#e0a882', lines: ['Cuponesa? Robię ją od rana, sos się gotuje trzy godziny!', 'W MFC wszystko robimy na świeżo, na oczach klientów.', 'Nagrywamy, gotujemy, karmimy całą wieś!', 'Box mix to nasz hit – ludzie przyjeżdżają z daleka.']},
+  {name: 'Kucharz od boxów', shirt: '#f4f4f0', pants: '#2b3a55', hair: '#c9a060', skin: '#f0c49c', lines: ['Box mix składam w 40 sekund – chcesz zobaczyć?', 'Najlepiej smakuje z podwójnym sosem.', 'Pozdrawiam wszystkich, którzy nas oglądają!', 'Sekret? Dużo serca i jeszcze więcej sera.']},
+  {name: 'Pomocnik kuchni', shirt: '#e33', pants: '#222', hair: '#111', skin: '#c88a62', lines: ['Ja obieram ziemniaki. Tysiąc dziennie!', 'Zamówienie dla ciebie zaraz będzie gotowe.', 'Kiedyś też będę szefem kuchni.', 'Spróbuj frytek z serem, nie pożałujesz.']},
+];
+function setupMFC() {
+  const tx = 352, ty = 846; let best = null, bd = 1e9;
+  for (const b of buildings) { if (isProtected(b) || !b.roof) continue; const [x, y] = b.roof.cx, d = Math.hypot(x - tx, y - ty); if (d < bd && polyArea(b.p) > 60) { bd = d; best = b; } }
+  if (!best) return; MFC.b = best; best.mfc = true;
+  const [hx, hy] = best.roof.cx, rp = nearestRoadPoint(hx, hy), dx = hx - rp.x, dy = hy - rp.y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
+  let t = 0; while (t < d && !inPoly(best.p, rp.x + ux * t, rp.y + uy * t)) t += 0.25;
+  MFC.door = {x: rp.x + ux * (t - 1.3), y: rp.y + uy * (t - 1.3), ux, uy};
+  MFC.cooks = MFC_COOKS.map((c, i) => ({...c, x: MFC.door.x - uy * (i - 1) * 1.6 - ux * 0.6, y: MFC.door.y + ux * (i - 1) * 1.6 - uy * 0.6, h: Math.atan2(-uy, -ux), vx: 0, vy: 0, walk: 0, down: 0, chef: true}));
+  MFC.cooks[1].x = MFC.door.x - uy * 2.2 - ux * 1.2; MFC.cooks[1].y = MFC.door.y + ux * 2.2 - uy * 1.2;
+  MFC.cooks.splice(0, 1, {...MFC.cooks[0], x: MFC.door.x + uy * 2.2 - ux * 1.2, y: MFC.door.y - ux * 2.2 - uy * 1.2});
+  MFC.cooks[2].x = MFC.door.x - ux * 3.2; MFC.cooks[2].y = MFC.door.y - uy * 3.2;
+  labels.push({x: hx, y: hy, text: 'MFC – Dębowa / Malinowa / Jagodowa', k: 'mfc', color: '#ff3a3a'});
+}
+function polyArea(p) { let a = 0; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) a += (p[j] + p[i]) * (p[j + 1] - p[i + 1]); return Math.abs(a / 2); }
+const nearMFC = () => MFC.door && player.mode === 'foot' && !(ped.down > 0) && Math.hypot(ped.x - MFC.door.x, ped.y - MFC.door.y) < 3;
+function stepMFC(dt) {
+  if (MFC.open && !nearMFC()) closeMFC();
+  if (MFC.eatT > 0 && (MFC.eatT -= dt) <= 0) { prog.mult = Math.max(1, prog.mult / 2); hint('Efekt box mixa minął', 1.6); }
+  for (const c of MFC.cooks) { c.wave = (c.wave || 0) + dt; const a = actor(); if (Math.hypot(a.x - c.x, a.y - c.y) < 12) c.h = Math.atan2(a.y - c.y, a.x - c.x); }
+}
+function drawMFC(visP) {
+  const D = MFC.door; if (!D || !visP(D.x, D.y)) return;
+  ctx.save(); ctx.translate(D.x - D.ux * 0.3, D.y - D.uy * 0.3); ctx.rotate(Math.atan2(D.uy, D.ux) + Math.PI / 2);
+  ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fillRect(-2.9, -0.6, 6, 1.3); ctx.fillStyle = '#d81e1e'; ctx.beginPath(); ctx.roundRect(-3, -0.7, 6, 1.3, 0.25); ctx.fill();
+  ctx.fillStyle = '#ffcf1a'; ctx.font = '0.9px "Russo One", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('MFC', 0, 0); ctx.restore();
+  for (const c of MFC.cooks) { drawPerson(c, 1.75); ctx.save(); ctx.translate(c.x, c.y); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, 0, 0.28, 0, 7); ctx.fill(); ctx.fillRect(-0.2, -0.05, 0.4, 0.12); ctx.restore(); }   // chef hats
+}
+function openMFC() { unlockMouse(); MFC.open = true; renderMFC(); $('shop').hidden = false; beep(660, 0.1); beep(880, 0.1, 'triangle', 0.05, 0.1); }
+function closeMFC() { if (!MFC.open) return; MFC.open = false; $('shop').hidden = true; }
+function renderMFC(talk) {
+  const el = $('shop'); el.innerHTML = '';
+  const h = document.createElement('div'); h.className = 'shead'; h.innerHTML = '<b style="color:#ff3a3a">🍝 MFC · słynne z TikToka</b><span></span><button class="sx" aria-label="Wyjdź">Wyjdź ✕</button>';
+  h.querySelector('span').textContent = 'Masz ' + fmt(prog.score) + ' pkt'; h.querySelector('.sx').onclick = closeMFC; el.append(h);
+  const cv = document.createElement('canvas'); cv.width = 640; cv.height = 170; cv.style.cssText = 'width:100%;border-radius:10px;display:block;margin:4px 0'; drawMFCInside(cv.getContext('2d'), talk); el.append(cv);
+  if (talk) { const r = document.createElement('div'); r.className = 'srow'; r.innerHTML = '<div><b></b><small></small></div>'; r.querySelector('b').textContent = talk.c.name + ':'; r.querySelector('small').textContent = '„' + talk.line + '”'; el.append(r); }
+  const tr = document.createElement('div'); tr.className = 'srow'; tr.innerHTML = '<small>Poznaj kucharzy:</small>'; const bb = document.createElement('div'); bb.style.cssText = 'display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end';
+  MFC.cooks.forEach(c => { const b = document.createElement('button'); b.textContent = '👋 ' + c.name; b.onclick = () => { stat('mfcTalk'); beep(500 + Math.random() * 300, 0.08, 'triangle'); renderMFC({c, line: c.lines[Math.floor(Math.random() * c.lines.length)]}); }; bb.append(b); });
+  tr.append(bb); el.append(tr);
+  for (const m of MFC_MENU) { const r = document.createElement('div'); r.className = 'srow'; const l = document.createElement('div'); l.innerHTML = '<b></b><small></small>';
+    l.querySelector('b').textContent = m.ic + ' ' + m.name; l.querySelector('small').textContent = m.desc; const b = document.createElement('button'); b.textContent = 'Zjedz · ' + fmt(m.price); b.disabled = prog.score < m.price; b.onclick = () => eatMFC(m); r.append(l, b); el.append(r); }
+}
+function drawMFCInside(g, talk) {
+  const W = 640, H = 170; g.fillStyle = '#f3e6d0'; g.fillRect(0, 0, W, H); g.fillStyle = '#d81e1e'; g.fillRect(0, 0, W, 34); g.fillStyle = '#ffcf1a'; g.font = 'bold 24px sans-serif'; g.textAlign = 'center'; g.fillText('M F C', W / 2, 25);
+  for (let x = 0; x < W; x += 40) { g.fillStyle = (x / 40) % 2 ? '#fff' : '#d81e1e'; g.fillRect(x, 34, 40, 8); }
+  g.fillStyle = '#8a8a86'; g.fillRect(0, 118, W, 52); g.fillStyle = '#b9b6ae'; g.fillRect(40, 100, W - 80, 22);   // counter
+  g.fillStyle = '#555'; g.fillRect(70, 60, 90, 40); g.fillStyle = '#e33'; g.fillRect(78, 66, 74, 6); g.fillStyle = '#ff9a3a'; for (let i = 0; i < 4; i++) { g.beginPath(); g.arc(90 + i * 16, 58, 6 + Math.random() * 3, Math.PI, 0); g.fill(); }   // stove flames
+  g.fillStyle = '#2a2a2a'; g.fillRect(480, 50, 110, 46); g.fillStyle = '#ffcf1a'; g.font = 'bold 12px sans-serif'; g.textAlign = 'left'; ['Cuponesa 900', 'Box mix 1200', 'Frytki 400'].forEach((t, i) => g.fillText(t, 488, 66 + i * 13));
+  MFC.cooks.forEach((c, i) => { const x = 230 + i * 85, y = 98, act = talk && talk.c === c;
+    g.fillStyle = c.shirt; g.fillRect(x - 14, y - 34, 28, 34); g.fillStyle = c.skin; g.beginPath(); g.arc(x, y - 44, 11, 0, 7); g.fill();
+    g.fillStyle = '#fff'; g.fillRect(x - 11, y - 64, 22, 10); g.beginPath(); g.arc(x, y - 66, 12, Math.PI, 0); g.fill();
+    g.fillStyle = '#222'; g.fillRect(x - 5, y - 47, 3, 3); g.fillRect(x + 2, y - 47, 3, 3); g.beginPath(); g.arc(x, y - 40, act ? 4 : 3, 0, Math.PI); g.fill();
+    if (act) { g.fillStyle = '#fff'; g.beginPath(); g.roundRect(x - 20, y - 100, 40, 22, 6); g.fill(); g.fillStyle = '#222'; g.font = 'bold 14px sans-serif'; g.textAlign = 'center'; g.fillText('💬', x, y - 84); } });
+  g.font = '28px sans-serif'; g.textAlign = 'center'; g.fillText('🍝', 210, 112); g.fillText('🍱', 430, 112);
+}
+function eatMFC(m) {
+  if (!spend(m.price)) return; stat('mfcEat'); const e = m.eff;
+  if (e === 'boost' || e === 'all') boost.e = 1;
+  if (e === 'mult' || e === 'all') { if (MFC.eatT <= 0) prog.mult *= 2; MFC.eatT = e === 'all' ? 90 : 60; }
+  if ((e === 'heal' || e === 'all') && player.last && !player.last.dead) { player.last.hp = 100; player.last.flat = false; player.last.tyreFlat = false; }
+  banner(m.ic + ' ' + m.name.toUpperCase(), m.txt, 3, '#ff3a3a'); [660, 880, 1100].forEach((f, i) => beep(f, 0.1, 'triangle', 0.05, i * 0.08)); renderMFC();
+}
+
 const KART = {cx: -700, cy: 62, laps: 3, every: 300, grid: 6};
 { const C = [[-62, -18], [-30, -26], [10, -27], [48, -26], [66, -12], [64, 8], [44, 18], [22, 10], [4, 22], [-18, 28], [-46, 26], [-64, 10]];
   let p = C.map(([x, y]) => [KART.cx + x, KART.cy + y]);
@@ -6629,5 +6707,5 @@ function drawFishHUD() {                             // screen space: the reelin
     banner('🎁 PREZENT OD TWÓRCÓW', '+1 000 000 pkt na zakupy. Wesołych Świąt!', 4, '#ffcf1a'); beep(880, 0.15); beep(1320, 0.2, 'sine', 0.05, 0.15); saveProgress(); };
   addEventListener('keydown', e => { if (e.key.length !== 1) return; typed = (typed + e.key.toLowerCase()).slice(-8); if (typed.endsWith('milion')) { typed = ''; gift(); } else if (bunkCode(typed)) typed = ''; });
   document.getElementById('score')?.addEventListener('pointerdown', () => { const n = performance.now(); taps = n - tapT < 600 ? taps + 1 : 1; tapT = n; if (taps >= 7) { taps = 0; gift(); } }); }
-window.__game = {BUNK, bunkGuards, openVault, takeSR70, SKI, JUMP, GEAR, openSki, openJump, jumpStart, SLED, SLEDS, openSled, sledRide, takeTesla, TESLA_PRICE, openDealer, BM, openBM, bmTake, armyAir, wear, openWear, applyLook, OUTFITS, nearWear, nuke, nukeS, XMAS, isXTree, XCOL, P, PB, pb, startMission, booths, getMission: () => mission, riders, PLACE, boost, AIR, PSHAPE, airShop, openAirShop, takePlane, BP, rampAt, KART, kartRace, startKartRace, kNearest, LAKE, fishing, FISH, drawFishPic, onJetty, openFishShop, sfx, playSfx, mg, openMG, MGAMES, mgInp, call, offerCall, answerCall, dealer, buyCar, homeSpots, superC, sellHot, get buildings() { return buildings; }, streetOf, pkgs, RAMPS, ramp, blocks, copShots, NAMED, SET, openBig, openMenu, get pin() { return pin; }, set pin(v) { pin = v; }, get bigOn() { return bigOn; }, get menuOpen() { return menuOpen; }, onCarKill, startRamp, set wanted(v) { wanted = v; }, gunShop, buyArm, shootArm, bullets, cycleArm, get shotKey() { return shotKey; }, set shotKey(v) { shotKey = v; }, shopAction, riders, streetLabels: () => streetLabels, haunt, monsters, awaken, KINDS, spawnBonus, explode, get bonusVeh() { return bonusVeh; }, get jets() { return jets; }, makeCar, joy, drunks, get clock() { return clock; }, set clock(v) { clock = v; }, isNight, locals, balls, get zombie() { return zombie; }, cars, npcs, posts, pickups, police, addWanted, get wanted() { return wanted; }, damage, booths, prog, get mission() { return mission; }, startMission, PLACE, wrecks, get yard() { return yard; }, ped, player, keys, cam, respawn, toggleVehicle, G, get __labels() { return labels; }, K, CAR_COLORS, darkness, actor, fx, shells, nearestEnterable, missionTarget, drawGround3D, get P() { return P; }, get W() { return W; }, get H() { return H; }, get G3() { return G3; }, set G3(v) { G3 = v; }, get roads() { return roads; }, get pitches() { return pitches; }, TREE_DARK, TREE_LIGHT, get dt3() { return lastDt; }, ewa, get areas() { return areas; }, surfaceAt, collideCircle};
+window.__game = {MFC, openMFC, BUNK, bunkGuards, openVault, takeSR70, SKI, JUMP, GEAR, openSki, openJump, jumpStart, SLED, SLEDS, openSled, sledRide, takeTesla, TESLA_PRICE, openDealer, BM, openBM, bmTake, armyAir, wear, openWear, applyLook, OUTFITS, nearWear, nuke, nukeS, XMAS, isXTree, XCOL, P, PB, pb, startMission, booths, getMission: () => mission, riders, PLACE, boost, AIR, PSHAPE, airShop, openAirShop, takePlane, BP, rampAt, KART, kartRace, startKartRace, kNearest, LAKE, fishing, FISH, drawFishPic, onJetty, openFishShop, sfx, playSfx, mg, openMG, MGAMES, mgInp, call, offerCall, answerCall, dealer, buyCar, homeSpots, superC, sellHot, get buildings() { return buildings; }, streetOf, pkgs, RAMPS, ramp, blocks, copShots, NAMED, SET, openBig, openMenu, get pin() { return pin; }, set pin(v) { pin = v; }, get bigOn() { return bigOn; }, get menuOpen() { return menuOpen; }, onCarKill, startRamp, set wanted(v) { wanted = v; }, gunShop, buyArm, shootArm, bullets, cycleArm, get shotKey() { return shotKey; }, set shotKey(v) { shotKey = v; }, shopAction, riders, streetLabels: () => streetLabels, haunt, monsters, awaken, KINDS, spawnBonus, explode, get bonusVeh() { return bonusVeh; }, get jets() { return jets; }, makeCar, joy, drunks, get clock() { return clock; }, set clock(v) { clock = v; }, isNight, locals, balls, get zombie() { return zombie; }, cars, npcs, posts, pickups, police, addWanted, get wanted() { return wanted; }, damage, booths, prog, get mission() { return mission; }, startMission, PLACE, wrecks, get yard() { return yard; }, ped, player, keys, cam, respawn, toggleVehicle, G, get __labels() { return labels; }, K, CAR_COLORS, darkness, actor, fx, shells, nearestEnterable, missionTarget, drawGround3D, get P() { return P; }, get W() { return W; }, get H() { return H; }, get G3() { return G3; }, set G3(v) { G3 = v; }, get roads() { return roads; }, get pitches() { return pitches; }, TREE_DARK, TREE_LIGHT, get dt3() { return lastDt; }, ewa, get areas() { return areas; }, surfaceAt, collideCircle};
 }

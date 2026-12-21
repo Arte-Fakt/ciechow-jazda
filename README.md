@@ -232,6 +232,10 @@ Każdy push na gałąź `main` automatycznie publikuje katalog `game/` na GitHub
 - Co jakiś czas ktoś kupuje auto i odjeżdża, a na plac przyjeżdża nowy towar.
 - Nowe pojazdy: Wyścigówka i Motor.
 
+## 0.77 – MFC
+
+Lokal MFC między ulicami Dębową, Malinową i Jagodową: menu (spaghetti cuponesa, box mix, frytki z serem, zestaw szefa) z efektami w grze, trzech kucharzy do poznania (przed wejściem i w środku), szyld w 2D i 3D. Budynek jest niezniszczalny.
+
 ## 0.76 – bunkier w lesie
 
 Polana w lesie z bunkrem: 15 strażników z pistoletami (10 na zewnątrz, 5 w środku), 3 wyrzutnie rakiet, ogrodzenie z bramą. W bunkrze 2 wojskowe łaziki i czołg do zabrania, skarbiec (500 000 pkt, kamizelka, kody: milion, gwiazdki, tesla, czolg, zycie, bunkier) i limitowany SR-70 Blackbird w malowaniu piernikowym z porożem i czerwonym nosem renifera – do zdobycia do 31 grudnia, potem do odebrania na lotnisku. Strażnicy wracają po 2 minutach, gdy odejdziesz daleko. 2D i 3D.

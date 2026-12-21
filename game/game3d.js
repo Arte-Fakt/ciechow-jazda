@@ -742,7 +742,7 @@ function buildSledHill() {                          // a snowy mound with a lift
   const a = new THREE.Vector3(S.x, ys + 6, S.y), b = new THREE.Vector3(H.x, y0 + 27, H.y), cab = new THREE.BufferGeometry().setFromPoints([a, b]);
   scene.add(new THREE.Line(cab, new THREE.LineBasicMaterial({color: '#222'})));
 }
-let bunkBuilt = false, bunkPlane = null, bunkLau = [];
+let mfcSign = null, bunkBuilt = false, bunkPlane = null, bunkLau = [];
 function buildBunker() {                            // concrete bunker with open roof (so you can see inside), wire fence, rocket launchers, the SR-70 on display
   bunkBuilt = true; const B = g.BUNK, C = B && B.c; if (!C) return; const y0 = hAt(C.x, C.y), G = new THREE.Group(); G.position.set(C.x, y0, C.y); scene.add(G);
   const con = mat('#8a8a86'), wall = mat('#5b5d5a'), dark = mat('#333'), yel = mat('#e8c020'), BW = 25, BH = 15, H = 4.5, w = 1.4;
@@ -859,6 +859,9 @@ function updatePeople(a) {
   for (const c of g.kartRace ? g.kartRace.npcs : []) if (!c.dead) show(c.kartNpc.drv, 1.7, RIDE.kart);
   for (const m of g.monsters || []) if (!m.dead && m.x !== undefined) show(m, 2.2);
   if (!sledBuilt) { buildSledHill(); buildWinter(); }
+  if (g.MFC && g.MFC.door) { if (!mfcSign) { const D = g.MFC.door, cv = document.createElement('canvas'); cv.width = 256; cv.height = 64; const c2 = cv.getContext('2d'); c2.fillStyle = '#d81e1e'; c2.fillRect(0, 0, 256, 64); c2.fillStyle = '#ffcf1a'; c2.font = 'bold 48px sans-serif'; c2.textAlign = 'center'; c2.fillText('MFC', 128, 50);
+      mfcSign = new THREE.Mesh(box(4, 1, 0.2), new THREE.MeshBasicMaterial({map: new THREE.CanvasTexture(cv)})); mfcSign.position.set(D.x - D.ux * 0.9, hAt(D.x, D.y) + 3.4, D.y - D.uy * 0.9); mfcSign.rotation.y = -Math.atan2(D.uy, D.ux) + Math.PI / 2; scene.add(mfcSign); }
+    for (const c of g.MFC.cooks) show(c, 1.75); }
   if (!bunkBuilt) buildBunker(); updateBunker(); if (g.BUNK) for (const q of g.BUNK.guards) show(q, 1.75);
   if (!bmBuilt) buildBlackMarket(); updateBlackMarket(); if (g.BM && g.BM.seller) show(g.BM.seller, 1.75);
   if (g.PB) { if (!pbBuilt) buildPaintball(); for (const p of g.pb.players) show(p, 1.7); updatePaintballs(); }
