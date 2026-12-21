@@ -280,7 +280,19 @@ function makeKindSprite(kind, ci, t) {
     g.fillStyle = '#f2f2f2'; rr(1.6, 0.27, 0.2, 0.21, 0.05); g.fill();
     g.fillStyle = '#2a2b2e'; g.beginPath(); g.ellipse(0.95, 0.375, 0.3, 0.26, 0, 0, 7); g.fill();
     g.fillStyle = mid; g.beginPath(); g.arc(1.22, 0.375, 0.16, 0, 7); g.fill(); g.fillStyle = '#26333d'; g.fillRect(1.28, 0.28, 0.07, 0.19);
-  } else if (kind === 'racer' || kind === 'roadster' || kind === 'roadsterAir') {
+  } else if (kind === 'roadster' || kind === 'roadsterAir') {        // Tesla Roadster: candy red, glass roof, sleek nose, light strips
+    for (const [x, y] of [[0.5, -0.04], [0.5, 1.62], [2.85, -0.04], [2.85, 1.62]]) { wheel(x, y, 0.72, 0.32); g.fillStyle = '#d8dde2'; rr(x + 0.2, y + 0.08, 0.32, 0.16, 0.05); g.fill(); }
+    const gr = g.createLinearGradient(0, 0, 0, Wd); gr.addColorStop(0, '#5a0008'); gr.addColorStop(0.3, '#e0102a'); gr.addColorStop(0.5, '#ff4a5a'); gr.addColorStop(0.7, '#e0102a'); gr.addColorStop(1, '#5a0008');
+    g.fillStyle = gr; g.beginPath(); g.moveTo(0.1, 0.25); g.quadraticCurveTo(0.05, 0.1, 0.4, 0.1); g.lineTo(3.0, 0.12); g.quadraticCurveTo(3.95, 0.25, 3.98, Wd / 2); g.quadraticCurveTo(3.95, Wd - 0.25, 3.0, Wd - 0.12); g.lineTo(0.4, Wd - 0.1); g.quadraticCurveTo(0.05, Wd - 0.1, 0.1, Wd - 0.25); g.closePath(); g.fill();
+    g.lineWidth = 0.05; g.strokeStyle = 'rgba(0,0,0,.7)'; g.stroke();
+    g.fillStyle = '#0b0f16'; rr(1.05, 0.35, 1.75, Wd - 0.7, 0.4); g.fill();                         // black glass canopy
+    g.fillStyle = 'rgba(140,200,255,.35)'; rr(1.2, 0.45, 1.4, 0.22, 0.1); g.fill();
+    g.fillStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.ellipse(3.35, Wd / 2, 0.35, 0.5, 0, 0, 7); g.fill();     // shiny bonnet
+    g.fillStyle = '#e8f4ff'; g.beginPath(); g.moveTo(3.55, 0.22); g.lineTo(3.9, 0.55); g.lineTo(3.8, 0.62); g.lineTo(3.45, 0.32); g.fill();          // slim LED headlights
+    g.beginPath(); g.moveTo(3.55, Wd - 0.22); g.lineTo(3.9, Wd - 0.55); g.lineTo(3.8, Wd - 0.62); g.lineTo(3.45, Wd - 0.32); g.fill();
+    g.fillStyle = '#ff2030'; g.fillRect(0.08, 0.3, 0.09, Wd - 0.6);                               // full-width tail light
+    g.fillStyle = '#fff'; g.font = 'bold 0.42px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.save(); g.translate(3.62, Wd / 2); g.rotate(Math.PI / 2); g.fillText('T', 0, 0); g.restore();
+  } else if (kind === 'racer') {
     for (const [x, y] of [[0.55, -0.02], [0.55, 1.7], [3.3, 0], [3.3, 1.7]]) wheel(x, y, 0.85, 0.34);
     body(0.05, 0.12, 4.5, 1.76, 0.75); g.fillStyle = 'rgba(0,0,0,.35)'; rr(3.5, 0.32, 1.0, 0.18, 0.06); g.fill(); rr(3.5, 1.5, 1.0, 0.18, 0.06); g.fill();
     g.fillStyle = ci % 9 === 2 || ci % 9 === 3 ? '#161616' : '#f4f4f0'; g.fillRect(0.1, 0.86, 4.4, 0.1); g.fillRect(0.1, 1.04, 4.4, 0.1);
@@ -4787,6 +4799,7 @@ function drawCar(c) {
   ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.h);
   if (c.flat) ctx.scale(1.04, 1.12);
   if (c.z > 0.05) ctx.scale(1 + c.z * 0.09, 1 + c.z * 0.09);
+  if (c.kind === 'roadster') { ctx.shadowColor = 'rgba(40,200,255,.9)'; ctx.shadowBlur = 18; ctx.fillStyle = 'rgba(40,200,255,.5)'; ctx.beginPath(); ctx.roundRect(-L / 2 - 0.45, -Wd / 2 - 0.45, L + 0.9, Wd + 0.9, 0.9); ctx.fill(); ctx.shadowBlur = 0; }
   ctx.drawImage(c.sprite, -L / 2, -Wd / 2, L, Wd);
   if (c.braking || c.reverse) { ctx.fillStyle = c.reverse && !c.braking ? '#fff' : '#ff2a1a';
     ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 8;
@@ -5202,7 +5215,7 @@ function toggle3D(force) {
   if (!on) { if (r3mod) r3mod.off(); document.body.classList.remove('r3'); return; }
   if (!P) return;
   hint('Ładuję 3D…', 2);
-  import('./game3d.js?v=0.69').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
+  import('./game3d.js?v=0.70').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
     .catch(e => { console.error(e); SET.r3d = false; saveSet(); updateBtn3D(); hint('Twoje urządzenie nie obsługuje 3D', 3); });
 }
 function updateBtn3D() { const b = $('btn3d'); if (b) b.textContent = SET.r3d ? '🧊 TRYB 3D: WŁ.' : '🧊 TRYB 3D (TEST): WYŁ.'; }

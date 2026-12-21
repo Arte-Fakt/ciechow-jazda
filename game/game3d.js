@@ -358,6 +358,8 @@ const PROFILES = {               // x: -0.5 rear … 0.5 front (times length), y
           glass: [[-.2, .86], [-.09, 1.16], [.07, 1.18], [.22, .88]], wb: [-.31, .32]},
   racer: {r: 0.34, body: [[-.5, .38], [-.5, .68], [-.3, .76], [-.12, 1.08], [.06, 1.1], [.22, .78], [.5, .56], [.5, .38]],
           glass: [[-.27, .78], [-.11, 1.04], [.05, 1.06], [.19, .8]], wb: [-.31, .32], wing: true},
+  roadster: {r: 0.34, body: [[-.5, .36], [-.5, .66], [-.4, .74], [-.22, .82], [-.08, 1.05], [.06, 1.07], [.2, .8], [.42, .6], [.5, .5], [.5, .36]],
+          glass: [[-.2, .82], [-.08, 1.02], [.05, 1.04], [.2, .8]], wb: [-.3, .3]},
   bus:   {r: 0.5, body: [[-.5, .45], [-.5, 2.85], [-.48, 3.0], [.48, 3.0], [.5, 2.85], [.5, .45]],
           glass: [[-.495, 1.55], [-.495, 2.65], [.505, 2.65], [.505, 1.0], [.48, 1.0], [.48, 1.55]], wb: [-.3, .32]},
   truck: {r: 0.5, body: [[.17, .65], [.17, 2.75], [.43, 2.75], [.5, 2.3], [.5, .65]], glass: [[.28, 1.75], [.28, 2.6], [.425, 2.6], [.49, 2.25], [.49, 1.75]], wb: [-.33, .36], cargo: true},
@@ -411,7 +413,7 @@ const SNOW = new THREE.Color('#f4f7fa');
 function carMesh(c) {
   makeEnv();
   const kind = c.kind === 'roadsterAir' ? 'roadster' : c.kind, k = g.KINDS[kind] || g.K(c), L = k.L, Wd = k.W, [mid, edge, roofc] = g.CAR_COLORS[(c.color | 0) % g.CAR_COLORS.length];
-  const grp = new THREE.Group(), body = paint(c.cop ? '#f4f4f4' : mid), glass = M3.glass(), dark = M3.plastic();
+  const grp = new THREE.Group(), body = kind === 'roadster' ? smat('#d0101e', {metalness: 0.75, roughness: 0.15}) : paint(c.cop ? '#f4f4f4' : mid), glass = M3.glass(), dark = M3.plastic();
   grp.userData.body = body; grp.userData.sig = c.kind.replace('Air', '') + (c.color | 0) + (c.cop ? 'p' : ''); grp.userData.wheels = [];
   const add = (geo, m, x, y, z) => { const me = new THREE.Mesh(geo, m); me.position.set(x, y, z); grp.add(me); return me; };
   const two = ['bike', 'escoot', 'kukirin', 'moto', 'ultrabee', 'scooter'].includes(kind);
@@ -508,7 +510,7 @@ function carMesh(c) {
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const w = wheel(r, 0.3); w.position.set(sx * L * 0.33, r, sz * (Wd / 2 - 0.15)); grp.add(w); grp.userData.wheels.push([w, r]); }
     grp.userData.rider = true; return grp;
   }
-  const P = PROFILES[kind === 'milj' ? 'suv' : kind === 'roadster' ? 'racer' : kind] || PROFILES.car, r = P.r * (kind === 'monster' ? 1 : 1), yb = P.r * (kind === 'monster' ? 1.2 : 0.85);
+  const P = PROFILES[kind === 'milj' ? 'suv' : kind] || PROFILES.car, r = P.r * (kind === 'monster' ? 1 : 1), yb = P.r * (kind === 'monster' ? 1.2 : 0.85);
   const key = kind + L + Wd;
   let G2 = geoCache.get(key);
   if (!G2) {
@@ -544,6 +546,13 @@ function carMesh(c) {
     const roofY = Math.max(...P.body.map(p => p[1])); const lb = add(box(0.3, 0.13, Wd * 0.72), new THREE.MeshBasicMaterial({color: '#3d7bff'}), -0.05, roofY + 0.1, 0); grp.userData.bar = lb;
   }
   if (kind === 'bus') add(box(0.06, 0.4, Wd * 0.7), smat('#111', {emissive: '#ffb020', emissiveIntensity: 0.5}), fx + 0.03, 2.75, 0);   // destination sign
+  if (kind === 'roadster') {                       // Tesla extras: LED strips, black roof, glowing underbody
+    add(box(0.05, 0.05, Wd * 0.8), new THREE.MeshBasicMaterial({color: '#e8f6ff'}), fx + 0.01, lh + 0.12, 0);
+    add(box(0.05, 0.06, Wd * 0.92), new THREE.MeshBasicMaterial({color: '#ff1a2a'}), rx - 0.01, lh + 0.1, 0);
+    add(box(L * 0.3, 0.03, Wd * 0.75), smat('#06080c', {metalness: 0.9, roughness: 0.05}), -0.01 * L, 1.07, 0);
+    add(box(L * 0.9, 0.02, Wd * 0.95), new THREE.MeshBasicMaterial({color: '#28c8ff', transparent: true, opacity: 0.55}), 0, 0.12, 0);
+    const ug = new THREE.PointLight(0x28c8ff, 1.6, 6); ug.position.set(0, 0.2, 0); grp.add(ug);
+  }
   if (kind === 'roadster') {                       // wheel flames for flying
     const fl = new THREE.Group(), fm = new THREE.MeshBasicMaterial({color: 0xffa030, transparent: true, opacity: 0.85}), fc = new THREE.MeshBasicMaterial({color: 0xfff0a0, transparent: true, opacity: 0.9});
     for (const w of P.wb) for (const sz of [-1, 1]) { const o = new THREE.Mesh(new THREE.ConeGeometry(0.32, 1.6, 10), fm); o.rotation.x = Math.PI; o.position.set(w * L, -0.5, sz * (Wd / 2 - 0.15)); fl.add(o);
