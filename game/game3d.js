@@ -297,7 +297,7 @@ function buildForest() {
       const px = x + (rnd3() - .5) * S * 0.9, py = y + (rnd3() - .5) * S * 0.9;
       if (!inPolyF(a.p, px, py)) continue;
       if (g.BM && g.BM.spot && Math.hypot(px - g.BM.spot.x, py - g.BM.spot.y) < 13) continue;
-      if (g.BUNK && g.BUNK.c && Math.hypot(px - g.BUNK.c.x, py - g.BUNK.c.y) < 56) continue;     // the bunker clearing     // the black-market clearing
+      if (g.BUNK && g.BUNK.c && Math.hypot(px - g.BUNK.c.x, py - g.BUNK.c.y) < 56) continue; if (g.MB && g.MB.c && Math.abs(px - g.MB.c.x) < g.MB.BX + 6 && Math.abs(py - g.MB.c.y) < g.MB.BY + 6) continue;     // the bunker clearing     // the black-market clearing
       const sf = g.surfaceAt(px, py); if (sf === 'paved' || sf === 'track' || sf === 'water' || g.collideCircle(px, py, 2)) continue;
       forestPts.push([px, py, 2.2 + rnd3() * 1.8, rnd3()]); } }
   const crown = new THREE.ConeGeometry(1, 2.4, 7); crown.translate(0, 1.2, 0);        // mix of pines (cones) look
@@ -742,6 +742,28 @@ function buildSledHill() {                          // a snowy mound with a lift
   const a = new THREE.Vector3(S.x, ys + 6, S.y), b = new THREE.Vector3(H.x, y0 + 27, H.y), cab = new THREE.BufferGeometry().setFromPoints([a, b]);
   scene.add(new THREE.Line(cab, new THREE.LineBasicMaterial({color: '#222'})));
 }
+let mbBuilt = false, mbAA = [], mbMis = [];
+function buildMBase() {                            // military base: hangars, barracks, fence, anti-aircraft launchers
+  mbBuilt = true; const M = g.MB, C = M && M.c; if (!C) return; const G = new THREE.Group(); scene.add(G);
+  const put = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, hAt(x, z) + y, z); G.add(o); return o; };
+  for (const h of M.hangars) { put(box(h.w, 7, h.h), mat('#5d6650'), h.x, 3.5, h.y); const r = put(new THREE.CylinderGeometry(h.h / 2, h.h / 2, h.w, 16, 1, false, 0, Math.PI), mat('#4e5644'), h.x, 7, h.y); r.rotation.z = Math.PI / 2; r.rotation.y = Math.PI / 2; }
+  for (const b of M.barracks) { put(box(b.w, 3.6, b.h), mat('#6b6a55'), b.x, 1.8, b.y); put(box(b.w + 0.6, 0.4, b.h + 0.6), mat('#3e3d30'), b.x, 3.8, b.y); }
+  const fp = mat('#444'); for (let x = -M.BX; x <= M.BX; x += 8) for (const y of [-M.BY, M.BY]) put(box(0.15, 2.6, 0.15), fp, C.x + x, 1.3, C.y + y);
+  for (let y = -M.BY; y <= M.BY; y += 8) for (const x of [-M.BX, M.BX]) put(box(0.15, 2.6, 0.15), fp, C.x + x, 1.3, C.y + y);
+  const tower = put(box(4, 12, 4), mat('#6b6a55'), C.x + 120, 6, C.y - 50); put(box(6, 3, 6), mat('#2a3a3a'), C.x + 120, 13.5, C.y - 50);
+  mbAA = M.aa.map(q => { const grp = new THREE.Group(); grp.position.set(q.x, hAt(q.x, q.y), q.y); scene.add(grp);
+    const base = new THREE.Mesh(box(4, 1.4, 4), mat('#4a5530')); base.position.y = 0.7; grp.add(base); const head = new THREE.Group(); head.position.y = 1.8; grp.add(head);
+    for (const sz of [-0.9, 0, 0.9]) { const t = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 3.6, 8), mat('#39431f')); t.rotation.z = Math.PI / 2 - 0.6; t.position.set(0.8, 0.8, sz); head.add(t);
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.6, 8), mat('#e8e8e8')); tip.rotation.z = -Math.PI / 2 + 0.6; tip.position.set(2.3, 1.9, sz); head.add(tip); }
+    return {q, grp, head, base}; });
+}
+function updateMBase() {
+  const M = g.MB; if (!M || !M.c) return;
+  for (const A of mbAA) { A.head.visible = !A.q.dead; A.base.material = A.q.dead ? mat('#2a2622') : mat('#4a5530'); A.head.rotation.y = -A.q.h; }
+  while (mbMis.length < M.mis.length) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 2.8, 8), mat('#eeeeee')); m.rotation.order = 'YXZ'; scene.add(m); mbMis.push(m); }
+  mbMis.forEach((o, i) => { const m = M.mis[i]; o.visible = !!m; if (!m) return; const c = m.tgt, alt = c ? (c.alt || 0) * (g.K(c).plane || c.kind === 'roadsterAir' ? g.AIR.alt : 6) : 20;
+    o.position.set(m.x, hAt(m.x, m.y) + Math.min(alt, 3 + m.t * 30), m.y); o.rotation.set(0, -m.h, Math.PI / 2); });
+}
 let mfcSign = null, bunkBuilt = false, bunkPlane = null, bunkLau = [];
 function buildBunker() {                            // concrete bunker with open roof (so you can see inside), wire fence, rocket launchers, the SR-70 on display
   bunkBuilt = true; const B = g.BUNK, C = B && B.c; if (!C) return; const y0 = hAt(C.x, C.y), G = new THREE.Group(); G.position.set(C.x, y0, C.y); scene.add(G);
@@ -862,6 +884,7 @@ function updatePeople(a) {
   if (g.MFC && g.MFC.door) { if (!mfcSign) { const D = g.MFC.door, cv = document.createElement('canvas'); cv.width = 256; cv.height = 64; const c2 = cv.getContext('2d'); c2.fillStyle = '#d81e1e'; c2.fillRect(0, 0, 256, 64); c2.fillStyle = '#ffcf1a'; c2.font = 'bold 48px sans-serif'; c2.textAlign = 'center'; c2.fillText('MFC', 128, 50);
       mfcSign = new THREE.Mesh(box(4, 1, 0.2), new THREE.MeshBasicMaterial({map: new THREE.CanvasTexture(cv)})); mfcSign.position.set(D.x - D.ux * 0.9, hAt(D.x, D.y) + 3.4, D.y - D.uy * 0.9); mfcSign.rotation.y = -Math.atan2(D.uy, D.ux) + Math.PI / 2; scene.add(mfcSign); }
     for (const c of g.MFC.cooks) show(c, 1.75); }
+  if (!mbBuilt) buildMBase(); updateMBase(); if (g.MB) for (const q of g.MB.sold) show(q, 1.75);
   if (!bunkBuilt) buildBunker(); updateBunker(); if (g.BUNK) for (const q of g.BUNK.guards) show(q, 1.75);
   if (!bmBuilt) buildBlackMarket(); updateBlackMarket(); if (g.BM && g.BM.seller) show(g.BM.seller, 1.75);
   if (g.PB) { if (!pbBuilt) buildPaintball(); for (const p of g.pb.players) show(p, 1.7); updatePaintballs(); }

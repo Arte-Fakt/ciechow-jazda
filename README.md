@@ -232,6 +232,10 @@ Każdy push na gałąź `main` automatycznie publikuje katalog `game/` na GitHub
 - Co jakiś czas ktoś kupuje auto i odjeżdża, a na plac przyjeżdża nowy towar.
 - Nowe pojazdy: Wyścigówka i Motor.
 
+## 0.86 – baza wojskowa
+
+W losowym pustym miejscu daleko od wsi: ogrodzona baza z hangarami, koszarami i wieżą, 4 czołgi, 4 wojskowe auta, Apache, pas startowy z A-10, F-35 i F-16. 24 żołnierzy w zielonych mundurach (bardzo celni), 5 wyrzutni przeciwlotniczych z rakietami samonaprowadzającymi (5 trafień = zestrzelenie). Po 2 minutach z dala od bazy wszystko wraca.
+
 ## 0.85 – zdrowie i głód
 
 Paski zdrowia i głodu w HUD. Po utracie zdrowia odrodzenie na lotnisku. Głód spada z ruchem, przy zerze zabiera zdrowie; dania w MFC go uzupełniają.
