@@ -232,6 +232,10 @@ Każdy push na gałąź `main` automatycznie publikuje katalog `game/` na GitHub
 - Co jakiś czas ktoś kupuje auto i odjeżdża, a na plac przyjeżdża nowy towar.
 - Nowe pojazdy: Wyścigówka i Motor.
 
+## 0.68 – kamera za latającą Teslą
+
+W 3D kamera leci tuż za Teslą i nad nią, bez opóźnienia przy wznoszeniu.
+
 ## 0.67 – Tesla lata wysoko
 
 Trzymanie Spacji wznosi Teslę na wysokość samolotów, Q – w dół i lądowanie.

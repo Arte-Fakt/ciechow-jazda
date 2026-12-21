@@ -824,7 +824,9 @@ function render() {
   }
   if (!foot && g.K(g.player.car).plane && view !== 2) { const c = g.player.car, L = g.K(c).L, up = (c.alt || 0) * g.AIR.alt;
     px = a.x - dx * (dist0(view) + L * 1.2); pz = a.y - dy * (dist0(view) + L * 1.2); py += L * 0.35 + up; ly += up + L * 0.1; lx = a.x + dx * L; lz = a.y + dy * L; }
-  if (!foot && g.player.car.kind === 'roadsterAir') { const up = (g.player.car.alt || 0) * g.AIR.alt; py += up + up * 0.15; ly += up; if (view === 2) py += up * 0.8; }
+  const teslaAir = !foot && g.player.car.kind === 'roadsterAir';
+  if (teslaAir) { const up = (g.player.car.alt || 0) * g.AIR.alt;   // chase cam: just behind and above the flying Tesla, looking at it
+    if (view === 2) py += up * 1.8; else { const d = view === 1 ? 16 : 10; px = a.x - dx * d; pz = a.y - dy * d; py = up + (view === 1 ? 6 : 3.6); lx = a.x + dx * 5; lz = a.y + dy * 5; ly = up + 0.8; } }
   if (!foot && view === 2 && g.K(g.player.car).plane) py += 40 + (g.player.car.alt || 0) * 60;
   if (!foot && view !== 2 && !g.K(g.player.car).plane && g.K(g.player.car).L > 12) { const L = g.K(g.player.car).L;   // huge vehicles (Ratte): pull the camera back and up
     px = a.x - dx * (dist0(view) + L * 0.9); pz = a.y - dy * (dist0(view) + L * 0.9); py += L * 0.45; ly += L * 0.12; }
@@ -833,6 +835,7 @@ function render() {
   const k = first ? 1 : Math.min(1, dt * (view === 2 ? 6 : 7));
   camPos.lerp(tmpP.set(px, py, pz), k); camLook.lerp(new THREE.Vector3(lx, ly, lz), k);
   if (first) { camPos.set(px, py, pz); camLook.set(lx, ly, lz); }
+  if (teslaAir) { camPos.y = py; camLook.y = ly; }      // no vertical lag while climbing
   first = false;
   const sh = (g.cam.shake || 0) * 0.6;
   camera.position.set(camPos.x + (Math.random() - .5) * sh, camPos.y + (Math.random() - .5) * sh, camPos.z + (Math.random() - .5) * sh); camera.lookAt(camLook);
