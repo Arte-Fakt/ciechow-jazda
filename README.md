@@ -232,6 +232,10 @@ Każdy push na gałąź `main` automatycznie publikuje katalog `game/` na GitHub
 - Co jakiś czas ktoś kupuje auto i odjeżdża, a na plac przyjeżdża nowy towar.
 - Nowe pojazdy: Wyścigówka i Motor.
 
+## 0.83 – samoloty na płycie lotniska
+
+E przy samolocie wystawionym na sprzedaż otwiera sklep lotniska (wcześniej nic się nie działo).
+
 ## 0.82 – poprawka: podchodzenie do samolotów
 
 Samoloty z dużą rozpiętością skrzydeł odpychały pieszego z kilkunastu metrów. Teraz zderzenie liczy się po kadłubie.
