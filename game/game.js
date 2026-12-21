@@ -617,7 +617,7 @@ function step(dt) {
   for (let i = 0; i < cars.length; i++) for (let j = i + 1; j < cars.length; j++) carVsCar(cars[i], cars[j]);
   if (player.mode === 'car') { const c = player.car; c.reload = Math.max(0, (c.reload || 0) - dt);
     if (K(c).gun && keys.hand && c.reload <= 0 && !c.dead) fire(c);
-    c.reload2 = Math.max(0, (c.reload2 || 0) - dt); if (K(c).gun2 && shotKey && c.reload2 <= 0 && !c.dead) fireMG(c); }
+    c.reload2 = Math.max(0, (c.reload2 || 0) - dt); if ((K(c).gun2 || K(c).gun === 'mgj' || K(c).plane) && shotKey && c.reload2 <= 0 && !c.dead) fireMG(c); }
   stepShells(dt);
   for (const n of npcs) stepNpc(n, dt);
   stepLocals(dt); stepRiders(dt);
@@ -4128,7 +4128,7 @@ function mgDraw() {
   const s = mg.s || {W: c.clientWidth, H: c.clientHeight, time: 0, score: 0, msgs: []};
   if (!mg.s) { const d = MGAMES[mg.k]; const tmp = {...s, msg() {}, end() {}}; d.init(tmp); d.draw(tmp, g); return; }
   const ride3 = mg.k === 'sled' || mg.k === 'jump';
-  if (ride3 && !r3mod && !r3loading) { r3loading = true; import('./game3d.js?v=0.79').then(m => { r3mod = m; }).catch(() => {}); }
+  if (ride3 && !r3mod && !r3loading) { r3loading = true; import('./game3d.js?v=0.80').then(m => { r3mod = m; }).catch(() => {}); }
   s.r3 = ride3 && r3mod && r3mod.rideDraw ? r3mod.rideDraw(mg.k, s, c) : false; if (!s.r3 && r3mod && r3mod.rideHide) r3mod.rideHide();
   MGAMES[mg.k].draw(s, g);
   $('mgScore').textContent = s.score + (MGAMES[mg.k].unit || ''); $('mgTime').textContent = mg.k === 'jump' ? '' : mg.k === 'sled' ? s.time.toFixed(1).replace('.', ',') + ' s' : Math.max(0, Math.ceil(s.left)) + ' s';
@@ -5200,12 +5200,16 @@ document.addEventListener('pointerlockchange', () => { if (mouseLook()) { if (!l
 document.addEventListener('mousemove', e => { if (mouseLook() && player.mode === 'foot' && !(ped.down > 0)) ped.h += Math.max(-80, Math.min(80, e.movementX)) * 0.0055 * (SET.sens || 1); });
 cv.addEventListener('mousedown', e => {
   if (!running || isTouch) return;
+  if (!mouseLook() && e.button === 0 && player.mode === 'car' && !bigOn && !menuOpen) { shotKey = 1; e.preventDefault(); return; }
   if (!mouseLook()) { if (e.button === 0 && player.mode === 'foot' && !bigOn && !menuOpen && !gunShop.open && !dealer.open) { cv.requestPointerLock?.(); e.preventDefault(); } return; }
   e.preventDefault();
   if (e.button === 0) pressShot();
   else if (e.button === 2) toggleVehicle();
 });
-cv.addEventListener('mouseup', e => { if (mouseLook() && e.button === 0) shotKey = 0; });
+cv.addEventListener('mouseup', e => { if (e.button === 0) shotKey = 0; });
+// in a vehicle the left button fires the gun wherever the click lands (the 3D view sits over the map canvas)
+document.addEventListener('mousedown', e => { if (!running || isTouch || e.button !== 0 || e.target === cv || player.mode !== 'car' || bigOn || menuOpen) return; if (e.target.closest?.('button, a, input, select, .panel, #menu, #hud, [role=dialog]')) return; shotKey = 1; });
+document.addEventListener('mouseup', e => { if (e.button === 0 && player.mode === 'car') shotKey = 0; });
 cv.addEventListener('contextmenu', e => { if (running) e.preventDefault(); });
 function drawCrosshair() {           // thin aim line from the gun while armed on foot; it bends to what auto-aim picks
   if (player.mode !== 'foot' || ped.down > 0 || !document.body.classList.contains('armed')) return;
@@ -5247,7 +5251,7 @@ function toggle3D(force) {
   if (!on) { if (r3mod) r3mod.off(); document.body.classList.remove('r3'); return; }
   if (!P) return;
   hint('Ładuję 3D…', 2);
-  import('./game3d.js?v=0.79').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
+  import('./game3d.js?v=0.80').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
     .catch(e => { console.error(e); SET.r3d = false; saveSet(); updateBtn3D(); hint('Twoje urządzenie nie obsługuje 3D', 3); });
 }
 function updateBtn3D() { const b = $('btn3d'); if (b) b.textContent = SET.r3d ? '🧊 TRYB 3D: WŁ.' : '🧊 TRYB 3D (TEST): WYŁ.'; }
@@ -5416,7 +5420,7 @@ function renderAirShop() {
   hd.innerHTML = '<b style="color:#7fc8ff">LOTNISKO CIECHÓW</b><span></span><button class="sx" aria-label="Wyjdź">Wyjdź ✕</button>';
   hd.querySelector('span').textContent = 'Masz ' + fmt(prog.score) + ' pkt'; hd.querySelector('.sx').onclick = closeAirShop; el.append(hd);
   const row = html => { const r = document.createElement('div'); r.className = 'srow'; r.innerHTML = html; el.append(r); return r; };
-  row('<small>Samoloty z placu przed terminalem. Kupiony samolot stanie na początku pasa. Gaz – rozbieg i start, ↓ – zniżanie i lądowanie, ←/→ – skręt, Shift – dopalacz. Myśliwce strzelają rakietami lub z karabinów (Spacja), a wiele ma też drugi karabin (Ctrl / X / lewy przycisk myszy).</small>');
+  row('<small>Samoloty z placu przed terminalem. Kupiony samolot stanie na początku pasa. Gaz – rozbieg i start, ↓ – zniżanie i lądowanie, ←/→ – skręt, Shift – dopalacz. Myśliwce strzelają rakietami lub z karabinów (Spacja), a każdy samolot strzela z karabinu lewym przyciskiem myszy (albo Ctrl / X).</small>');
   for (const o of (prog.planes.includes('sr70') ? [...PLANES, {kind: 'sr70', price: 0, name: 'SR-70 Blackbird 🦌 (piernikowy)', mil: true}] : PLANES)) { const k = KINDS[o.kind], own = prog.planes.includes(o.kind), r = document.createElement('div'); r.className = 'srow';
     const l = document.createElement('div'); l.innerHTML = '<b></b><small></small>'; l.querySelector('b').textContent = o.name + (o.mil ? ' · wojskowy' : ' · cywilny');
     l.querySelector('small').textContent = k.desc + ' · do ' + Math.round(k.top * 3.6) + ' km/h' + (k.plane ? ' · start od ' + Math.round(k.plane.vTO * 3.6) + ' km/h' : ' · startuje w miejscu');
