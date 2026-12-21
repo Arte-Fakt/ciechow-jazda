@@ -5225,7 +5225,7 @@ function toggle3D(force) {
   if (!on) { if (r3mod) r3mod.off(); document.body.classList.remove('r3'); return; }
   if (!P) return;
   hint('Ładuję 3D…', 2);
-  import('./game3d.js?v=0.72').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
+  import('./game3d.js?v=0.73').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
     .catch(e => { console.error(e); SET.r3d = false; saveSet(); updateBtn3D(); hint('Twoje urządzenie nie obsługuje 3D', 3); });
 }
 function updateBtn3D() { const b = $('btn3d'); if (b) b.textContent = SET.r3d ? '🧊 TRYB 3D: WŁ.' : '🧊 TRYB 3D (TEST): WYŁ.'; }
@@ -5970,7 +5970,7 @@ function winterSetup() {                            // the slope and the jump st
       if (x < P.minX + 40 || x > P.maxX - 40 || y < P.minY + 30) continue; if (surfaceAt(x, y) === 'paved' || collideCircle(x, y, 22)) continue;
       const d = Math.hypot(x - Hh.x - dx, y - Hh.y); if (d < bd) { bd = d; best = {x, y}; } }
     return best || {x: Hh.x + dx, y: Hh.y}; };
-  const sk = place(-75), jp = place(75);
+  const sk = place(80), jp = place(165);
   SKI.hill = {x: sk.x, y: sk.y, R: 34}; JUMP.hill = {x: jp.x, y: jp.y};
   const boothAt = (h, r) => { const S = SLED.spot, dx = S.x - SLED.hill.x, dy = S.y - SLED.hill.y; let p = {x: h.x + dx, y: h.y + dy};
     if (collideCircle(p.x, p.y, 1)) for (let a = 0; a < 6.3; a += 0.4) { const q = {x: h.x + Math.cos(a) * r, y: h.y + Math.sin(a) * r}; if (!collideCircle(q.x, q.y, 1)) { p = q; break; } } return p; };
