@@ -232,6 +232,10 @@ Każdy push na gałąź `main` automatycznie publikuje katalog `game/` na GitHub
 - Co jakiś czas ktoś kupuje auto i odjeżdża, a na plac przyjeżdża nowy towar.
 - Nowe pojazdy: Wyścigówka i Motor.
 
+## 0.87 – atomówka niszczy wszystkie auta
+
+Fala uderzeniowa bomby atomowej z B-52 niszczy każde auto na mapie (nie tylko w promieniu 160 m). Ludzie jak wcześniej: dorośli się przewracają, dzieci uciekają.
+
 ## 0.86 – baza wojskowa
 
 W losowym pustym miejscu daleko od wsi: ogrodzona baza z hangarami, koszarami i wieżą, 4 czołgi, 4 wojskowe auta, Apache, pas startowy z A-10, F-35 i F-16. 24 żołnierzy w zielonych mundurach (bardzo celni), 5 wyrzutni przeciwlotniczych z rakietami samonaprowadzającymi (5 trafień = zestrzelenie). Po 2 minutach z dala od bazy wszystko wraca.

@@ -2939,7 +2939,7 @@ function nuke(x, y) {
   if (ac && sound) { const len = 4, n = ac.createBufferSource(), b = ac.createBuffer(1, ac.sampleRate * len, ac.sampleRate), d = b.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 1.5;
     const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 140; const gg = ac.createGain(); gg.gain.value = 1.2; n.buffer = b; n.connect(f); f.connect(gg); gg.connect(master); n.start(); }
-  banner('☢ WYBUCH ATOMOWY', 'Fala uderzeniowa przechodzi przez całą wieś!', 4, '#ff5a1a');
+  banner('☢ WYBUCH ATOMOWY', 'Fala uderzeniowa przechodzi przez całą wieś – niszczy budynki i wszystkie auta!', 4, '#ff5a1a');
 }
 function stepNuke(dt) {
   if (!nukeS.on) return; const N = nukeS; N.t += dt; N.r += dt * 450; N.flash = Math.max(0, N.flash - dt * 0.45);
@@ -2947,7 +2947,7 @@ function stepNuke(dt) {
   const knock = p => { if (p.gone || p.down > 0) return; const d = Math.hypot(p.x - N.x, p.y - N.y); if (d > N.r || d < N.r - 30) return;
     if (p.kid) { p.panic = 3; return; } p.down = 4.5; const u = Math.atan2(p.y - N.y, p.x - N.x); p.vx = Math.cos(u) * 6; p.vy = Math.sin(u) * 6; };
   for (const p of npcs) knock(p); for (const p of locals) knock(p); for (const p of drunks) knock(p);
-  for (const c of cars) { if (c.nuked === N.t0 || (K(c).fly && c.alt > 0.3)) continue; const d = Math.hypot(c.x - N.x, c.y - N.y); if (d < Math.min(N.r, 160)) { c.nuked = N.t0; damage(c, 400 * (1 - d / 160)); } }
+  for (const c of cars) { if (c.nuked === N.t0 || (K(c).fly && c.alt > 0.3)) continue; const d = Math.hypot(c.x - N.x, c.y - N.y); if (d < N.r) { c.nuked = N.t0; damage(c, 1e6); } }
   if (Math.hypot(actor().x - N.x, actor().y - N.y) < N.r) cam.shake = Math.max(cam.shake, 0.6);
   if (!N.list.length && N.r > 2500) N.on = false;
 }
@@ -4130,7 +4130,7 @@ function mgDraw() {
   const s = mg.s || {W: c.clientWidth, H: c.clientHeight, time: 0, score: 0, msgs: []};
   if (!mg.s) { const d = MGAMES[mg.k]; const tmp = {...s, msg() {}, end() {}}; d.init(tmp); d.draw(tmp, g); return; }
   const ride3 = mg.k === 'sled' || mg.k === 'jump';
-  if (ride3 && !r3mod && !r3loading) { r3loading = true; import('./game3d.js?v=0.86').then(m => { r3mod = m; }).catch(() => {}); }
+  if (ride3 && !r3mod && !r3loading) { r3loading = true; import('./game3d.js?v=0.87').then(m => { r3mod = m; }).catch(() => {}); }
   s.r3 = ride3 && r3mod && r3mod.rideDraw ? r3mod.rideDraw(mg.k, s, c) : false; if (!s.r3 && r3mod && r3mod.rideHide) r3mod.rideHide();
   MGAMES[mg.k].draw(s, g);
   $('mgScore').textContent = s.score + (MGAMES[mg.k].unit || ''); $('mgTime').textContent = mg.k === 'jump' ? '' : mg.k === 'sled' ? s.time.toFixed(1).replace('.', ',') + ' s' : Math.max(0, Math.ceil(s.left)) + ' s';
@@ -5253,7 +5253,7 @@ function toggle3D(force) {
   if (!on) { if (r3mod) r3mod.off(); document.body.classList.remove('r3'); return; }
   if (!P) return;
   hint('Ładuję 3D…', 2);
-  import('./game3d.js?v=0.86').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
+  import('./game3d.js?v=0.87').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
     .catch(e => { console.error(e); SET.r3d = false; saveSet(); updateBtn3D(); hint('Twoje urządzenie nie obsługuje 3D', 3); });
 }
 function updateBtn3D() { const b = $('btn3d'); if (b) b.textContent = SET.r3d ? '🧊 TRYB 3D: WŁ.' : '🧊 TRYB 3D (TEST): WYŁ.'; }
