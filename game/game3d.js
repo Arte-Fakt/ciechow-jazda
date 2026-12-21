@@ -910,3 +910,123 @@ function render() {
   updateForest(a); updateCars(a, dk); updatePeople(a); updateMisc(a);
   R.render(scene, camera);
 }
+
+// ---------------------------------------------------------------- winter rides in full 3D: sled / ski run and the ski jump (own renderer over the mini-game screen)
+let RR = null, RS = null, RC = null, rideCvs = null, rideFor = null, RO = {};
+export function rideHide() { if (rideCvs) rideCvs.style.display = 'none'; }
+function rideMat(c, o = {}) { return new THREE.MeshStandardMaterial({color: c, roughness: 0.8, ...o}); }
+function riderMesh(d) {                              // the player on a sled / skis / snowboard
+  const grp = new THREE.Group(), body = new THREE.Group(); grp.add(body);
+  let p; try { p = personMesh(g.ped); } catch (e) { p = new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 1, 4, 8), rideMat('#e0322a')); p.position.y = 0.9; }
+  p.rotation.y = Math.PI / 2; body.add(p);           // person faces +x; turn to face -z (downhill)
+  const col = d.col || '#e33';
+  if (d.type === 'narty') { for (const sx of [-0.18, 0.18]) { const ski = new THREE.Mesh(box(0.1, 0.05, 1.9), rideMat(col, {roughness: 0.3})); ski.position.set(sx, 0.03, -0.1); grp.add(ski); } }
+  else if (d.type === 'snowboard') { const b = new THREE.Mesh(box(0.32, 0.05, 1.6), rideMat(col, {roughness: 0.3})); b.position.y = 0.03; grp.add(b); body.rotation.y = 1.2; }
+  else if (d.jumper) { for (const sx of [-0.13, 0.13]) { const ski = new THREE.Mesh(box(0.11, 0.04, 2.6), rideMat('#ffcf1a', {roughness: 0.3})); ski.position.set(sx, 0.02, -0.3); grp.add(ski); } }
+  else { const L = d.id === 'jablko' ? 0 : 1.6;
+    if (!L) { const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.55, 0.12, 20), rideMat(col, {roughness: 0.4})); disc.position.y = 0.08; grp.add(disc); }
+    else { const deck = new THREE.Mesh(box(0.7, 0.14, L), rideMat(col, {roughness: 0.45, metalness: d.th ? 0.5 : 0})); deck.position.y = 0.3; grp.add(deck);
+      for (const sx of [-0.33, 0.33]) { const run = new THREE.Mesh(box(0.06, 0.06, L + 0.3), rideMat('#333', {metalness: 0.7, roughness: 0.3})); run.position.set(sx, 0.06, -0.1); grp.add(run);
+        for (const z of [-0.5, 0.5]) { const leg = new THREE.Mesh(box(0.05, 0.25, 0.05), rideMat('#333')); leg.position.set(sx, 0.18, z); grp.add(leg); } }
+      if (d.th) { const eng = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.6, 12), rideMat('#555', {metalness: 0.8, roughness: 0.3})); eng.rotation.x = Math.PI / 2; eng.position.set(0, 0.45, L / 2 + 0.1); grp.add(eng);
+        const fl = new THREE.Mesh(new THREE.ConeGeometry(0.2, 1.2, 10), new THREE.MeshBasicMaterial({color: 0xffa030, transparent: true, opacity: 0.85})); fl.rotation.x = -Math.PI / 2; fl.position.set(0, 0.45, L / 2 + 1); grp.add(fl); grp.userData.flame = fl; } }
+    body.position.y = L ? 0.2 : 0.05; p.scale.set(1, 0.75, 1); }
+  if (d.th && !grp.userData.flame) { const fl = new THREE.Mesh(new THREE.ConeGeometry(0.15, 1, 10), new THREE.MeshBasicMaterial({color: 0xffa030, transparent: true, opacity: 0.85})); fl.rotation.x = -Math.PI / 2; fl.position.set(0, 1.0, 0.9); grp.add(fl); grp.userData.flame = fl; }
+  grp.userData.body = body; return grp;
+}
+function rideBase(fogNear, fogFar) {
+  RS = new THREE.Scene(); RS.background = new THREE.Color('#cfe4f6'); RS.fog = new THREE.Fog('#dce9f4', fogNear, fogFar);
+  RS.add(new THREE.HemisphereLight('#ffffff', '#b8c8d8', 1.6)); const sl = new THREE.DirectionalLight('#fff6e0', 1.6); sl.position.set(60, 120, 40); RS.add(sl);
+  RC = new THREE.PerspectiveCamera(62, 1, 0.3, 9000); RO = {};
+}
+function inst(geo, m, list) { const im = new THREE.InstancedMesh(geo, m, Math.max(1, list.length)); const M = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3();
+  list.forEach((t, i) => { sc.set(t.s || 1, t.s || 1, t.s || 1); M.compose(new THREE.Vector3(t.x, t.y, t.z), q, sc); im.setMatrixAt(i, M); }); im.count = list.length; return im; }
+function buildSlope(s) {
+  rideBase(60, 420);
+  const a = Math.atan2(s.ALT, s.LEN), G = new THREE.Group(); G.rotation.x = -a; RS.add(G); RO.G = G;
+  const len = s.LEN + 400, snow = rideMat('#f6f9fc'), lane = rideMat('#ffffff', {roughness: 0.55, emissive: '#c8d4e0', emissiveIntensity: 0.55});
+  const gnd = new THREE.Mesh(new THREE.PlaneGeometry(260, len), rideMat('#e9f0f7', {emissive: '#b8c4d0', emissiveIntensity: 0.45})); gnd.rotation.x = -Math.PI / 2; gnd.position.set(0, -0.02, -len / 2 + 150); G.add(gnd);
+  const ln = new THREE.Mesh(new THREE.PlaneGeometry(s.HALF * 2, len), lane); ln.rotation.x = -Math.PI / 2; ln.position.set(0, 0, -len / 2 + 150); G.add(ln);
+  const marks = []; for (let y = 0; y < s.LEN + 60; y += 6) for (const sx of [-1, 1]) marks.push({x: sx * s.HALF, y: 0.5, z: -y});
+  G.add(inst(box(0.12, 1, 0.12), rideMat('#e33'), marks));
+  const trees = [...s.trees.map(t => ({x: t.x, y: 0, z: -t.y, s: 1.4 + ((t.y * 7) % 1) * 0.8})), ...s.obs.filter(o => o.k === 'tree').map(o => ({x: o.x, y: 0, z: -o.y, s: 1.1}))];
+  const cone = new THREE.ConeGeometry(1.6, 4.5, 7); cone.translate(0, 3.2, 0); const top = new THREE.ConeGeometry(1.0, 1.4, 7); top.translate(0, 4.6, 0); const tr = box(0.35, 1.2, 0.35); tr.translate(0, 0.6, 0);
+  G.add(inst(cone, rideMat('#2f5a35'), trees), inst(top, rideMat('#ffffff'), trees), inst(tr, rideMat('#5a3a22'), trees));
+  const rk = new THREE.DodecahedronGeometry(0.9, 0); rk.scale(1, 0.6, 1); G.add(inst(rk, rideMat('#6a6e74'), s.obs.filter(o => o.k === 'rock').map(o => ({x: o.x, y: 0.3, z: -o.y}))));
+  RO.gates = [];
+  for (const o of s.obs) {
+    if (o.k === 'gate') { const gg = new THREE.Group(), m = rideMat(s.ski ? (RO.gates.length % 2 ? '#2a6fd6' : '#e33') : '#2a7');
+      for (const sx of [-o.r, o.r]) { const pl = new THREE.Mesh(box(0.12, 1.8, 0.12), m); pl.position.set(sx, 0.9, 0); gg.add(pl); }
+      const ban = new THREE.Mesh(box(o.r * 2, 0.35, 0.04), m); ban.position.y = 1.7; gg.add(ban); gg.position.set(o.x, 0, -o.y); G.add(gg); RO.gates.push([o, ban]); }
+    else if (o.k === 'ramp') { const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(-3.2, 0); sh.lineTo(0, 1.1); sh.closePath();
+      const rg = new THREE.ExtrudeGeometry(sh, {depth: o.r * 2, bevelEnabled: false}); rg.translate(0, 0, -o.r); const rm = new THREE.Mesh(rg, rideMat('#b8d4ee')); rm.rotation.y = Math.PI / 2; rm.position.set(o.x, 0, -o.y + 1.6); G.add(rm);
+      const st = new THREE.Mesh(box(o.r * 2, 0.08, 0.15), rideMat('#ffcf1a')); st.position.set(o.x, 1.12, -o.y - 1.6 + 1.6); G.add(st); } }
+  const fin = new THREE.Group(); for (const sx of [-s.HALF, s.HALF]) { const pl = new THREE.Mesh(box(0.4, 5, 0.4), rideMat('#333')); pl.position.set(sx, 2.5, 0); fin.add(pl); }
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 64; const cx = cv.getContext('2d'); cx.fillStyle = '#c03a2a'; cx.fillRect(0, 0, 512, 64); cx.fillStyle = '#fff'; cx.font = 'bold 44px sans-serif'; cx.textAlign = 'center'; cx.fillText('META', 256, 48);
+  const ban = new THREE.Mesh(box(s.HALF * 2, 1.6, 0.1), new THREE.MeshBasicMaterial({map: new THREE.CanvasTexture(cv)})); ban.position.y = 4.4; fin.add(ban); fin.position.z = -s.LEN; G.add(fin);
+  const mtn = new THREE.Mesh(new THREE.ConeGeometry(1800, 2600, 12), rideMat('#dfe8f0')); mtn.position.set(-2500, 0, -1500); RS.add(mtn);   // distant peaks
+  const mtn2 = mtn.clone(); mtn2.position.set(2600, -300, -2200); RS.add(mtn2);
+  RO.rider = riderMesh(s.d); G.add(RO.rider); RO.cam = new THREE.Vector3(); RO.look = new THREE.Vector3(); RO.first = true;
+}
+function updateSlope(s) {
+  const G = RO.G, r = RO.rider, lift = s.air > 0 ? Math.sin(Math.min(1, s.air) * Math.PI) * 1.6 + 0.3 : 0;
+  r.position.set(s.x, lift, -s.pos); r.rotation.set(0, (s.hurt > 0 ? s.hurt * 8 : 0) - s.vx * 0.025, -s.vx * 0.03);
+  if (r.userData.flame) { r.userData.flame.visible = !!s.thr; r.userData.flame.scale.set(1, 0.7 + Math.random() * 0.6, 1); }
+  for (const [o, ban] of RO.gates) if (o.hit) ban.material = RO.hitMat ??= rideMat('#9ad');
+  G.updateMatrixWorld(true);
+  const cp = G.localToWorld(new THREE.Vector3(s.x * 0.6, 3.2 + Math.min(3, s.v / 25), -s.pos + 8.5)), lp = G.localToWorld(new THREE.Vector3(s.x, 0.6, -s.pos - 14));
+  if (RO.first) { RO.cam.copy(cp); RO.look.copy(lp); RO.first = false; } else { RO.cam.lerp(cp, 0.25); RO.look.lerp(lp, 0.3); }
+  RC.position.copy(RO.cam); RC.lookAt(RO.look);
+}
+const JX = x => x < 0 ? 0 : x < 40 ? -3 - x * 0.35 * (x / 40) : x < 190 ? -3 - 14 - (x - 40) * 0.62 : -3 - 14 - 93 - (x - 190) * 0.62 * Math.max(0, 1 - (x - 190) / 60);   // same profile as JH.land
+function buildJump(s) {
+  rideBase(400, 7000);
+  const inA = 0.6, H = 2000, inL = H / Math.sin(inA), snow = rideMat('#f6f9fc'), grey = rideMat('#8a9aaa'), red = rideMat('#c03a2a');
+  const gnd = new THREE.Mesh(new THREE.PlaneGeometry(9000, 12000), rideMat('#e6eef6')); gnd.rotation.x = -Math.PI / 2; gnd.position.set(0, -125, 1000); RS.add(gnd);
+  // landing hill: the profile x -> three -z, height = JX(x); 40 m wide
+  const pts = []; for (let x = -6; x <= 320; x += 4) pts.push([x, JX(x)]);
+  const shp = new THREE.Shape(); shp.moveTo(-6, -125); for (const [x, y] of pts) shp.lineTo(x, y); shp.lineTo(320, -125); shp.closePath();
+  const hg = new THREE.ExtrudeGeometry(shp, {depth: 44, bevelEnabled: false}); hg.translate(0, 0, -22); const hill = new THREE.Mesh(hg, snow); hill.rotation.y = Math.PI / 2; RS.add(hill);   // local x -> world -z
+  for (const m of [50, 80, 110, 130, 150]) for (const sx of [-20, 20]) { const mk = new THREE.Mesh(box(0.5, 2.2, 0.5), rideMat(m === 110 ? '#e33' : '#2a6fd6')); mk.position.set(sx, JX(m) + 1.1, -m); RS.add(mk); }
+  const kl = new THREE.Mesh(box(40, 0.06, 0.6), rideMat('#e33')); kl.position.set(0, JX(110) + 0.05, -110); kl.rotation.x = Math.atan(0.62); RS.add(kl);
+  // in-run: from the lip (0,0) back and up to the 2000 m tower
+  const dir = new THREE.Vector3(0, Math.sin(inA), Math.cos(inA)), mid = dir.clone().multiplyScalar(inL / 2);
+  const ramp = new THREE.Mesh(box(5, 1.2, inL), grey); ramp.position.copy(mid).add(new THREE.Vector3(0, -0.7, 0)); ramp.rotation.x = -inA; RS.add(ramp);
+  const track = new THREE.Mesh(box(2.4, 0.2, inL), snow); track.position.copy(mid); track.rotation.x = -inA; RS.add(track);
+  for (const sx of [-2.5, 2.5]) { const rail = new THREE.Mesh(box(0.15, 0.15, inL), red); rail.position.copy(mid).add(new THREE.Vector3(sx, 1, 0)); rail.rotation.x = -inA; RS.add(rail); }
+  const legs = []; for (let t = 60; t < inL; t += 90) { const p = dir.clone().multiplyScalar(t); const hgt = p.y + 125; legs.push({x: 0, y: p.y - hgt / 2, z: p.z, h: hgt}); }
+  for (const l of legs) { const m = new THREE.Mesh(box(3, l.h, 3), grey); m.position.set(l.x, l.y, l.z); RS.add(m); }
+  const topP = dir.clone().multiplyScalar(inL); const tw = new THREE.Mesh(box(16, 40, 16), red); tw.position.copy(topP).add(new THREE.Vector3(0, 12, 6)); RS.add(tw);
+  const lip = new THREE.Mesh(box(5, 1.5, 3), grey); lip.position.set(0, -0.9, 1.4); RS.add(lip);
+  for (let i = 0; i < 50; i++) { const t = new THREE.Mesh(new THREE.ConeGeometry(3, 10, 7), rideMat('#2f5a35')); const sd = i % 2 ? 1 : -1; t.position.set(sd * (40 + (i * 37) % 120), -120, -((i * 53) % 360) + 30); RS.add(t); }
+  const crowd = []; for (let i = 0; i < 160; i++) crowd.push({x: (i % 2 ? 1 : -1) * (24 + (i % 5)), y: JX(200 + (i % 40) * 2) + 0.9, z: -(200 + (i % 40) * 2)});
+  RS.add(inst(box(0.6, 1.7, 0.5), rideMat('#c33'), crowd.filter((_, i) => i % 3 === 0)), inst(box(0.6, 1.7, 0.5), rideMat('#36c'), crowd.filter((_, i) => i % 3 === 1)), inst(box(0.6, 1.7, 0.5), rideMat('#fc3'), crowd.filter((_, i) => i % 3 === 2)));
+  RO.rider = riderMesh({jumper: true}); RS.add(RO.rider); RO.cam = new THREE.Vector3(); RO.look = new THREE.Vector3(); RO.first = true; RO.inA = inA; RO.topP = topP;
+}
+function updateJump(s) {
+  const r = RO.rider, inA = RO.inA, b = r.userData.body;
+  let wx, wy, pitch = 0;
+  if (s.ph === 'inrun' || s.intro > 0) { const left = 120 - (s.d || 0); wx = -left * Math.cos(inA); wy = left * Math.sin(inA); pitch = inA; b.rotation.set(-0.9, 0, 0); b.position.set(0, -0.2, 0.2); }
+  else if (s.ph === 'fly') { wx = s.x; wy = s.y; pitch = -Math.atan2(s.vy, s.vx) * 0.6 + s.pose * 0.6; b.rotation.set(-1.25 - s.pose * 0.3, 0, 0); b.position.set(0, 0.2, 0.3); }
+  else { wx = s.x; wy = JX(s.x); pitch = 0.5; b.rotation.set(s.fell ? 1.4 : -0.2, 0, 0); b.position.set(0, 0, 0); }
+  r.position.set(0, wy + 0.05, -wx); r.rotation.set(pitch, 0, s.fell && s.ph === 'land' ? 1.3 : 0, 'XYZ');
+  let cp, lp;
+  if (s.intro > 0) { cp = new THREE.Vector3(1900, 900, -700); lp = new THREE.Vector3(0, 700, 900); RO.first = true; }
+  else if (s.ph === 'inrun') { const si = Math.sin(inA), co = Math.cos(inA); cp = new THREE.Vector3(1.2, wy + 9 * si + 2.6, -wx + 9 * co); lp = new THREE.Vector3(0, wy - 20 * si + 0.5, -wx - 20 * co); }
+  else if (s.ph === 'fly') { cp = new THREE.Vector3(9, wy + 4, -wx + 9); lp = new THREE.Vector3(0, wy - 3, -wx - 10); }
+  else { cp = new THREE.Vector3(14, wy + 5, -wx + 6); lp = new THREE.Vector3(0, wy, -wx - 4); }
+  if (RO.first) { RO.cam.copy(cp); RO.look.copy(lp); RO.first = s.intro > 0; } else { RO.cam.lerp(cp, 0.2); RO.look.lerp(lp, 0.3); }
+  RC.position.copy(RO.cam); RC.lookAt(RO.look);
+}
+export function rideDraw(k, s, under) {
+  try {
+    if (!rideCvs) { rideCvs = document.createElement('canvas'); rideCvs.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block'; under.parentElement.insertBefore(rideCvs, under);
+      RR = new THREE.WebGLRenderer({canvas: rideCvs, antialias: true}); RR.setPixelRatio(Math.min(devicePixelRatio, 1.5)); }
+    rideCvs.style.display = '';
+    const w = under.clientWidth, h = under.clientHeight; if (RR.domElement.width !== Math.floor(w * RR.getPixelRatio())) RR.setSize(w, h, false);
+    if (rideFor !== s) { rideFor = s; if (k === 'sled') buildSlope(s); else buildJump(s); }
+    RC.aspect = w / h; RC.updateProjectionMatrix();
+    if (k === 'sled') updateSlope(s); else updateJump(s);
+    RR.render(RS, RC); return true;
+  } catch (e) { console.error(e); return false; }
+}

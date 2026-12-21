@@ -232,6 +232,10 @@ Każdy push na gałąź `main` automatycznie publikuje katalog `game/` na GitHub
 - Co jakiś czas ktoś kupuje auto i odjeżdża, a na plac przyjeżdża nowy towar.
 - Nowe pojazdy: Wyścigówka i Motor.
 
+## 0.75 – zjazdy i skoki w pełnym 3D
+
+Zjazd na sankach, nartach i snowboardzie oraz skok narciarski są renderowane w 3D (three.js): stok z choinkami, bramkami i skoczniami, skocznia z wieżą 2000 m, rozbiegiem, zeskokiem i kibicami. Kamera jedzie za zawodnikiem.
+
 ## 0.74 – stok i skocznia w 3D
 
 Stok leży między górką a skocznią. Skocznia w 3D: wieża startowa, rozbieg na podporach z barierkami, wyprofilowany zeskok z znacznikami.

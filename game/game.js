@@ -4098,7 +4098,7 @@ function finishMG() {
   [523, 659, 784].forEach((f, i) => beep(pts > 0 ? f : 300 - i * 60, 0.18, 'triangle', 0.06, i * 0.1));
   mgPanel(`<h3 style="color:${col}">${head}</h3><p>Wynik: <b>${s.score}${d.unit || ''}</b>${rec ? ' · <b>nowy rekord!</b>' : ''}</p><p class="pay">${pts >= 0 ? '+' + fmt(pts) : '−' + fmt(-pts + MG_FEE)} pkt ${pts >= 0 ? '' : '(z wpisowym)'}</p><p><small>Progi: ${t1} / ${t2} / ${t3}${d.unit || ''}. Następna gra tutaj za ${Math.round(MG_COOL / 60 * 10) / 10} min.</small></p>`, [['Wróć do gry', closeMG]]);
 }
-function closeMG() { mg.on = false; mg.s = null; $('mg').hidden = true; $('mgPanel').hidden = true; }
+function closeMG() { if (r3mod && r3mod.rideHide) r3mod.rideHide(); mg.on = false; mg.s = null; $('mg').hidden = true; $('mgPanel').hidden = true; }
 const mgInp = {px: 0, py: 0, ptr: false, fire: false, hold: false};
 function mgResize() { const c = $('mgc'), r = c.getBoundingClientRect(); c.width = r.width * DPR; c.height = r.height * DPR; if (mg.s) { mg.s.W = r.width; mg.s.H = r.height; } }
 function stepMG(dt) {
@@ -4113,6 +4113,9 @@ function mgDraw() {
   const c = $('mgc'), g = c.getContext('2d'); g.setTransform(DPR, 0, 0, DPR, 0, 0);
   const s = mg.s || {W: c.clientWidth, H: c.clientHeight, time: 0, score: 0, msgs: []};
   if (!mg.s) { const d = MGAMES[mg.k]; const tmp = {...s, msg() {}, end() {}}; d.init(tmp); d.draw(tmp, g); return; }
+  const ride3 = mg.k === 'sled' || mg.k === 'jump';
+  if (ride3 && !r3mod && !r3loading) { r3loading = true; import('./game3d.js?v=0.75').then(m => { r3mod = m; }).catch(() => {}); }
+  s.r3 = ride3 && r3mod && r3mod.rideDraw ? r3mod.rideDraw(mg.k, s, c) : false; if (!s.r3 && r3mod && r3mod.rideHide) r3mod.rideHide();
   MGAMES[mg.k].draw(s, g);
   $('mgScore').textContent = s.score + (MGAMES[mg.k].unit || ''); $('mgTime').textContent = mg.k === 'jump' ? '' : mg.k === 'sled' ? s.time.toFixed(1).replace('.', ',') + ' s' : Math.max(0, Math.ceil(s.left)) + ' s';
   g.textAlign = 'center'; g.font = `${Math.min(s.W, s.H) / 18}px "Russo One", sans-serif`;
@@ -5219,13 +5222,13 @@ $('bSnd').addEventListener('click', toggleSound);
 $('bRes').addEventListener('click', () => { cam.px = cam.py = 0; respawn(); });
 function start() { $('start').classList.add('hide'); if (SET.r3d) toggle3D(true); running = true; if (!ac) startAudio(); else ac.resume?.(); hint(player.mode === 'foot' ? (isTouch ? 'WSIĄDŹ – wsiadasz do auta obok' : 'E – wsiądź do auta obok') : (isTouch ? 'WYSIĄDŹ – wyjście z auta' : 'E – wysiądź z auta'), 3); }
 $('go').addEventListener('click', start);
-let r3mod = null;
+let r3mod = null, r3loading = false;
 function toggle3D(force) {
   const on = force ?? !(G3 && G3.on); SET.r3d = on; saveSet(); updateBtn3D();
   if (!on) { if (r3mod) r3mod.off(); document.body.classList.remove('r3'); return; }
   if (!P) return;
   hint('Ładuję 3D…', 2);
-  import('./game3d.js?v=0.74').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
+  import('./game3d.js?v=0.75').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
     .catch(e => { console.error(e); SET.r3d = false; saveSet(); updateBtn3D(); hint('Twoje urządzenie nie obsługuje 3D', 3); });
 }
 function updateBtn3D() { const b = $('btn3d'); if (b) b.textContent = SET.r3d ? '🧊 TRYB 3D: WŁ.' : '🧊 TRYB 3D (TEST): WYŁ.'; }
@@ -5906,7 +5909,7 @@ MGAMES.sled = {name: 'Górka saneczkowa', at: '-', col: '#bfe8ff', dur: 1e9, tie
     if (s.pos >= s.LEN) { s.v *= Math.exp(-dt * 2); if (s.v < 3) s.end(); return; }
     const gA = 9.81 * (s.sin - s.st.mu * s.cos);
     const thr = inp.dy < 0 && s.st.th ? s.st.th : 0, brake = inp.dy > 0 ? 9 : 0, drag = (gA + s.st.th) / (s.st.v * s.st.v);
-    s.v += (gA + thr - brake - drag * s.v * s.v * (thr ? 1 : (gA + 0) / (gA + s.st.th))) * dt; s.v = Math.max(1, s.v);
+    s.thr = !!thr; s.v += (gA + thr - brake - drag * s.v * s.v * (thr ? 1 : (gA + 0) / (gA + s.st.th))) * dt; s.v = Math.max(1, s.v);
     if (s.hurt > 0) s.hurt -= dt;
     s.vx += (inp.dx * 26 - s.vx * 3) * dt; s.x += s.vx * dt * (s.air > 0 ? 0.4 : 1);
     if (Math.abs(s.x) > s.HALF - 0.6) { s.x = Math.sign(s.x) * (s.HALF - 0.6); s.vx = 0; s.v *= Math.exp(-dt * 1.5); }
@@ -5920,6 +5923,7 @@ MGAMES.sled = {name: 'Górka saneczkowa', at: '-', col: '#bfe8ff', dur: 1e9, tie
   },
   draw(s, g) {
     const {W, H} = s, u = Math.min(W / (s.HALF * 2 + 14), H / 40), cx = W / 2 - s.x * u * 0.25, sy = H * 0.72, Y = y => sy - (y - s.pos) * u;
+    if (s.r3) g.clearRect(0, 0, W, H); else {
     g.fillStyle = '#eef4fa'; g.fillRect(0, 0, W, H);
     g.fillStyle = '#ffffff'; g.fillRect(cx - s.HALF * u, 0, s.HALF * 2 * u, H);
     g.strokeStyle = 'rgba(150,180,210,.5)'; g.lineWidth = 2; for (let y = Math.floor(s.pos / 10) * 10 - 20; y < s.pos + 60; y += 10) { const py = Y(y); g.beginPath(); g.moveTo(cx - s.HALF * u, py); g.lineTo(cx - s.HALF * u + 10, py); g.moveTo(cx + s.HALF * u, py); g.lineTo(cx + s.HALF * u - 10, py); g.stroke(); }
@@ -5942,12 +5946,13 @@ MGAMES.sled = {name: 'Górka saneczkowa', at: '-', col: '#bfe8ff', dur: 1e9, tie
     g.fillStyle = '#3a6fb0'; g.beginPath(); g.arc(0, u * 0.2, u * 0.5, 0, 7); g.fill(); g.fillStyle = '#e0322a'; g.beginPath(); g.arc(0, -u * 0.2, u * 0.32, 0, 7); g.fill();
     if (d.th && keys.up) { g.fillStyle = `rgba(255,${150 + Math.random() * 90 | 0},40,.9)`; g.beginPath(); g.moveTo(-u * 0.4, u * 1.4); g.lineTo(u * 0.4, u * 1.4); g.lineTo(0, u * (2.2 + Math.random() * 1.2)); g.fill(); }
     g.restore();
+    }
     const alt = Math.max(0, s.ALT * (1 - s.pos / s.LEN));                // HUD: altitude bar and speed
     g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(12, H * 0.15, 16, H * 0.6); g.fillStyle = '#5fd3ff'; g.fillRect(12, H * 0.15 + H * 0.6 * (1 - alt / s.ALT), 16, H * 0.6 * alt / s.ALT);
     g.fillStyle = '#123'; g.font = `bold ${Math.max(14, u * 0.9)}px Barlow, sans-serif`; g.textAlign = 'left';
     g.fillText(Math.round(alt) + ' m wysokości · ' + Math.round(s.pos) + ' / ' + s.LEN + ' m', 36, H * 0.15 + 12);
     g.font = `${Math.max(22, u * 1.8)}px "Russo One", sans-serif`; g.textAlign = 'right'; g.fillText(Math.round(s.v * 3.6) + ' km/h', W - 14, H - 20);
-    g.font = `${Math.max(12, u * 0.7)}px Barlow, sans-serif`; g.fillText('← → skręt · ↓ hamulec' + (d.th ? ' · ↑ napęd' : ''), W - 14, H - 20 - Math.max(26, u * 2));
+    g.font = `${Math.max(12, u * 0.7)}px Barlow, sans-serif`; g.fillText('← → skręt · ↓ hamulec' + (s.d.th ? ' · ↑ napęd' : ''), W - 14, H - 20 - Math.max(26, u * 2));
   }};
 
 // ---------------------------------------------------------------- ski & snowboard slope (5000 m high, 3 km run) and the giant ski jump (2000 m tower)
@@ -6065,7 +6070,9 @@ MGAMES.jump = {name: 'Skocznia', at: '-', col: '#bfe8ff', dur: 1e9, tiers: [0, 0
     s.x += s.vx * dt * 0.6; s.vx *= Math.exp(-dt * 2); s.y = JH.land(s.x); if ((s.endT -= dt) <= 0) s.end();
   },
   draw(s, g) {
-    const {W, H} = s; g.fillStyle = '#cfe4f6'; g.fillRect(0, 0, W, H);
+    const {W, H} = s;
+    if (s.r3) { g.clearRect(0, 0, W, H); if (s.intro > 0) { g.fillStyle = '#123'; g.font = `bold ${Math.max(16, H / 26)}px Barlow, sans-serif`; g.textAlign = 'center'; g.fillText('Wieża startowa: 2000 m wysokości', W / 2, H * 0.16); return; } }
+    else { g.fillStyle = '#cfe4f6'; g.fillRect(0, 0, W, H);
     if (s.intro > 0 || !s.ph) {                      // wide shot of the whole structure: 2000 m tower, short landing hill
       const u = H * 0.85 / 2000, bx = W * 0.62, by = H * 0.92;
       g.fillStyle = '#eef4fa'; g.fillRect(0, by, W, H - by);
@@ -6087,7 +6094,7 @@ MGAMES.jump = {name: 'Skocznia', at: '-', col: '#bfe8ff', dur: 1e9, tiers: [0, 0
     g.strokeStyle = '#ffcf1a'; g.lineWidth = 3; g.beginPath(); g.moveTo(-18, 0); g.lineTo(18, 0); g.stroke();
     if (s.fell && s.ph === 'land') g.rotate(1.2);
     g.fillStyle = '#e0322a'; g.beginPath(); g.ellipse(2, s.ph === 'fly' ? -6 : -11, s.ph === 'fly' ? 13 : 5, s.ph === 'fly' ? 4 : 10, s.ph === 'fly' ? -0.2 : 0.3, 0, 7); g.fill();
-    g.fillStyle = '#f1c27d'; g.beginPath(); g.arc(s.ph === 'fly' ? 15 : 6, s.ph === 'fly' ? -9 : -23, 4.5, 0, 7); g.fill(); g.restore();
+    g.fillStyle = '#f1c27d'; g.beginPath(); g.arc(s.ph === 'fly' ? 15 : 6, s.ph === 'fly' ? -9 : -23, 4.5, 0, 7); g.fill(); g.restore(); }
     if (s.ph === 'fly') { const bw = 160, bx = W / 2 - bw / 2, by = H - 46; g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(bx, by, bw, 14); g.fillStyle = '#5fd38a'; g.fillRect(bx + bw / 2 - bw * 0.2, by, bw * 0.4, 14);
       g.fillStyle = '#fff'; g.fillRect(bx + bw / 2 + s.pose * bw / 2 - 2, by - 3, 4, 20); g.font = '12px Barlow'; g.textAlign = 'center'; g.fillText('sylwetka ↑/↓', W / 2, by - 6); }
     g.fillStyle = '#123'; g.font = `${Math.max(20, H / 22)}px "Russo One", sans-serif`; g.textAlign = 'right';
