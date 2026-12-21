@@ -544,6 +544,12 @@ function carMesh(c) {
     const roofY = Math.max(...P.body.map(p => p[1])); const lb = add(box(0.3, 0.13, Wd * 0.72), new THREE.MeshBasicMaterial({color: '#3d7bff'}), -0.05, roofY + 0.1, 0); grp.userData.bar = lb;
   }
   if (kind === 'bus') add(box(0.06, 0.4, Wd * 0.7), smat('#111', {emissive: '#ffb020', emissiveIntensity: 0.5}), fx + 0.03, 2.75, 0);   // destination sign
+  if (kind === 'roadster') {                       // wheel flames for flying
+    const fl = new THREE.Group(), fm = new THREE.MeshBasicMaterial({color: 0xffa030, transparent: true, opacity: 0.85}), fc = new THREE.MeshBasicMaterial({color: 0xfff0a0, transparent: true, opacity: 0.9});
+    for (const w of P.wb) for (const sz of [-1, 1]) { const o = new THREE.Mesh(new THREE.ConeGeometry(0.32, 1.6, 10), fm); o.rotation.x = Math.PI; o.position.set(w * L, -0.5, sz * (Wd / 2 - 0.15)); fl.add(o);
+      const i = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.9, 8), fc); i.rotation.x = Math.PI; i.position.set(w * L, -0.2, sz * (Wd / 2 - 0.15)); fl.add(i); }
+    const pl = new THREE.PointLight(0xff8020, 0, 14); pl.position.set(0, -0.5, 0); fl.add(pl); fl.userData.light = pl;
+    fl.visible = false; grp.add(fl); grp.userData.wflames = fl; }
   const tw = ['bus', 'truck', 'monster'].includes(kind) ? 0.36 : 0.24;
   for (const w of P.wb) for (const sz of [-1, 1]) { const wl = wheel(r, tw); wl.position.set(w * L, r, sz * (Wd / 2 - tw / 2 + 0.03)); grp.add(wl); grp.userData.wheels.push([wl, r]); }
   return grp;
@@ -562,6 +568,7 @@ function updateCars(a, k) {
     m.userData.body.color.set(c.dead ? '#2a2622' : c.cop ? '#f4f4f4' : g.CAR_COLORS[(c.color | 0) % g.CAR_COLORS.length][0]);
     if (m.userData.wheels.length) { const sp = (c.vx * fx + c.vy * fy) * (g.dt3 || 0.016); for (const [w, r] of m.userData.wheels) w.rotation.z -= sp / r; }
     if (m.userData.rotor) m.userData.rotor.rotation.y += 0.9;
+    if (m.userData.wflames) { const on = c.kind === 'roadsterAir' && !c.dead, fl = m.userData.wflames; fl.visible = on; if (on) { fl.scale.set(1, 0.7 + Math.random() * 0.6, 1); fl.userData.light.intensity = 2 + Math.random(); } }
     if (m.userData.gear) { m.userData.gear.visible = !(c.alt > 0.15); m.userData.flame.visible = !c.dead && ((c.thr > 0.6 && c === g.player.car) || (g.boost && g.boost.on && c === g.player.car)); m.userData.flame.scale.setScalar(0.8 + Math.random() * 0.4); }
     if (m.userData.bar) { const on = (c.police && g.wanted >= 1) || (c.block && !c.dead), f = Math.floor(performance.now() / 160) % 2; m.userData.bar.material.color.set(on ? (f ? '#3d7bff' : '#ff2a2a') : '#33405a'); }
     if (m.userData.tailM) m.userData.tailM.emissiveIntensity = c.braking ? 1.6 : k > 0.3 ? 0.7 : 0.15;

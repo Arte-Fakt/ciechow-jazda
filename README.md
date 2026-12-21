@@ -232,6 +232,10 @@ Każdy push na gałąź `main` automatycznie publikuje katalog `game/` na GitHub
 - Co jakiś czas ktoś kupuje auto i odjeżdża, a na plac przyjeżdża nowy towar.
 - Nowe pojazdy: Wyścigówka i Motor.
 
+## 0.69 – płomienie z kół Tesli
+
+W locie z kół Tesli Roadster buchają płomienie (2D i 3D).
+
 ## 0.68 – kamera za latającą Teslą
 
 W 3D kamera leci tuż za Teslą i nad nią, bez opóźnienia przy wznoszeniu.

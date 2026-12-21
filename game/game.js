@@ -4147,7 +4147,11 @@ function drawHeli(c) {
   const a = c.alt || 0, sh = a * 5;
   if (c.kind === 'roadsterAir') { const k = K(c), sh = a * 14; ctx.save(); ctx.translate(c.x + 0.6 + sh, c.y + 0.7 + sh * 1.2); ctx.rotate(c.h); ctx.fillStyle = `rgba(0,0,0,${0.35 - a * 0.15})`; ctx.beginPath(); ctx.roundRect(-k.L / 2, -k.W / 2, k.L, k.W, 0.6); ctx.fill(); ctx.restore();
     ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.h); const sc = 1 + a * 0.5; ctx.scale(sc, sc); if (c.sprite) ctx.drawImage(c.sprite, -k.L / 2, -k.W / 2, k.L, k.W);
-    ctx.fillStyle = `rgba(120,200,255,${0.5 + Math.random() * 0.3})`; for (const y of [-0.6, 0.6]) { ctx.beginPath(); ctx.ellipse(-k.L / 2 - 0.4, y, 0.6, 0.18, 0, 0, 7); ctx.fill(); } ctx.restore(); return; }
+    for (const [wx, wy] of [[-1.2, -0.95], [-1.2, 0.95], [1.25, -0.95], [1.25, 0.95]]) {   // flames shooting out of the wheels
+      const f = 0.8 + Math.random() * 0.5, gr = ctx.createRadialGradient(wx, wy, 0, wx, wy, 0.75 * f);
+      gr.addColorStop(0, 'rgba(255,255,210,.95)'); gr.addColorStop(0.35, 'rgba(255,190,40,.85)'); gr.addColorStop(0.75, 'rgba(255,80,10,.5)'); gr.addColorStop(1, 'rgba(255,40,0,0)');
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(wx, wy, 0.75 * f, 0, 7); ctx.fill(); }
+    ctx.restore(); return; }
   ctx.save(); ctx.translate(c.x + 0.6 + sh, c.y + 0.7 + sh * 1.2); ctx.rotate(c.h); ctx.fillStyle = `rgba(0,0,0,${0.35 - a * 0.12})`;
   ctx.beginPath(); ctx.ellipse(0.6, 0, 2.6, 1.15, 0, 0, 7); ctx.fill(); ctx.fillRect(-4.6, -0.25, 4, 0.5); ctx.beginPath(); ctx.arc(0.6, 0, 5.2, 0, 7); ctx.fillStyle = `rgba(0,0,0,${0.08})`; ctx.fill(); ctx.restore();
   ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.h); const s = (1 + a * 0.12) * K(c).L / 9.6; ctx.scale(s, s);
@@ -5198,7 +5202,7 @@ function toggle3D(force) {
   if (!on) { if (r3mod) r3mod.off(); document.body.classList.remove('r3'); return; }
   if (!P) return;
   hint('Ładuję 3D…', 2);
-  import('./game3d.js?v=0.68').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
+  import('./game3d.js?v=0.69').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
     .catch(e => { console.error(e); SET.r3d = false; saveSet(); updateBtn3D(); hint('Twoje urządzenie nie obsługuje 3D', 3); });
 }
 function updateBtn3D() { const b = $('btn3d'); if (b) b.textContent = SET.r3d ? '🧊 TRYB 3D: WŁ.' : '🧊 TRYB 3D (TEST): WYŁ.'; }
