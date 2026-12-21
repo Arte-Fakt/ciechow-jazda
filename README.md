@@ -232,6 +232,10 @@ Każdy push na gałąź `main` automatycznie publikuje katalog `game/` na GitHub
 - Co jakiś czas ktoś kupuje auto i odjeżdża, a na plac przyjeżdża nowy towar.
 - Nowe pojazdy: Wyścigówka i Motor.
 
+## 0.90 – szybsza postać
+
+Chód +50% (1,9 → 2,85 m/s), bieg +20% (5,2 → 6,24 m/s).
+
 ## 0.89 – lepsze modele 3D (etap 2)
 
 Drzewa we wsi: bujne korony z kilku brył, ciemniejsze od spodu; w lesie piętrowe świerki. Ludzie: zaokrąglone ciało, ręce i nogi, szyja, oczy, buty. Drzewa i pnie rzucają cienie.

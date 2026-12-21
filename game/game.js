@@ -588,12 +588,12 @@ function stepPed(dt) {
     let J = joy;
     if (G3 && G3.on) { const yw = G3.yaw, f = -joy.y, r = joy.x; J = {x: f * Math.cos(yw) - r * Math.sin(yw), y: f * Math.sin(yw) + r * Math.cos(yw)}; }   // stick follows the 3D camera
     const m = Math.min(1, Math.hypot(J.x, J.y)); run = m > 0.85; turn = 0; fwd = m > 0.1 ? 1 : 0;
-    const sp = (run ? 5.2 : 1.9) * slow * (m > 0.1 ? Math.max(0.5, m) : 0);
+    const sp = (run ? 6.24 : 2.85) * slow * (m > 0.1 ? Math.max(0.5, m) : 0);
     if (m > 0.1) ped.h += angDiff(Math.atan2(J.y, J.x), ped.h) * Math.min(1, dt * 14);
     ped.vx += (J.x / (m || 1) * sp - ped.vx) * k; ped.vy += (J.y / (m || 1) * sp - ped.vy) * k;
   } else {
     ped.h += turn * (run ? 3.2 : 3.8) * dt;
-    const sp = (fwd > 0 ? (run ? 5.2 : 1.9) : 1.3) * slow * Math.abs(fwd), dir = fwd >= 0 ? 1 : -1;
+    const sp = (fwd > 0 ? (run ? 6.24 : 2.85) : 1.95) * slow * Math.abs(fwd), dir = fwd >= 0 ? 1 : -1;
     ped.vx += (Math.cos(ped.h) * sp * dir - ped.vx) * k; ped.vy += (Math.sin(ped.h) * sp * dir - ped.vy) * k;
   }
   ped.x += ped.vx * dt; ped.y += ped.vy * dt;
@@ -4133,7 +4133,7 @@ function mgDraw() {
   const s = mg.s || {W: c.clientWidth, H: c.clientHeight, time: 0, score: 0, msgs: []};
   if (!mg.s) { const d = MGAMES[mg.k]; const tmp = {...s, msg() {}, end() {}}; d.init(tmp); d.draw(tmp, g); return; }
   const ride3 = mg.k === 'sled' || mg.k === 'jump';
-  if (ride3 && !r3mod && !r3loading) { r3loading = true; import('./game3d.js?v=0.89').then(m => { r3mod = m; }).catch(() => {}); }
+  if (ride3 && !r3mod && !r3loading) { r3loading = true; import('./game3d.js?v=0.90').then(m => { r3mod = m; }).catch(() => {}); }
   s.r3 = ride3 && r3mod && r3mod.rideDraw ? r3mod.rideDraw(mg.k, s, c) : false; if (!s.r3 && r3mod && r3mod.rideHide) r3mod.rideHide();
   MGAMES[mg.k].draw(s, g);
   $('mgScore').textContent = s.score + (MGAMES[mg.k].unit || ''); $('mgTime').textContent = mg.k === 'jump' ? '' : mg.k === 'sled' ? s.time.toFixed(1).replace('.', ',') + ' s' : Math.max(0, Math.ceil(s.left)) + ' s';
@@ -5270,7 +5270,7 @@ function toggle3D(force) {
   if (!on) { if (r3mod) r3mod.off(); document.body.classList.remove('r3'); return; }
   if (!P) return;
   hint('Ładuję 3D…', 2);
-  import('./game3d.js?v=0.89').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
+  import('./game3d.js?v=0.90').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
     .catch(e => { console.error(e); SET.r3d = false; saveSet(); updateBtn3D(); hint('Twoje urządzenie nie obsługuje 3D', 3); });
 }
 function updateBtn3D() { const b = $('btn3d'); if (b) b.textContent = SET.r3d ? '🧊 TRYB 3D: WŁ.' : '🧊 TRYB 3D (TEST): WYŁ.'; }
