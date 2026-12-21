@@ -4120,7 +4120,7 @@ function mgDraw() {
   const s = mg.s || {W: c.clientWidth, H: c.clientHeight, time: 0, score: 0, msgs: []};
   if (!mg.s) { const d = MGAMES[mg.k]; const tmp = {...s, msg() {}, end() {}}; d.init(tmp); d.draw(tmp, g); return; }
   const ride3 = mg.k === 'sled' || mg.k === 'jump';
-  if (ride3 && !r3mod && !r3loading) { r3loading = true; import('./game3d.js?v=0.77').then(m => { r3mod = m; }).catch(() => {}); }
+  if (ride3 && !r3mod && !r3loading) { r3loading = true; import('./game3d.js?v=0.78').then(m => { r3mod = m; }).catch(() => {}); }
   s.r3 = ride3 && r3mod && r3mod.rideDraw ? r3mod.rideDraw(mg.k, s, c) : false; if (!s.r3 && r3mod && r3mod.rideHide) r3mod.rideHide();
   MGAMES[mg.k].draw(s, g);
   $('mgScore').textContent = s.score + (MGAMES[mg.k].unit || ''); $('mgTime').textContent = mg.k === 'jump' ? '' : mg.k === 'sled' ? s.time.toFixed(1).replace('.', ',') + ' s' : Math.max(0, Math.ceil(s.left)) + ' s';
@@ -5239,7 +5239,7 @@ function toggle3D(force) {
   if (!on) { if (r3mod) r3mod.off(); document.body.classList.remove('r3'); return; }
   if (!P) return;
   hint('Ładuję 3D…', 2);
-  import('./game3d.js?v=0.77').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
+  import('./game3d.js?v=0.78').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
     .catch(e => { console.error(e); SET.r3d = false; saveSet(); updateBtn3D(); hint('Twoje urządzenie nie obsługuje 3D', 3); });
 }
 function updateBtn3D() { const b = $('btn3d'); if (b) b.textContent = SET.r3d ? '🧊 TRYB 3D: WŁ.' : '🧊 TRYB 3D (TEST): WYŁ.'; }
@@ -6134,7 +6134,7 @@ function bunkSetup() {
   for (const q of posts) if (Math.hypot(q.x - C.x, q.y - C.y) < 55) q.gone = q.broken = true;
   BUNK.vault = {x: C.x, y: C.y - BH + 3.5};
   BUNK.plane = {x: C.x + 4, y: C.y - 1, h: 0, kind: 'sr70', alt: 0, vx: 0, vy: 0, color: 0};
-  BUNK.lau = [[-36, -26], [36, -26], [0, 40]].map(([dx, dy]) => ({x: C.x + dx, y: C.y + dy, cd: 3 + Math.random() * 2, hp: 3, dead: false}));
+  BUNK.lau = [];                                   // no rocket launchers (removed on request)
   labels.push({x: C.x, y: C.y - BH - 6, text: 'Bunkier ☠', k: 'bunk', color: '#ff5a4a'});
   for (const [dx, dy, k] of [[-17, 6, 'milj'], [-11, 6, 'milj'], [-18, -6, 'tank']]) { const c = makeCar(C.x + dx, C.y + dy, -Math.PI / 2, 3, k); c.bunker = true; cars.push(c); }
   bunkGuards();
@@ -6153,7 +6153,7 @@ function stepBunker(dt) {
   const C = BUNK.c; if (!C) return; const a = actor(), d = Math.hypot(a.x - C.x, a.y - C.y);
   if (d > 300) { if (BUNK.alert || BUNK.guards.some(g => g.ko)) { if ((BUNK.reset += dt) > 120) { BUNK.reset = 0; BUNK.alert = false; bunkGuards(); } } return; }
   BUNK.reset = 0;
-  if (!BUNK.alert && d < 75) { BUNK.alert = true; banner('BUNKIER!', 'Strażnicy otwierają ogień, a wyrzutnie celują w ciebie. W środku: pojazdy, skarbiec z kodami i limitowany SR-70.', 4, '#ff5a4a'); beep(300, 0.3, 'square', 0.05); }
+  if (!BUNK.alert && d < 75) { BUNK.alert = true; banner('BUNKIER!', 'Strażnicy otwierają ogień. W środku: pojazdy, skarbiec z kodami i limitowany SR-70.', 4, '#ff5a4a'); beep(300, 0.3, 'square', 0.05); }
   const inCar = player.mode === 'car', air = inCar && K(player.car).fly && player.car.alt > 0.3;
   for (const g of BUNK.guards) {
     if (g.ko) continue; g.walk = 0;

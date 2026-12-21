@@ -232,6 +232,10 @@ Każdy push na gałąź `main` automatycznie publikuje katalog `game/` na GitHub
 - Co jakiś czas ktoś kupuje auto i odjeżdża, a na plac przyjeżdża nowy towar.
 - Nowe pojazdy: Wyścigówka i Motor.
 
+## 0.78 – bunkier bez wyrzutni
+
+Usunięte wyrzutnie rakiet przy bunkrze; zostali strażnicy z pistoletami.
+
 ## 0.77 – MFC
 
 Lokal MFC między ulicami Dębową, Malinową i Jagodową: menu (spaghetti cuponesa, box mix, frytki z serem, zestaw szefa) z efektami w grze, trzech kucharzy do poznania (przed wejściem i w środku), szyld w 2D i 3D. Budynek jest niezniszczalny.
