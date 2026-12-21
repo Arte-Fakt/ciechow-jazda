@@ -733,6 +733,24 @@ function buildSledHill() {                          // a snowy mound with a lift
   const a = new THREE.Vector3(S.x, ys + 6, S.y), b = new THREE.Vector3(H.x, y0 + 27, H.y), cab = new THREE.BufferGeometry().setFromPoints([a, b]);
   scene.add(new THREE.Line(cab, new THREE.LineBasicMaterial({color: '#222'})));
 }
+function buildWinter() {                           // the ski slope (big snowy hill with a chair lift) and the ski jump (tower, in-run, landing hill)
+  const snow = mat('#f4f8fc'), red = mat('#c03a2a'), grey = mat('#8a9aaa'), dark = mat('#333'), blue = mat('#2a6fd6');
+  const booth = (S, m) => { if (!S) return; const ys = hAt(S.x, S.y), b = new THREE.Mesh(box(3.2, 2.6, 2.2), m); b.position.set(S.x, ys + 1.3, S.y); scene.add(b); const r = new THREE.Mesh(box(3.6, 0.25, 2.6), snow); r.position.set(S.x, ys + 2.7, S.y); scene.add(r); };
+  const K = g.SKI && g.SKI.hill; if (K) { const y0 = hAt(K.x, K.y);
+    const hill = new THREE.Mesh(new THREE.ConeGeometry(K.R, 38, 40, 1, true), snow); hill.position.set(K.x, y0 + 19 - 0.5, K.y); scene.add(hill);
+    for (let i = 0; i < 6; i++) { const a = i * 1.05, t = new THREE.Mesh(new THREE.ConeGeometry(1.2, 4, 6), mat('#2f5a35')); t.position.set(K.x + Math.cos(a) * K.R * 0.75, y0 + 9, K.y + Math.sin(a) * K.R * 0.75); scene.add(t); }
+    const S = g.SKI.spot, ys = hAt(S.x, S.y); for (let k = 0; k <= 4; k++) { const f = k / 4, p = new THREE.Mesh(box(0.35, 7, 0.35), dark); p.position.set(S.x + (K.x - S.x) * f, ys + (y0 + 38 - ys) * f + 3.5 - (k === 4 ? 3 : 0), S.y + (K.y - S.y) * f); scene.add(p); }
+    scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(S.x, ys + 7, S.y), new THREE.Vector3(K.x, y0 + 42, K.y)]), new THREE.LineBasicMaterial({color: '#222'})));
+    booth(S, red); }
+  const J = g.JUMP && g.JUMP.hill; if (J) { const y0 = hAt(J.x, J.y), G = new THREE.Group(); G.position.set(J.x, y0, J.y); scene.add(G);
+    const tw = new THREE.Mesh(box(6, 60, 6), grey); tw.position.set(0, 30, -28); G.add(tw); const top = new THREE.Mesh(box(8, 4, 8), red); top.position.set(0, 62, -28); G.add(top);
+    const inL = Math.hypot(30, 54), inr = new THREE.Mesh(box(4, 1, inL), snow); inr.position.set(0, 60 - 27 + 2, -28 + 15); inr.rotation.x = Math.atan2(54, 30) * -1 + Math.PI / 2 * 0; inr.lookAt(G.position.x * 0, 8, 2); G.add(inr);
+    inr.position.set(0, 35, -13); inr.rotation.set(Math.atan2(54, 30), 0, 0);
+    const legs = new THREE.Mesh(box(3, 30, 3), grey); legs.position.set(0, 15, -8); G.add(legs);
+    const lh = new THREE.Shape(); lh.moveTo(0, 6); lh.lineTo(34, -0.2); lh.lineTo(0, -0.2); lh.closePath();
+    const lg = new THREE.ExtrudeGeometry(lh, {depth: 24, bevelEnabled: false}); lg.translate(0, 0, -12); const land = new THREE.Mesh(lg, snow); land.rotation.y = -Math.PI / 2; land.position.set(0, 0, 0); G.add(land);
+    booth(g.JUMP.spot, blue); }
+}
 function buildBlackMarket() {                       // camo tent, crates, barrels, campfire, a jeep wreck and a seller
   bmBuilt = true; const S = g.BM && g.BM.spot; if (!S) return; const y0 = hAt(S.x, S.y), G = new THREE.Group(); G.position.set(S.x, y0, S.y); scene.add(G);
   const put = (geo, m, x, y, z, ry = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.y = ry; o.castShadow = true; G.add(o); return o; };
@@ -801,7 +819,7 @@ function updatePeople(a) {
   else { const c = g.player.car, cm = carMeshes.get(c); if (cm && cm.userData.riderOn) { Object.assign(proxy, g.ped, {x: c.x, y: c.y, h: c.h, vx: 0, vy: 0, down: 0}); show(proxy, 1.8, RIDE[c.kind] || RIDE.bike); const pm = people.get(proxy); if (pm && c.z) pm.position.y += c.z; } }
   for (const c of g.kartRace ? g.kartRace.npcs : []) if (!c.dead) show(c.kartNpc.drv, 1.7, RIDE.kart);
   for (const m of g.monsters || []) if (!m.dead && m.x !== undefined) show(m, 2.2);
-  if (!sledBuilt) buildSledHill();
+  if (!sledBuilt) { buildSledHill(); buildWinter(); }
   if (!bmBuilt) buildBlackMarket(); updateBlackMarket(); if (g.BM && g.BM.seller) show(g.BM.seller, 1.75);
   if (g.PB) { if (!pbBuilt) buildPaintball(); for (const p of g.pb.players) show(p, 1.7); updatePaintballs(); }
   for (const [p, m] of people) if (!seen.has(p)) { scene.remove(m); people.delete(p); }

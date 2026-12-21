@@ -613,7 +613,7 @@ function step(dt) {
   for (const n of npcs) stepNpc(n, dt);
   stepLocals(dt); stepRiders(dt);
   if (player.mode === 'foot') stepPed(dt);
-  if (running) { stepMissions(dt); stepPolice(dt); stepShop(); stepPickups(dt); stepDayNight(dt); stepBonus(dt); stepHaunt(dt); stepGunShop(); stepDealer(dt); stepFishing(dt); stepBurning(dt); stepKarting(dt); stepPaintball(dt); stepNuke(dt); stepWear(); stepSledWorld(); stepArmyAir(dt); stepXmasGift(dt); stepBM(); stepBoost(dt); stepAirport(dt); stepHomes(dt); stepCall(dt); stepMGWorld(); }
+  if (running) { stepMissions(dt); stepPolice(dt); stepShop(); stepPickups(dt); stepDayNight(dt); stepBonus(dt); stepHaunt(dt); stepGunShop(); stepDealer(dt); stepFishing(dt); stepBurning(dt); stepKarting(dt); stepPaintball(dt); stepNuke(dt); stepWear(); stepSledWorld(); stepWinterWorld(); stepArmyAir(dt); stepXmasGift(dt); stepBM(); stepBoost(dt); stepAirport(dt); stepHomes(dt); stepCall(dt); stepMGWorld(); }
   stepArms(dt); stepEwa(dt);
   if (running) { stepLife(dt); stepStats(dt); stepPackages(); stepRamps(dt); stepBlocks(dt); stepVillagers(dt); stepPin(); }
 }
@@ -1279,6 +1279,8 @@ function doorSpot(c) {
 function toggleVehicle() {
   if (!running) return;
   if (player.mode === 'foot' && nearAirShop()) { airShop.open ? closeAirShop() : openAirShop(); return; }
+  if (player.mode === 'foot' && nearSki()) { SKI.open ? closeSki() : openSki(); return; }
+  if (player.mode === 'foot' && nearJump()) { openJump(); return; }
   if (player.mode === 'foot' && nearSled()) { SLED.open ? closeSled() : openSled(); return; }
   if (player.mode === 'foot' && nearWear()) { wear.open ? closeWear() : openWear(); return; }
   if (player.mode === 'foot' && nearBM()) { BM.open ? closeBM() : openBM(); return; }
@@ -4081,6 +4083,7 @@ function startMG() {
 }
 function finishMG() {
   if (mg.k === 'sled') return sledFinish();
+  if (mg.k === 'jump') return jumpFinish();
   const d = MGAMES[mg.k], s = mg.s, [t1, t2, t3] = d.tiers; mg.phase = 'end';
   prog.mgT = prog.mgT || {}; prog.mgT[mg.k] = Date.now() / 1000; prog.mgBest = prog.mgBest || {};
   const rec = prog.mgBest[mg.k] == null || s.score > prog.mgBest[mg.k]; if (rec) prog.mgBest[mg.k] = s.score;
@@ -4111,7 +4114,7 @@ function mgDraw() {
   const s = mg.s || {W: c.clientWidth, H: c.clientHeight, time: 0, score: 0, msgs: []};
   if (!mg.s) { const d = MGAMES[mg.k]; const tmp = {...s, msg() {}, end() {}}; d.init(tmp); d.draw(tmp, g); return; }
   MGAMES[mg.k].draw(s, g);
-  $('mgScore').textContent = s.score + (MGAMES[mg.k].unit || ''); $('mgTime').textContent = mg.k === 'sled' ? s.time.toFixed(1).replace('.', ',') + ' s' : Math.max(0, Math.ceil(s.left)) + ' s';
+  $('mgScore').textContent = s.score + (MGAMES[mg.k].unit || ''); $('mgTime').textContent = mg.k === 'jump' ? '' : mg.k === 'sled' ? s.time.toFixed(1).replace('.', ',') + ' s' : Math.max(0, Math.ceil(s.left)) + ' s';
   g.textAlign = 'center'; g.font = `${Math.min(s.W, s.H) / 18}px "Russo One", sans-serif`;
   const my = MGAMES[mg.k].msgY || 0.3; s.msgs.forEach((m, i) => { g.globalAlpha = Math.min(1, m.life * 2); g.fillStyle = m.c; g.strokeStyle = '#000'; g.lineWidth = 4; g.strokeText(m.t, s.W / 2, s.H * my + i * 40 - (1.2 - m.life) * 30); g.fillText(m.t, s.W / 2, s.H * my + i * 40 - (1.2 - m.life) * 30); });
   g.globalAlpha = 1;
@@ -4913,7 +4916,7 @@ function draw2D() {
   ctx.fillStyle = 'rgba(0,0,0,.32)';
   if (GROUND !== 2) for (const c of vc) { const k = K(c); if (k.fly) continue; ctx.save(); ctx.translate(c.x + 0.55 + (c.z || 0) * 0.8, c.y + 0.7 + (c.z || 0) * 1.1); ctx.rotate(c.h); ctx.beginPath(); ctx.roundRect(-k.L / 2, -k.W / 2, k.L, k.W, 0.5); ctx.fill(); ctx.restore(); }
   const vb = buildings.filter(b => vis(b.bb));
-  drawDecals(vis); drawDealerGround(vis); drawLakeGround(vis); drawKartGround(vis); drawBikeParkGround(vis); drawAirGround(vis); drawPBGround(vis); drawCredits(vis); drawWearSpots(visP); drawBMGround(vis); drawSledGround(vis); if (BM.seller && !GROUND && visP(BM.seller.x, BM.seller.y)) drawPerson(BM.seller, 1.75);
+  drawDecals(vis); drawDealerGround(vis); drawLakeGround(vis); drawKartGround(vis); drawBikeParkGround(vis); drawAirGround(vis); drawPBGround(vis); drawCredits(vis); drawWearSpots(visP); drawBMGround(vis); drawSledGround(vis); drawWinterGround(vis); if (BM.seller && !GROUND && visP(BM.seller.x, BM.seller.y)) drawPerson(BM.seller, 1.75);
   ctx.fillStyle = 'rgba(0,0,0,.3)'; for (const b of vb) if (!b.destroyed) ctx.fill(b.shadow);
   ctx.fillStyle = 'rgba(0,0,0,.24)';                                             // tree shadows
   for (const p of vp) if (p.tree) { ctx.beginPath(); ctx.arc(p.x + p.R * 0.45, p.y + p.R * 0.55, p.R * 0.95, 0, 7); ctx.fill(); }
@@ -5030,6 +5033,8 @@ function updateHud(dt) {
   else if (running && player.mode === 'foot' && ped.down <= 0 && nearHut() && !fishShop.open) h = (isTouch ? 'Dotknij AKCJA' : 'E') + ' – przystań wędkarska';
   else if (running && player.mode === 'foot' && ped.down <= 0 && nearAirShop() && !airShop.open) h = (isTouch ? 'Dotknij WEJDŹ' : 'E') + ' – salon samolotów';
   else if (running && player.mode === 'foot' && ped.down <= 0 && nearBM() && !BM.open) h = (isTouch ? 'Dotknij WEJDŹ' : 'E') + ' – czarny rynek';
+  else if (running && player.mode === 'foot' && ped.down <= 0 && nearSki() && !SKI.open) h = (isTouch ? 'Dotknij WEJDŹ' : 'E') + ' – stok narciarski (narty, snowboardy)';
+  else if (running && player.mode === 'foot' && ped.down <= 0 && nearJump()) h = (isTouch ? 'Dotknij WEJDŹ' : 'E') + ' – skocznia narciarska';
   else if (running && player.mode === 'foot' && ped.down <= 0 && nearSled() && !SLED.open) h = (isTouch ? 'Dotknij WEJDŹ' : 'E') + ' – górka saneczkowa (wypożycz / kup sanki)';
   else if (running && player.mode === 'foot' && ped.down <= 0 && nearWear() && !wear.open) h = (isTouch ? 'Dotknij WEJDŹ' : 'E') + ' – przebieralnia (stroje, kolory, buty)';
   else if (running && player.mode === 'foot' && nearSpin() && !fishing.st) h = prog.spin ? (isTouch ? 'Dotknij AKCJA' : 'E') + ' – rzuć przynętę (spinning)' : 'Stanowisko spinningowe – wędkę weź w przystani';
@@ -5127,6 +5132,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Escape' && wear.open) closeWear();
   if (e.code === 'Escape' && BM.open) closeBM();
   if (e.code === 'Escape' && SLED.open) closeSled();
+  if (e.code === 'Escape' && SKI.open) closeSki();
   if ((e.code === 'ControlLeft' || e.code === 'ControlRight' || e.code === 'KeyX') && running) { pressShot(); e.preventDefault(); }
   if (e.code === 'KeyQ') cycleArm();
   if (e.code === 'KeyL') toggleHolster();
@@ -5219,7 +5225,7 @@ function toggle3D(force) {
   if (!on) { if (r3mod) r3mod.off(); document.body.classList.remove('r3'); return; }
   if (!P) return;
   hint('Ładuję 3D…', 2);
-  import('./game3d.js?v=0.71').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
+  import('./game3d.js?v=0.72').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
     .catch(e => { console.error(e); SET.r3d = false; saveSet(); updateBtn3D(); hint('Twoje urządzenie nie obsługuje 3D', 3); });
 }
 function updateBtn3D() { const b = $('btn3d'); if (b) b.textContent = SET.r3d ? '🧊 TRYB 3D: WŁ.' : '🧊 TRYB 3D (TEST): WYŁ.'; }
@@ -5245,7 +5251,7 @@ function boot(saved) {
     const p = startPoint();
     cars.push(makeCar(p.x, p.y, p.h, 0));
     placeParkedCars(10, p.x, p.y);
-    placeProps(); placeFurniture(); clearPostsUnderCars(); placePickups(); setupLocals(); setupHaunt(); setupGunShop(); setupDealer(); setupKarting(); setupAirport(); setupPaintball(); wearSpots(); applyLook(); bmSetup(); sledSetup(); setupStreetLabels();
+    placeProps(); placeFurniture(); clearPostsUnderCars(); placePickups(); setupLocals(); setupHaunt(); setupGunShop(); setupDealer(); setupKarting(); setupAirport(); setupPaintball(); wearSpots(); applyLook(); bmSetup(); sledSetup(); winterSetup(); setupStreetLabels();
     player.car = player.last = cars[0];
     if (prog.myCar) { const m = prog.myCar, c0 = cars[0]; if (KINDS[m.kind] && !KINDS[m.kind].bonus) c0.kind = m.kind; c0.color = m.color | 0; c0.tune = {...(m.tune || {})}; refreshSprite(c0); }
     if (prog.pos && !(saved?.v === 3)) { const q = prog.pos; [cars[0].x, cars[0].y, cars[0].h] = q.car; [ped.x, ped.y, ped.h] = q.ped; player.mode = q.mode === 'foot' ? 'foot' : 'car'; }
@@ -5867,9 +5873,9 @@ function renderSled() {
       btn('Kup · ' + fmt(d.buy), () => { if (!spend(d.buy)) return; sp.own[d.id] = {r: 0, a: 0, e: 0}; saveProgress(); banner('KUPIONE!', d.name + ' – twoje na zawsze.', 2.5, d.col); renderSled(); }, prog.score < d.buy); }
     r.append(bb); el.append(r); }
 }
-function sledRide(d, rent) {
+function sledRide(d, rent, cfg) {
   if (rent && !spend(d.rent)) return;
-  closeSled(); SLED.cur = {d, rent};
+  closeSled(); closeSki(); SLED.cur = {d, rent, cfg: cfg || {len: 2000, alt: 2000}};
   unlockMouse(); for (const q in keys) keys[q] = 0;
   mg.on = true; mg.k = 'sled'; const el = $('mg'); el.hidden = false; el.style.setProperty('--mgc', d.col); $('mgTitle').textContent = 'Zjazd: ' + d.name;
   mgResize(); const cv2 = $('mgc');
@@ -5879,25 +5885,26 @@ function sledRide(d, rent) {
 }
 function sledFinish() {
   const s = mg.s, c = SLED.cur; mg.phase = 'end';
-  const pay = Math.max(300, Math.round(1500 + s.maxV * 3.6 * 25 + s.gates * 600 + s.jumps * 300 - s.crashes * 400 + Math.max(0, 150 - s.time) * 40));
-  const a = actor(); addScore(pay, a.x, a.y, 'Zjazd na sankach'); stat('sled');
-  const rec = !(prog.sledBest <= s.time) && s.crashes < 99; if (rec) prog.sledBest = Math.round(s.time * 10) / 10; saveProgress();
+  const pay = Math.max(300, Math.round((s.ski ? 2500 : 1500) + s.maxV * 3.6 * 25 + s.gates * 600 + s.jumps * 300 - s.crashes * 400 + Math.max(0, 150 - s.time) * 40));
+  const a = actor(); addScore(pay, a.x, a.y, s.ski ? 'Zjazd na stoku' : 'Zjazd na sankach'); stat(s.ski ? 'ski' : 'sled');
+  const bk = s.ski ? 'skiBest' : 'sledBest', rec = !(prog[bk] <= s.time); if (rec) prog[bk] = Math.round(s.time * 10) / 10; saveProgress();
   [523, 659, 784].forEach((f, i) => beep(f, 0.18, 'triangle', 0.06, i * 0.1));
   mgPanel(`<h3 style="color:${c.d.col}">META!</h3><p>Czas: <b>${s.time.toFixed(1).replace('.', ',')} s</b>${rec ? ' · <b>rekord!</b>' : ''} · prędkość maks.: <b>${Math.round(s.maxV * 3.6)} km/h</b></p><p>Bramki: <b>${s.gates}</b> · skoki: <b>${s.jumps}</b> · wywrotki: <b>${s.crashes}</b></p><p class="pay">+${fmt(pay)} pkt</p>`,
-    [[c.rent ? 'Jeszcze raz · ' + fmt(c.d.rent) : 'Jeszcze raz', () => { closeMG(); sledRide(c.d, c.rent); }], ['Wyjdź', () => { closeMG(); }]]);
+    [[c.rent ? 'Jeszcze raz · ' + fmt(c.d.rent) : 'Jeszcze raz', () => { closeMG(); sledRide(c.d, c.rent, c.cfg); }], ['Wyjdź', () => { closeMG(); }]]);
 }
 MGAMES.sled = {name: 'Górka saneczkowa', at: '-', col: '#bfe8ff', dur: 1e9, tiers: [0, 0, 0], unit: ' pkt',
   init(s) {
-    const c = SLED.cur || {d: SLEDS[0]}, own = !c.rent && sledProg().own[c.d.id];
-    s.st = sledStats(c.d, own); s.d = c.d; s.pos = 0; s.v = 2; s.x = 0; s.vx = 0; s.air = 0; s.maxV = 0; s.gates = 0; s.jumps = 0; s.crashes = 0; s.hurt = 0; s.LEN = 2000; s.HALF = 16;
+    const c = SLED.cur || {d: SLEDS[0], cfg: {len: 2000, alt: 2000}}, own = c.cfg.ski ? skiProg().own[c.d.id] : !c.rent && sledProg().own[c.d.id];
+    s.st = sledStats(c.d, own); s.d = c.d; s.pos = 0; s.v = 2; s.x = 0; s.vx = 0; s.air = 0; s.maxV = 0; s.gates = 0; s.jumps = 0; s.crashes = 0; s.hurt = 0; s.LEN = c.cfg.len; s.ALT = c.cfg.alt; s.ski = !!c.cfg.ski; s.HALF = s.ski ? 24 : 16; const hyp = Math.hypot(s.LEN, s.ALT); s.sin = s.ALT / hyp; s.cos = s.LEN / hyp;
     s.obs = []; let rs = 12345 + Math.floor(Math.random() * 1e6); const rnd = () => (rs = (rs * 16807) % 2147483647) / 2147483647;
-    for (let y = 40; y < s.LEN - 30; y += 9 + rnd() * 14) { const t = rnd(), x = (rnd() * 2 - 1) * (s.HALF - 2);
+    for (let y = 40; y < s.LEN - 30; y += (s.ski ? 12 : 9) + rnd() * 14) { const t = rnd(), x = (rnd() * 2 - 1) * (s.HALF - 2);
+      if (s.ski && t > 0.45 && t < 0.85) { s.obs.push({y, x, k: 'gate', r: 2.6}); continue; }
       s.obs.push(t < 0.45 ? {y, x, k: 'tree', r: 1.2} : t < 0.65 ? {y, x, k: 'rock', r: 0.9} : t < 0.85 ? {y, x, k: 'gate', r: 2.6} : {y, x, k: 'ramp', r: 1.8}); }
     s.trees = []; for (let y = 0; y < s.LEN + 60; y += 3 + rnd() * 4) for (const sd of [-1, 1]) s.trees.push({y, x: sd * (s.HALF + 2 + rnd() * 10)});
   },
   step(s, dt, inp) {
     if (s.pos >= s.LEN) { s.v *= Math.exp(-dt * 2); if (s.v < 3) s.end(); return; }
-    const slope = Math.SQRT1_2, gA = 9.81 * (slope - s.st.mu * slope);
+    const gA = 9.81 * (s.sin - s.st.mu * s.cos);
     const thr = inp.dy < 0 && s.st.th ? s.st.th : 0, brake = inp.dy > 0 ? 9 : 0, drag = (gA + s.st.th) / (s.st.v * s.st.v);
     s.v += (gA + thr - brake - drag * s.v * s.v * (thr ? 1 : (gA + 0) / (gA + s.st.th))) * dt; s.v = Math.max(1, s.v);
     if (s.hurt > 0) s.hurt -= dt;
@@ -5928,17 +5935,164 @@ MGAMES.sled = {name: 'Górka saneczkowa', at: '-', col: '#bfe8ff', dur: 1e9, tie
     const px = cx + s.x * u, sc = 1 + (s.air > 0 ? 0.35 : 0), d = s.d;
     g.save(); g.translate(px, sy); g.rotate(s.hurt > 0 ? s.hurt * 6 : s.vx * 0.02); g.scale(sc, sc);
     g.fillStyle = 'rgba(0,0,0,.2)'; g.beginPath(); g.ellipse(u * 0.4 * (sc - 1) * 3, u * 0.4 * (sc - 1) * 3 + u * 0.3, u * 0.9, u * 1.5, 0, 0, 7); g.fill();
-    if (d.id === 'jablko') { g.fillStyle = d.col; g.beginPath(); g.arc(0, 0, u * 0.95, 0, 7); g.fill(); }
+    if (d.type === 'narty') { g.fillStyle = d.col; g.fillRect(-u * 0.5, -u * 1.7, u * 0.22, u * 3.2); g.fillRect(u * 0.28, -u * 1.7, u * 0.22, u * 3.2); g.strokeStyle = '#555'; g.lineWidth = 2; g.beginPath(); g.moveTo(-u * 0.9, -u * 0.2); g.lineTo(-u * 0.9, u * 1.1); g.moveTo(u * 0.9, -u * 0.2); g.lineTo(u * 0.9, u * 1.1); g.stroke(); }
+    else if (d.type === 'snowboard') { g.save(); g.rotate(Math.PI / 2 * 0.85); g.fillStyle = d.col; g.beginPath(); g.roundRect(-u * 0.45, -u * 1.6, u * 0.9, u * 3.2, u * 0.45); g.fill(); g.restore(); }
+    else if (d.id === 'jablko') { g.fillStyle = d.col; g.beginPath(); g.arc(0, 0, u * 0.95, 0, 7); g.fill(); }
     else { g.fillStyle = '#333'; g.fillRect(-u * 0.75, -u * 1.4, u * 0.18, u * 2.8); g.fillRect(u * 0.57, -u * 1.4, u * 0.18, u * 2.8); g.fillStyle = d.col; g.beginPath(); g.roundRect(-u * 0.65, -u * 1.5, u * 1.3, u * 2.8, u * 0.5); g.fill(); }
     g.fillStyle = '#3a6fb0'; g.beginPath(); g.arc(0, u * 0.2, u * 0.5, 0, 7); g.fill(); g.fillStyle = '#e0322a'; g.beginPath(); g.arc(0, -u * 0.2, u * 0.32, 0, 7); g.fill();
     if (d.th && keys.up) { g.fillStyle = `rgba(255,${150 + Math.random() * 90 | 0},40,.9)`; g.beginPath(); g.moveTo(-u * 0.4, u * 1.4); g.lineTo(u * 0.4, u * 1.4); g.lineTo(0, u * (2.2 + Math.random() * 1.2)); g.fill(); }
     g.restore();
-    const alt = Math.max(0, 2000 * (1 - s.pos / s.LEN));                // HUD: altitude bar and speed
-    g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(12, H * 0.15, 16, H * 0.6); g.fillStyle = '#5fd3ff'; g.fillRect(12, H * 0.15 + H * 0.6 * (1 - alt / 2000), 16, H * 0.6 * alt / 2000);
+    const alt = Math.max(0, s.ALT * (1 - s.pos / s.LEN));                // HUD: altitude bar and speed
+    g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(12, H * 0.15, 16, H * 0.6); g.fillStyle = '#5fd3ff'; g.fillRect(12, H * 0.15 + H * 0.6 * (1 - alt / s.ALT), 16, H * 0.6 * alt / s.ALT);
     g.fillStyle = '#123'; g.font = `bold ${Math.max(14, u * 0.9)}px Barlow, sans-serif`; g.textAlign = 'left';
-    g.fillText(Math.round(alt) + ' m n.p. · ' + Math.round(s.pos) + ' / 2000 m', 36, H * 0.15 + 12);
+    g.fillText(Math.round(alt) + ' m wysokości · ' + Math.round(s.pos) + ' / ' + s.LEN + ' m', 36, H * 0.15 + 12);
     g.font = `${Math.max(22, u * 1.8)}px "Russo One", sans-serif`; g.textAlign = 'right'; g.fillText(Math.round(s.v * 3.6) + ' km/h', W - 14, H - 20);
     g.font = `${Math.max(12, u * 0.7)}px Barlow, sans-serif`; g.fillText('← → skręt · ↓ hamulec' + (d.th ? ' · ↑ napęd' : ''), W - 14, H - 20 - Math.max(26, u * 2));
+  }};
+
+// ---------------------------------------------------------------- ski & snowboard slope (5000 m high, 3 km run) and the giant ski jump (2000 m tower)
+const SKI = {spot: null, open: false}, JUMP = {spot: null};
+const GEAR = [
+  {id: 'n1', type: 'narty', name: 'Narty dla początkujących', desc: 'miękkie, łatwe', v: 60, mu: 0.34, th: 0, buy: 3000, col: '#2a7fd6', jump: 0},
+  {id: 'n2', type: 'narty', name: 'Narty sportowe', desc: 'szybkie i stabilne', v: 95, mu: 0.27, th: 0, buy: 25000, col: '#e0322a', jump: 0.06},
+  {id: 'n3', type: 'narty', name: 'Narty zjazdowe PRO', desc: 'do wyścigów', v: 140, mu: 0.2, th: 0, buy: 150000, col: '#ffcf1a', jump: 0.12},
+  {id: 'n4', type: 'narty', name: 'Narty odrzutowe', desc: 'z małymi silnikami – ↑ = ciąg', v: 260, mu: 0.16, th: 18, buy: 900000, col: '#9b5cff', jump: 0.2},
+  {id: 's1', type: 'snowboard', name: 'Snowboard szkolny', desc: 'szeroka, spokojna deska', v: 55, mu: 0.33, th: 0, buy: 3000, col: '#5fd38a', jump: 0},
+  {id: 's2', type: 'snowboard', name: 'Snowboard freestyle', desc: 'zwrotny, lubi skocznie', v: 90, mu: 0.27, th: 0, buy: 30000, col: '#ff8ad8', jump: 0.05},
+  {id: 's3', type: 'snowboard', name: 'Snowboard freeride PRO', desc: 'długi i bardzo szybki', v: 135, mu: 0.2, th: 0, buy: 180000, col: '#ff7a1a', jump: 0.1},
+  {id: 's4', type: 'snowboard', name: 'Snowboard elektryczny', desc: 'z silnikiem – ↑ = gaz', v: 250, mu: 0.16, th: 16, buy: 1000000, col: '#1ad0c8', jump: 0.18},
+];
+const skiProg = () => prog.ski ??= {own: {}};
+function winterSetup() {                            // the slope and the jump stand on either side of the sled hill
+  const Hh = SLED.hill; if (!Hh) return;
+  const place = (dx) => { let best = null, bd = 1e9;
+    for (let i = 0; i < 300; i++) { const x = Hh.x + dx + (Math.random() - 0.5) * 60, y = Hh.y + (Math.random() - 0.5) * 60;
+      if (x < P.minX + 40 || x > P.maxX - 40 || y < P.minY + 30) continue; if (surfaceAt(x, y) === 'paved' || collideCircle(x, y, 22)) continue;
+      const d = Math.hypot(x - Hh.x - dx, y - Hh.y); if (d < bd) { bd = d; best = {x, y}; } }
+    return best || {x: Hh.x + dx, y: Hh.y}; };
+  const sk = place(-75), jp = place(75);
+  SKI.hill = {x: sk.x, y: sk.y, R: 34}; JUMP.hill = {x: jp.x, y: jp.y};
+  const boothAt = (h, r) => { const S = SLED.spot, dx = S.x - SLED.hill.x, dy = S.y - SLED.hill.y; let p = {x: h.x + dx, y: h.y + dy};
+    if (collideCircle(p.x, p.y, 1)) for (let a = 0; a < 6.3; a += 0.4) { const q = {x: h.x + Math.cos(a) * r, y: h.y + Math.sin(a) * r}; if (!collideCircle(q.x, q.y, 1)) { p = q; break; } } return p; };
+  SKI.spot = boothAt(SKI.hill, 38); JUMP.spot = boothAt(JUMP.hill, 30);
+  for (const h of [SKI.hill, JUMP.hill]) for (const q of posts) if (!q.hauntSign && Math.hypot(q.x - h.x, q.y - h.y) < 38) q.gone = q.broken = true;
+  labels.push({x: SKI.spot.x, y: SKI.spot.y - 3, text: 'Stok narciarski · 5000 m', k: 'ski', color: '#bfe8ff'});
+  labels.push({x: JUMP.spot.x, y: JUMP.spot.y - 3, text: 'Skocznia · 2000 m', k: 'jump', color: '#bfe8ff'});
+}
+const nearSki = () => SKI.spot && player.mode === 'foot' && !(ped.down > 0) && Math.hypot(ped.x - SKI.spot.x, ped.y - SKI.spot.y) < 3.2;
+const nearJump = () => JUMP.spot && player.mode === 'foot' && !(ped.down > 0) && Math.hypot(ped.x - JUMP.spot.x, ped.y - JUMP.spot.y) < 3.2;
+function stepWinterWorld() { if (SKI.open && !nearSki()) closeSki(); }
+function drawWinterGround(vis) {
+  const booth = (S, col, ic) => { ctx.fillStyle = col; ctx.fillRect(S.x - 1.6, S.y - 1.1, 3.2, 2.2); ctx.save(); ctx.translate(S.x, S.y); ctx.scale(0.05, 0.05); ctx.font = '26px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(ic, 0, -2); ctx.restore(); };
+  const K = SKI.hill; if (K && vis(K.x - 50, K.y - 50, K.x + 50, K.y + 50)) {
+    const gr = ctx.createRadialGradient(K.x - 8, K.y - 8, 2, K.x, K.y, K.R); gr.addColorStop(0, '#fff'); gr.addColorStop(0.75, '#e2ecf6'); gr.addColorStop(1, 'rgba(200,215,230,.6)');
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(K.x, K.y, K.R, 0, 7); ctx.fill();
+    ctx.strokeStyle = 'rgba(90,130,200,.45)'; ctx.lineWidth = 0.6; for (let i = 0; i < 6; i++) { ctx.beginPath(); ctx.moveTo(K.x, K.y); ctx.lineTo(K.x + Math.cos(i * 1.05) * K.R, K.y + Math.sin(i * 1.05) * K.R); ctx.stroke(); }
+    ctx.strokeStyle = '#444'; ctx.lineWidth = 0.15; ctx.beginPath(); ctx.moveTo(SKI.spot.x, SKI.spot.y); ctx.lineTo(K.x, K.y); ctx.stroke(); booth(SKI.spot, '#c03a2a', '⛷️'); }
+  const J = JUMP.hill; if (J && vis(J.x - 50, J.y - 50, J.x + 50, J.y + 50)) {
+    ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.fillRect(J.x - 3, J.y - 30, 9, 60);
+    ctx.fillStyle = '#eef4fa'; ctx.beginPath(); ctx.moveTo(J.x - 10, J.y + 4); ctx.lineTo(J.x + 10, J.y + 4); ctx.lineTo(J.x + 14, J.y + 34); ctx.lineTo(J.x - 14, J.y + 34); ctx.fill();   // landing hill
+    ctx.fillStyle = '#8a9aaa'; ctx.fillRect(J.x - 2.2, J.y - 28, 4.4, 32); ctx.fillStyle = '#fff'; ctx.fillRect(J.x - 1.2, J.y - 28, 2.4, 32);   // in-run
+    ctx.fillStyle = '#c03a2a'; ctx.fillRect(J.x - 3, J.y - 31, 6, 3.5);                                                      // the tower top
+    ctx.strokeStyle = '#e33'; ctx.lineWidth = 0.3; for (const k of [14, 22, 30]) { ctx.beginPath(); ctx.moveTo(J.x - 12, J.y + k); ctx.lineTo(J.x + 12, J.y + k); ctx.stroke(); }
+    booth(JUMP.spot, '#2a6fd6', '🎿'); }
+}
+function openSki() { unlockMouse(); SKI.open = true; renderSki(); $('shop').hidden = false; beep(660, 0.1); }
+function closeSki() { if (!SKI.open) return; SKI.open = false; $('shop').hidden = true; }
+function renderSki() {
+  const el = $('shop'), sp = skiProg(); el.innerHTML = '';
+  const h = document.createElement('div'); h.className = 'shead';
+  h.innerHTML = '<b style="color:#bfe8ff">⛷️ STOK NARCIARSKI · 5000 m</b><span></span><button class="sx" aria-label="Wyjdź">Wyjdź ✕</button>';
+  h.querySelector('span').textContent = 'Masz ' + fmt(prog.score) + ' pkt'; h.querySelector('.sx').onclick = closeSki; el.append(h);
+  const n = document.createElement('div'); n.className = 'srow'; n.innerHTML = '<small>Wyciąg krzesełkowy wwozi na szczyt – 5000 m wysokości, zjazd 3 km slalomem przez bramki. Kup narty albo snowboard i ulepszaj je. Za każdy zjazd dostajesz punkty. Lepsze narty dają też dłuższe skoki na skoczni.</small>'; el.append(n);
+  for (const typ of ['narty', 'snowboard']) { const t = document.createElement('div'); t.className = 'srow'; t.innerHTML = '<b>' + (typ === 'narty' ? '🎿 NARTY' : '🏂 SNOWBOARDY') + '</b>'; el.append(t);
+    for (const d of GEAR.filter(q => q.type === typ)) {
+      const own = sp.own[d.id], st = sledStats(d, own), r = document.createElement('div'); r.className = 'srow';
+      const l = document.createElement('div'); l.innerHTML = '<b></b><small></small>'; l.querySelector('b').textContent = d.name + (own ? ' ✓' : ''); l.querySelector('b').style.color = d.col;
+      l.querySelector('small').textContent = d.desc + ' · do ' + Math.round(st.v * 3.6) + ' km/h' + (own ? ' · ' + SLED_UP.filter(u => u[0] !== 'e' || d.th).map(u => u[1] + ' ' + (own[u[0]] | 0) + '/3').join(', ') : '');
+      r.append(l); const bb = document.createElement('div'); bb.style.cssText = 'display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end';
+      const btn = (tx, f, dis) => { const b = document.createElement('button'); b.textContent = tx; b.disabled = !!dis; b.onclick = f; bb.append(b); };
+      if (own) { btn('Jedź!', () => sledRide(d, false, {len: 3000, alt: 5000, ski: true}));
+        for (const [k, nm] of SLED_UP) { if (k === 'e' && !d.th) continue; const lv = own[k] | 0; if (lv >= 3) continue; const c = sledUpCost(d, lv);
+          btn(nm + ' +1 · ' + fmt(c), () => { if (!spend(c)) return; own[k] = lv + 1; saveProgress(); beep(900, 0.1); renderSki(); }, prog.score < c); } }
+      else btn('Kup · ' + fmt(d.buy), () => { if (!spend(d.buy)) return; sp.own[d.id] = {r: 0, a: 0, e: 0}; saveProgress(); banner('KUPIONE!', d.name + ' – twoje.', 2.5, d.col); renderSki(); }, prog.score < d.buy);
+      r.append(bb); el.append(r); } }
+}
+// ---- the ski jump: side view. Tower 2000 m high, short and steep like a real hill.
+function bestSkis() { const sp = skiProg(); let b = null; for (const d of GEAR) { const o = sp.own[d.id]; if (o && d.type === 'narty' && (!b || d.jump + 0.02 * ((o.a | 0) + (o.r | 0)) > b.v)) b = {d, v: d.jump + 0.02 * ((o.a | 0) + (o.r | 0))}; } return b; }
+function openJump() {
+  unlockMouse(); for (const q in keys) keys[q] = 0;
+  mg.on = true; mg.k = 'jump'; const el = $('mg'); el.hidden = false; el.style.setProperty('--mgc', '#bfe8ff'); $('mgTitle').textContent = 'Skocznia narciarska · 2000 m';
+  const b = bestSkis();
+  mgPanel(`<p>Zjeżdżasz z belki na szczycie wieży (2000 m) po rozbiegu. <b>Spacja</b> na samym progu = odbicie (im bliżej krawędzi, tym lepiej). W locie <b>↑ / ↓</b> trzymaj sylwetkę w zielonym polu. Tuż przed ziemią <b>Spacja</b> = lądowanie telemarkiem.</p><p>Narty: <b>${b ? b.d.name : 'pożyczone ze skoczni'}</b>${b ? '' : ' – lepsze kupisz na stoku i polecisz dalej'}.</p><p class="pay">Za każdy metr: <b>100 pkt</b> · telemark: <b>+3000</b></p>`,
+    [['Skacz!', () => jumpStart()], ['Wyjdź', closeMG]]);
+  mgResize(); mg.s = null; mgDraw();
+}
+function jumpStart() {
+  const cv2 = $('mgc'); const s = mg.s = {W: cv2.clientWidth, H: cv2.clientHeight, time: 0, left: 1e9, score: 0, msgs: [], done: false};
+  s.msg = (t, c) => s.msgs.push({t, c, life: 1.4}); s.end = () => { s.done = true; };
+  MGAMES.jump.init(s); mg.phase = 'play'; $('mgPanel').hidden = true; mgInp.fire = false;
+}
+function jumpFinish() {
+  const s = mg.s; mg.phase = 'end';
+  const pay = s.fell ? Math.round(s.dist * 30) : Math.round(s.dist * 100 + (s.tele ? 3000 : 0));
+  const a = actor(); if (pay > 0) addScore(pay, a.x, a.y, 'Skok narciarski'); stat('jump');
+  const rec = !s.fell && !(prog.jumpBest >= s.dist); if (rec) prog.jumpBest = Math.round(s.dist * 10) / 10; saveProgress();
+  [523, 659, 784].forEach((f, i) => beep(s.fell ? 300 - i * 60 : f, 0.18, 'triangle', 0.06, i * 0.1));
+  mgPanel(`<h3 style="color:${s.fell ? '#ff5a4a' : '#5fd3ff'}">${s.fell ? 'UPADEK!' : s.tele ? 'TELEMARK!' : 'WYLĄDOWAŁEŚ'}</h3><p>Odległość: <b>${s.dist.toFixed(1).replace('.', ',')} m</b>${rec ? ' · <b>rekord skoczni!</b>' : ''} · prędkość na progu: <b>${Math.round(s.v0 * 3.6)} km/h</b></p><p class="pay">+${fmt(pay)} pkt</p>`,
+    [['Jeszcze raz', () => jumpStart()], ['Wyjdź', closeMG]]);
+}
+const JH = {inA: 0.6, inLen: 120, land: x => x < 0 ? 0 : x < 40 ? -3 - x * 0.35 * (x / 40) : x < 190 ? -3 - 14 - (x - 40) * 0.62 : -3 - 14 - 93 - (x - 190) * 0.62 * Math.max(0, 1 - (x - 190) / 60), K: 110};
+MGAMES.jump = {name: 'Skocznia', at: '-', col: '#bfe8ff', dur: 1e9, tiers: [0, 0, 0], unit: ' m',
+  init(s) { const b = bestSkis(); s.bonus = b ? b.v : 0; s.ph = 'inrun'; s.d = 0; s.v = 0; s.x = 0; s.y = 0; s.vx = 0; s.vy = 0; s.pose = 0; s.dist = 0; s.tele = false; s.fell = false; s.teleT = 0; s.intro = 2.2; s.spT = -1; s.v0 = 0; },
+  step(s, dt, inp) {
+    if (s.intro > 0) { s.intro -= dt; return; }
+    if (s.ph === 'inrun') {
+      s.v += (9.81 * Math.sin(JH.inA) * 0.9 - 0.0028 * s.v * s.v) * dt; s.d += s.v * dt;
+      const left = JH.inLen - s.d; if (inp.fire && s.spT < 0) s.spT = left;
+      if (left <= 0) { s.v0 = s.v; const q = s.spT < 0 ? 0 : Math.max(0, 1 - Math.abs(s.spT) / 6);
+        s.ph = 'fly'; s.x = 0; s.y = 0; s.vx = s.v * Math.cos(-0.18); s.vy = s.v * Math.sin(0.18) * -1 + 2.8 * q; s.jq = q; s.msg(q > 0.8 ? 'IDEALNE ODBICIE!' : q > 0.4 ? 'Dobre odbicie' : 'Spóźnione odbicie', q > 0.8 ? '#5fd38a' : q > 0.4 ? '#ffcf1a' : '#ff8a3a'); }
+      s.score = 0; return; }
+    if (s.ph === 'fly') {
+      s.pose += ((Math.random() - 0.5) * 2.2 + (Math.sin(s.time * 1.7) * 0.8)) * dt + inp.dy * 1.6 * dt;   // the body wobbles; ↑/↓ correct it
+      s.pose = Math.max(-1, Math.min(1, s.pose));
+      const ql = Math.max(0, 1 - Math.abs(s.pose) * 1.6), sp = Math.hypot(s.vx, s.vy), lift = (0.0018 + 0.0016 * ql + s.bonus * 0.004) * sp * sp, drag = (0.0016 - 0.0006 * ql) * sp * sp;
+      s.vy += (-9.81 + lift) * dt; s.vx -= drag * dt; s.x += s.vx * dt; s.y += s.vy * dt;
+      if (inp.fire) s.teleT = 0.45; else s.teleT -= dt;
+      s.dist = Math.max(0, s.x); s.score = Math.round(s.dist);
+      if (s.y <= JH.land(s.x)) { s.y = JH.land(s.x); s.ph = 'land'; const bad = Math.abs(s.pose) > 0.65;
+        s.fell = bad; s.tele = !bad && s.teleT > 0; s.msg(bad ? 'UPADEK!' : s.tele ? 'TELEMARK!' : 'Wylądował', bad ? '#ff5a4a' : '#5fd3ff'); beep(bad ? 140 : 700, 0.2, 'triangle'); s.endT = 1.6; } return; }
+    s.x += s.vx * dt * 0.6; s.vx *= Math.exp(-dt * 2); s.y = JH.land(s.x); if ((s.endT -= dt) <= 0) s.end();
+  },
+  draw(s, g) {
+    const {W, H} = s; g.fillStyle = '#cfe4f6'; g.fillRect(0, 0, W, H);
+    if (s.intro > 0 || !s.ph) {                      // wide shot of the whole structure: 2000 m tower, short landing hill
+      const u = H * 0.85 / 2000, bx = W * 0.62, by = H * 0.92;
+      g.fillStyle = '#eef4fa'; g.fillRect(0, by, W, H - by);
+      g.fillStyle = '#7a8a9a'; g.fillRect(bx - 2000 * 0.42 * u - 6, by - 2000 * u, 12, 2000 * u);
+      g.strokeStyle = '#fff'; g.lineWidth = 5; g.beginPath(); g.moveTo(bx - 2000 * 0.42 * u, by - 2000 * u); g.lineTo(bx, by - 40 * u); g.stroke();
+      g.fillStyle = '#fff'; g.beginPath(); g.moveTo(bx, by - 40 * u); g.lineTo(bx + 160 * u * 3, by); g.lineTo(bx, by); g.fill();
+      g.fillStyle = '#c03a2a'; g.fillRect(bx - 2000 * 0.42 * u - 12, by - 2000 * u - 12, 24, 14);
+      g.fillStyle = '#123'; g.font = `bold ${Math.max(14, H / 30)}px Barlow, sans-serif`; g.textAlign = 'left'; g.fillText('← wieża startowa: 2000 m', bx - 2000 * 0.42 * u + 20, by - 2000 * u + 4);
+      g.fillText('próg', bx + 8, by - 40 * u - 8); return; }
+    let wx, wy; if (s.ph === 'inrun') { wx = -(JH.inLen - s.d) * Math.cos(JH.inA); wy = (JH.inLen - s.d) * Math.sin(JH.inA); } else { wx = s.x; wy = s.y; }
+    const u = H / 70, ox = W * 0.4 - wx * u, oy = H * 0.45 + wy * u, X = x => ox + x * u, Y = y => oy - y * u;
+    g.fillStyle = '#fff'; g.beginPath(); g.moveTo(X(-1000), Y(-400)); for (let x = -2; x <= 400; x += 2) g.lineTo(X(x), Y(JH.land(x))); g.lineTo(X(400), Y(-400)); g.fill();
+    g.strokeStyle = '#9ab'; g.lineWidth = 2; g.beginPath(); for (let x = 0; x <= 400; x += 2) g.lineTo(X(x), Y(JH.land(x))); g.stroke();
+    for (const m of [50, 80, JH.K, 130, 150]) { g.fillStyle = m === JH.K ? '#e33' : '#2a6fd6'; g.fillRect(X(m) - 2, Y(JH.land(m)) - 14, 4, 14); g.font = '12px Barlow'; g.textAlign = 'center'; g.fillText(m === JH.K ? 'K ' + m : m, X(m), Y(JH.land(m)) - 18); }
+    g.fillStyle = '#8a9aaa'; g.beginPath(); g.moveTo(X(0), Y(0)); g.lineTo(X(-1200 * Math.cos(JH.inA)), Y(1200 * Math.sin(JH.inA))); g.lineTo(X(-1200 * Math.cos(JH.inA)), Y(-30)); g.lineTo(X(0), Y(-3)); g.fill();
+    g.strokeStyle = '#fff'; g.lineWidth = 4; g.beginPath(); g.moveTo(X(0), Y(0)); g.lineTo(X(-1200 * Math.cos(JH.inA)), Y(1200 * Math.sin(JH.inA))); g.stroke();
+    const ang = s.ph === 'inrun' ? JH.inA : s.ph === 'fly' ? -Math.atan2(s.vy, s.vx) * 0.5 + s.pose * 0.5 : 0.5;
+    g.save(); g.translate(X(wx), Y(wy) - 4); g.rotate(ang);
+    g.strokeStyle = '#ffcf1a'; g.lineWidth = 3; g.beginPath(); g.moveTo(-18, 0); g.lineTo(18, 0); g.stroke();
+    if (s.fell && s.ph === 'land') g.rotate(1.2);
+    g.fillStyle = '#e0322a'; g.beginPath(); g.ellipse(2, s.ph === 'fly' ? -6 : -11, s.ph === 'fly' ? 13 : 5, s.ph === 'fly' ? 4 : 10, s.ph === 'fly' ? -0.2 : 0.3, 0, 7); g.fill();
+    g.fillStyle = '#f1c27d'; g.beginPath(); g.arc(s.ph === 'fly' ? 15 : 6, s.ph === 'fly' ? -9 : -23, 4.5, 0, 7); g.fill(); g.restore();
+    if (s.ph === 'fly') { const bw = 160, bx = W / 2 - bw / 2, by = H - 46; g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(bx, by, bw, 14); g.fillStyle = '#5fd38a'; g.fillRect(bx + bw / 2 - bw * 0.2, by, bw * 0.4, 14);
+      g.fillStyle = '#fff'; g.fillRect(bx + bw / 2 + s.pose * bw / 2 - 2, by - 3, 4, 20); g.font = '12px Barlow'; g.textAlign = 'center'; g.fillText('sylwetka ↑/↓', W / 2, by - 6); }
+    g.fillStyle = '#123'; g.font = `${Math.max(20, H / 22)}px "Russo One", sans-serif`; g.textAlign = 'right';
+    g.fillText(s.ph === 'inrun' ? Math.round(s.v * 3.6) + ' km/h' : s.dist.toFixed(1).replace('.', ',') + ' m', W - 14, H - 20);
+    if (s.ph === 'inrun') { g.font = '14px Barlow'; g.fillText('Spacja na progu = odbicie!', W - 14, H - 20 - 34); }
   }};
 
 const KART = {cx: -700, cy: 62, laps: 3, every: 300, grid: 6};
@@ -6335,5 +6489,5 @@ function drawFishHUD() {                             // screen space: the reelin
     banner('🎁 PREZENT OD TWÓRCÓW', '+1 000 000 pkt na zakupy. Wesołych Świąt!', 4, '#ffcf1a'); beep(880, 0.15); beep(1320, 0.2, 'sine', 0.05, 0.15); saveProgress(); };
   addEventListener('keydown', e => { if (e.key.length !== 1) return; typed = (typed + e.key.toLowerCase()).slice(-6); if (typed === 'milion') { typed = ''; gift(); } });
   document.getElementById('score')?.addEventListener('pointerdown', () => { const n = performance.now(); taps = n - tapT < 600 ? taps + 1 : 1; tapT = n; if (taps >= 7) { taps = 0; gift(); } }); }
-window.__game = {SLED, SLEDS, openSled, sledRide, takeTesla, TESLA_PRICE, openDealer, BM, openBM, bmTake, armyAir, wear, openWear, applyLook, OUTFITS, nearWear, nuke, nukeS, XMAS, isXTree, XCOL, P, PB, pb, startMission, booths, getMission: () => mission, riders, PLACE, boost, AIR, PSHAPE, airShop, openAirShop, takePlane, BP, rampAt, KART, kartRace, startKartRace, kNearest, LAKE, fishing, FISH, drawFishPic, onJetty, openFishShop, sfx, playSfx, mg, openMG, MGAMES, mgInp, call, offerCall, answerCall, dealer, buyCar, homeSpots, superC, sellHot, get buildings() { return buildings; }, streetOf, pkgs, RAMPS, ramp, blocks, copShots, NAMED, SET, openBig, openMenu, get pin() { return pin; }, set pin(v) { pin = v; }, get bigOn() { return bigOn; }, get menuOpen() { return menuOpen; }, onCarKill, startRamp, set wanted(v) { wanted = v; }, gunShop, buyArm, shootArm, bullets, cycleArm, get shotKey() { return shotKey; }, set shotKey(v) { shotKey = v; }, shopAction, riders, streetLabels: () => streetLabels, haunt, monsters, awaken, KINDS, spawnBonus, explode, get bonusVeh() { return bonusVeh; }, get jets() { return jets; }, makeCar, joy, drunks, get clock() { return clock; }, set clock(v) { clock = v; }, isNight, locals, balls, get zombie() { return zombie; }, cars, npcs, posts, pickups, police, addWanted, get wanted() { return wanted; }, damage, booths, prog, get mission() { return mission; }, startMission, PLACE, wrecks, get yard() { return yard; }, ped, player, keys, cam, respawn, toggleVehicle, G, get __labels() { return labels; }, K, CAR_COLORS, darkness, actor, fx, shells, nearestEnterable, missionTarget, drawGround3D, get P() { return P; }, get W() { return W; }, get H() { return H; }, get G3() { return G3; }, set G3(v) { G3 = v; }, get roads() { return roads; }, get pitches() { return pitches; }, TREE_DARK, TREE_LIGHT, get dt3() { return lastDt; }, ewa, get areas() { return areas; }, surfaceAt, collideCircle};
+window.__game = {SKI, JUMP, GEAR, openSki, openJump, jumpStart, SLED, SLEDS, openSled, sledRide, takeTesla, TESLA_PRICE, openDealer, BM, openBM, bmTake, armyAir, wear, openWear, applyLook, OUTFITS, nearWear, nuke, nukeS, XMAS, isXTree, XCOL, P, PB, pb, startMission, booths, getMission: () => mission, riders, PLACE, boost, AIR, PSHAPE, airShop, openAirShop, takePlane, BP, rampAt, KART, kartRace, startKartRace, kNearest, LAKE, fishing, FISH, drawFishPic, onJetty, openFishShop, sfx, playSfx, mg, openMG, MGAMES, mgInp, call, offerCall, answerCall, dealer, buyCar, homeSpots, superC, sellHot, get buildings() { return buildings; }, streetOf, pkgs, RAMPS, ramp, blocks, copShots, NAMED, SET, openBig, openMenu, get pin() { return pin; }, set pin(v) { pin = v; }, get bigOn() { return bigOn; }, get menuOpen() { return menuOpen; }, onCarKill, startRamp, set wanted(v) { wanted = v; }, gunShop, buyArm, shootArm, bullets, cycleArm, get shotKey() { return shotKey; }, set shotKey(v) { shotKey = v; }, shopAction, riders, streetLabels: () => streetLabels, haunt, monsters, awaken, KINDS, spawnBonus, explode, get bonusVeh() { return bonusVeh; }, get jets() { return jets; }, makeCar, joy, drunks, get clock() { return clock; }, set clock(v) { clock = v; }, isNight, locals, balls, get zombie() { return zombie; }, cars, npcs, posts, pickups, police, addWanted, get wanted() { return wanted; }, damage, booths, prog, get mission() { return mission; }, startMission, PLACE, wrecks, get yard() { return yard; }, ped, player, keys, cam, respawn, toggleVehicle, G, get __labels() { return labels; }, K, CAR_COLORS, darkness, actor, fx, shells, nearestEnterable, missionTarget, drawGround3D, get P() { return P; }, get W() { return W; }, get H() { return H; }, get G3() { return G3; }, set G3(v) { G3 = v; }, get roads() { return roads; }, get pitches() { return pitches; }, TREE_DARK, TREE_LIGHT, get dt3() { return lastDt; }, ewa, get areas() { return areas; }, surfaceAt, collideCircle};
 }

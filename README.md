@@ -232,6 +232,10 @@ Każdy push na gałąź `main` automatycznie publikuje katalog `game/` na GitHub
 - Co jakiś czas ktoś kupuje auto i odjeżdża, a na plac przyjeżdża nowy towar.
 - Nowe pojazdy: Wyścigówka i Motor.
 
+## 0.72 – stok narciarski i skocznia
+
+Obok górki saneczkowej: stok (5000 m wysokości, 3 km zjazdu) z 8 parami nart i snowboardów do kupienia i ulepszania oraz skocznia z wieżą 2000 m i mini-grą skoku (odbicie, sylwetka, telemark).
+
 ## 0.71 – górka saneczkowa
 
 Na północnym skraju wsi: górka 2000 m wysokości i 2 km zjazdu. 6 rodzajów sanek do wypożyczenia lub kupienia (3 z napędem), ulepszenia płóz, aerodynamiki i napędu, punkty za każdy zjazd (bramki, skoki, prędkość, czas).
