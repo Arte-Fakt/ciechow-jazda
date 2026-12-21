@@ -410,9 +410,9 @@ function wheel(r, w) {
 const SNOW = new THREE.Color('#f4f7fa');
 function carMesh(c) {
   makeEnv();
-  const k = g.K(c), L = k.L, Wd = k.W, kind = c.kind, [mid, edge, roofc] = g.CAR_COLORS[(c.color | 0) % g.CAR_COLORS.length];
+  const kind = c.kind === 'roadsterAir' ? 'roadster' : c.kind, k = g.KINDS[kind] || g.K(c), L = k.L, Wd = k.W, [mid, edge, roofc] = g.CAR_COLORS[(c.color | 0) % g.CAR_COLORS.length];
   const grp = new THREE.Group(), body = paint(c.cop ? '#f4f4f4' : mid), glass = M3.glass(), dark = M3.plastic();
-  grp.userData.body = body; grp.userData.sig = kind + (c.color | 0) + (c.cop ? 'p' : ''); grp.userData.wheels = [];
+  grp.userData.body = body; grp.userData.sig = c.kind.replace('Air', '') + (c.color | 0) + (c.cop ? 'p' : ''); grp.userData.wheels = [];
   const add = (geo, m, x, y, z) => { const me = new THREE.Mesh(geo, m); me.position.set(x, y, z); grp.add(me); return me; };
   const two = ['bike', 'escoot', 'kukirin', 'moto', 'ultrabee', 'scooter'].includes(kind);
   if (two) {
@@ -508,7 +508,7 @@ function carMesh(c) {
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const w = wheel(r, 0.3); w.position.set(sx * L * 0.33, r, sz * (Wd / 2 - 0.15)); grp.add(w); grp.userData.wheels.push([w, r]); }
     grp.userData.rider = true; return grp;
   }
-  const P = PROFILES[kind === 'milj' ? 'suv' : kind] || PROFILES.car, r = P.r * (kind === 'monster' ? 1 : 1), yb = P.r * (kind === 'monster' ? 1.2 : 0.85);
+  const P = PROFILES[kind === 'milj' ? 'suv' : kind === 'roadster' ? 'racer' : kind] || PROFILES.car, r = P.r * (kind === 'monster' ? 1 : 1), yb = P.r * (kind === 'monster' ? 1.2 : 0.85);
   const key = kind + L + Wd;
   let G2 = geoCache.get(key);
   if (!G2) {
@@ -552,7 +552,7 @@ function updateCars(a, k) {
   const seen = new Set();
   for (const c of g.cars) {
     if (Math.abs(c.x - a.x) > 260 || Math.abs(c.y - a.y) > 260) continue;
-    let m = carMeshes.get(c); const sig = c.kind + (c.color | 0) + (c.cop ? 'p' : '');
+    let m = carMeshes.get(c); const sig = (c.kind || 'car').replace('Air', '') + (c.color | 0) + (c.cop ? 'p' : '');
     if (m && m.userData.sig !== sig) { scene.remove(m); m = null; }
     if (!m) { m = carMesh(c); if (g.XMAS) carXmas(m, c); carMeshes.set(c, m); scene.add(m); }
     seen.add(c);

@@ -205,6 +205,8 @@ const KINDS = {
   milj:    {L: 4.6, W: 2.2, top: 38, acc: 13, offroad: 1, mass: 2.5, armor: 0.35, gun: 'mgj', bonus: true, name: 'Wojskowy łazik', desc: 'pancerny, z karabinem'},
   b52:     {L: 30, W: 5, top: 165, acc: 8, fly: true, plane: {vTO: 62, vStall: 46, fw: 3.2}, gun: 'nuke', bonus: true, armor: 0.2, name: 'B-52 Stratofortress', desc: 'ciężki bombowiec z bombą atomową – Spacja zrzuca atomówkę (raz na 30 s)'},
   b2:      {L: 21, W: 4.5, top: 175, acc: 10, fly: true, plane: {vTO: 64, vStall: 44, fw: 3.4}, gun: 'bomb', bonus: true, armor: 0.12, name: 'B-2 Spirit', desc: 'bombowiec – latające skrzydło, Spacja zrzuca bomby'},
+  roadster: {L: 4.0, W: 1.9, top: 70, kmh: 250, acc: 20, grip: 1.3, offPenalty: true, bonus: true, name: 'Tesla Roadster', desc: 'elektryczny supersamochód, Spacja – lot'},
+  roadsterAir: {L: 4.0, W: 1.9, top: 45, kmh: 160, fly: true, armor: 0.5, bonus: true, name: 'Tesla Roadster', desc: 'w powietrzu'},
   heli:    {L: 9.6, W: 2.6, top: 34, fly: true, armor: 0.3, gun: 'rocket', bonus: true, name: 'Śmigłowiec', desc: 'lata nad wszystkim, odpala rakiety'},
 };
 for (const k of Object.values(KINDS)) {
@@ -278,7 +280,7 @@ function makeKindSprite(kind, ci, t) {
     g.fillStyle = '#f2f2f2'; rr(1.6, 0.27, 0.2, 0.21, 0.05); g.fill();
     g.fillStyle = '#2a2b2e'; g.beginPath(); g.ellipse(0.95, 0.375, 0.3, 0.26, 0, 0, 7); g.fill();
     g.fillStyle = mid; g.beginPath(); g.arc(1.22, 0.375, 0.16, 0, 7); g.fill(); g.fillStyle = '#26333d'; g.fillRect(1.28, 0.28, 0.07, 0.19);
-  } else if (kind === 'racer') {
+  } else if (kind === 'racer' || kind === 'roadster' || kind === 'roadsterAir') {
     for (const [x, y] of [[0.55, -0.02], [0.55, 1.7], [3.3, 0], [3.3, 1.7]]) wheel(x, y, 0.85, 0.34);
     body(0.05, 0.12, 4.5, 1.76, 0.75); g.fillStyle = 'rgba(0,0,0,.35)'; rr(3.5, 0.32, 1.0, 0.18, 0.06); g.fill(); rr(3.5, 1.5, 1.0, 0.18, 0.06); g.fill();
     g.fillStyle = ci % 9 === 2 || ci % 9 === 3 ? '#161616' : '#f4f4f0'; g.fillRect(0.1, 0.86, 4.4, 0.1); g.fillRect(0.1, 1.04, 4.4, 0.1);
@@ -511,6 +513,7 @@ function freeSpot(x, y) {
 
 // ---------------------------------------------------------------- physics
 function stepCar(c, inp, dt) {
+  if (c.kind === 'roadsterAir' && (c.alt || 0) <= 0.01) { c.kind = 'roadster'; c.alt = 0; if (isMine(c)) hint('Tesla na ziemi', 1.2); }
   const k = K(c); if (k.plane) return stepPlane(c, inp, dt); if (k.fly) return stepHeli(c, inp, dt);
   const fx = Math.cos(c.h), fy = Math.sin(c.h);
   let vf = c.vx * fx + c.vy * fy, vr = -c.vx * fy + c.vy * fx;
@@ -3621,6 +3624,13 @@ function renderDealer() {
     if (prog.tank) { bt.textContent = 'Wyprowadź czołg'; bt.onclick = takeTank; }
     else { bt.textContent = 'Kup · ' + fmt(TANK_PRICE); bt.disabled = prog.score < TANK_PRICE; bt.onclick = () => { if (prog.score < TANK_PRICE || !spend(TANK_PRICE)) return; prog.tank = 1; saveProgress(); banner('KUPIONE!', 'Czołg jest twój. Franek nie pyta, ty nie mówisz.', 3.5, '#9fd36a'); takeTank(); }; }
     r.append(bt); el.append(r); }
+  { const r = document.createElement('div'); r.className = 'srow';
+    r.innerHTML = '<div><b style="color:#ff5a5a">Tesla Roadster</b><small></small></div>';
+    r.querySelector('small').textContent = 'Elektryczny supersamochód do 250 km/h. Spacja – wzlatuje w powietrze (Q/F – wyżej/niżej, Spacja – ląduje).' + (prog.tesla ? ' Twoja – Franek podstawi ją na ulicę.' : '');
+    const bt = document.createElement('button');
+    if (prog.tesla) { bt.textContent = 'Wyprowadź Teslę'; bt.onclick = takeTesla; }
+    else { bt.textContent = 'Kup · ' + fmt(TESLA_PRICE); bt.disabled = prog.score < TESLA_PRICE; bt.onclick = () => { if (prog.score < TESLA_PRICE || !spend(TESLA_PRICE)) return; prog.tesla = 1; saveProgress(); banner('KUPIONE!', 'Tesla Roadster jest twoja. Spacja – i lecisz!', 3.5, '#ff5a5a'); takeTesla(); }; }
+    r.append(bt); el.append(r); }
   const list = dealer.spots.filter(s => s.car && s.car.forSale && !s.car.dead);
   if (!list.length) { const r = document.createElement('div'); r.className = 'srow'; r.innerHTML = '<small>Plac pusty – nowe auta zaraz przyjadą.</small>'; el.append(r); }
   for (const s of list) { const c = s.car, k = KINDS[c.kind], r = document.createElement('div'); r.className = 'srow';
@@ -3629,7 +3639,17 @@ function renderDealer() {
     const bt = document.createElement('button'); bt.textContent = 'Kup · ' + fmt(c.forSale); bt.disabled = prog.score < c.forSale; bt.onclick = () => buyCar(s);
     r.append(l, bt); el.append(r); }
 }
-const TANK_PRICE = 5000000;
+const TANK_PRICE = 5000000, TESLA_PRICE = 2000000;
+function takeTesla() {
+  for (let i = cars.length - 1; i >= 0; i--) { const c = cars[i]; if (c.ownTesla && !(player.mode === 'car' && c === player.car)) { cars.splice(i, 1); if (player.last === c) player.last = null; } }
+  const rp = nearestRoadPoint(dealer.lot.x, dealer.lot.y), c = makeCar(rp.x, rp.y, rp.h, 0, 'roadster'); c.ownTesla = true; cars.push(c);
+  closeDealer(); Object.assign(player, {car: c, last: c, mode: 'car'}); setMode();
+  hint('Tesla Roadster: Spacja – start w powietrze, Q/F – wyżej/niżej, Spacja – lądowanie', 4);
+}
+function toggleRoadsterFly(c) {
+  if (c.kind === 'roadster') { c.kind = 'roadsterAir'; c.alt = 0.35; c.landing = false; beep(300, 0.3, 'sawtooth', 0.05); hint('Lecisz! Q – wyżej, F – niżej, Spacja – lądowanie', 2.5); }
+  else { c.landing = true; hint('Lądowanie…', 1.2); }
+}
 function takeTank() {
   for (let i = cars.length - 1; i >= 0; i--) { const c = cars[i]; if (c.ownTank && !(player.mode === 'car' && c === player.car)) { cars.splice(i, 1); if (player.last === c) player.last = null; } }
   const rp = nearestRoadPoint(dealer.lot.x, dealer.lot.y), c = makeCar(rp.x, rp.y, rp.h, 3, 'tank'); c.ownTank = true; cars.push(c);
@@ -4107,10 +4127,10 @@ addEventListener('blur', () => { heliKey.up = heliKey.down = 0; });
 function stepHeli(c, inp, dt) {
   const mine = isMine(c);
   if (mine) {                                       // Q climbs, F descends; holding gas on the ground lifts off a little (touch screens)
-    const v = (heliKey.up ? 0.55 : 0) - (heliKey.down ? 0.55 : 0) + (inp.up && c.alt < 0.3 ? 0.4 : 0);
+    const v = (heliKey.up ? 0.55 : 0) - (heliKey.down || c.landing ? 0.55 : 0) + (inp.up && c.alt < 0.3 ? 0.4 : 0);
     let a = Math.max(0, Math.min(1, (c.alt || 0) + v * dt));
     if (a < 0.12 && v < 0 && buildingHit(c.x, c.y, 2.5)) { a = 0.12; if (hintTimer <= 0) hint('Tu nie wylądujesz – znajdź płaski teren', 1.2); }
-    if (a === 0 && (c.alt || 0) > 0.02) { const sp = Math.hypot(c.vx, c.vy); hint(sp < 9 ? 'Wylądowałeś!' : 'Twarde lądowanie!', 1.4); if (sp >= 9) damage(c, sp * 3); beep(200, 0.1); }
+    if (a === 0 && (c.alt || 0) > 0.02) { const sp = Math.hypot(c.vx, c.vy); hint(sp < 9 || c.kind === 'roadsterAir' ? 'Wylądowałeś!' : 'Twarde lądowanie!', 1.4); if (sp >= 9 && c.kind !== 'roadsterAir') damage(c, sp * 3); beep(200, 0.1); }
     c.alt = a;
   } else c.alt = Math.max(0, Math.min(1, (c.alt || 0) - 0.5 * dt));
   c.rotor = (c.rotor || 0) + dt * (8 + 30 * (mine ? 1 : c.alt));
@@ -4126,6 +4146,9 @@ function stepHeli(c, inp, dt) {
 function drawHeli(c) {
   if (K(c).plane) return drawPlane(c);
   const a = c.alt || 0, sh = a * 5;
+  if (c.kind === 'roadsterAir') { const k = K(c); ctx.save(); ctx.translate(c.x + 0.6 + sh, c.y + 0.7 + sh * 1.2); ctx.rotate(c.h); ctx.fillStyle = `rgba(0,0,0,${0.35 - a * 0.15})`; ctx.beginPath(); ctx.roundRect(-k.L / 2, -k.W / 2, k.L, k.W, 0.6); ctx.fill(); ctx.restore();
+    ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.h); const sc = 1 + a * 0.25; ctx.scale(sc, sc); if (c.sprite) ctx.drawImage(c.sprite, -k.L / 2, -k.W / 2, k.L, k.W);
+    ctx.fillStyle = `rgba(120,200,255,${0.5 + Math.random() * 0.3})`; for (const y of [-0.6, 0.6]) { ctx.beginPath(); ctx.ellipse(-k.L / 2 - 0.4, y, 0.6, 0.18, 0, 0, 7); ctx.fill(); } ctx.restore(); return; }
   ctx.save(); ctx.translate(c.x + 0.6 + sh, c.y + 0.7 + sh * 1.2); ctx.rotate(c.h); ctx.fillStyle = `rgba(0,0,0,${0.35 - a * 0.12})`;
   ctx.beginPath(); ctx.ellipse(0.6, 0, 2.6, 1.15, 0, 0, 7); ctx.fill(); ctx.fillRect(-4.6, -0.25, 4, 0.5); ctx.beginPath(); ctx.arc(0.6, 0, 5.2, 0, 7); ctx.fillStyle = `rgba(0,0,0,${0.08})`; ctx.fill(); ctx.restore();
   ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.h); const s = (1 + a * 0.12) * K(c).L / 9.6; ctx.scale(s, s);
@@ -5073,6 +5096,7 @@ addEventListener('keydown', e => {
   if (!$('how').hidden) { if (e.code === 'Escape') howOpen(false); return; }
   if (!running && (e.code === 'Enter' || e.code === 'Space') && !$('go').disabled) { start(); return; }
   const inHeli = player.mode === 'car' && K(player.car).fly && !K(player.car).plane;
+  if (e.code === 'Space' && running && !e.repeat && player.mode === 'car' && !player.car.dead && (player.car.kind === 'roadster' || player.car.kind === 'roadsterAir')) { toggleRoadsterFly(player.car); keys.hand = 0; e.preventDefault(); return; }
   if ((e.code === 'KeyQ' || e.code === 'KeyF') && inHeli) { heliKey[e.code === 'KeyQ' ? 'up' : 'down'] = 1; return; }
   if (e.code === 'KeyE' || e.code === 'KeyF' || e.code === 'Enter') toggleVehicle();
   if (e.code === 'Escape' && shopOpen) closeShop();
@@ -5174,7 +5198,7 @@ function toggle3D(force) {
   if (!on) { if (r3mod) r3mod.off(); document.body.classList.remove('r3'); return; }
   if (!P) return;
   hint('Ładuję 3D…', 2);
-  import('./game3d.js?v=0.65').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
+  import('./game3d.js?v=0.66').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
     .catch(e => { console.error(e); SET.r3d = false; saveSet(); updateBtn3D(); hint('Twoje urządzenie nie obsługuje 3D', 3); });
 }
 function updateBtn3D() { const b = $('btn3d'); if (b) b.textContent = SET.r3d ? '🧊 TRYB 3D: WŁ.' : '🧊 TRYB 3D (TEST): WYŁ.'; }
@@ -6157,5 +6181,5 @@ function drawFishHUD() {                             // screen space: the reelin
     banner('🎁 PREZENT OD TWÓRCÓW', '+1 000 000 pkt na zakupy. Wesołych Świąt!', 4, '#ffcf1a'); beep(880, 0.15); beep(1320, 0.2, 'sine', 0.05, 0.15); saveProgress(); };
   addEventListener('keydown', e => { if (e.key.length !== 1) return; typed = (typed + e.key.toLowerCase()).slice(-6); if (typed === 'milion') { typed = ''; gift(); } });
   document.getElementById('score')?.addEventListener('pointerdown', () => { const n = performance.now(); taps = n - tapT < 600 ? taps + 1 : 1; tapT = n; if (taps >= 7) { taps = 0; gift(); } }); }
-window.__game = {BM, openBM, bmTake, armyAir, wear, openWear, applyLook, OUTFITS, nearWear, nuke, nukeS, XMAS, isXTree, XCOL, P, PB, pb, startMission, booths, getMission: () => mission, riders, PLACE, boost, AIR, PSHAPE, airShop, openAirShop, takePlane, BP, rampAt, KART, kartRace, startKartRace, kNearest, LAKE, fishing, FISH, drawFishPic, onJetty, openFishShop, sfx, playSfx, mg, openMG, MGAMES, mgInp, call, offerCall, answerCall, dealer, buyCar, homeSpots, superC, sellHot, get buildings() { return buildings; }, streetOf, pkgs, RAMPS, ramp, blocks, copShots, NAMED, SET, openBig, openMenu, get pin() { return pin; }, set pin(v) { pin = v; }, get bigOn() { return bigOn; }, get menuOpen() { return menuOpen; }, onCarKill, startRamp, set wanted(v) { wanted = v; }, gunShop, buyArm, shootArm, bullets, cycleArm, get shotKey() { return shotKey; }, set shotKey(v) { shotKey = v; }, shopAction, riders, streetLabels: () => streetLabels, haunt, monsters, awaken, KINDS, spawnBonus, explode, get bonusVeh() { return bonusVeh; }, get jets() { return jets; }, makeCar, joy, drunks, get clock() { return clock; }, set clock(v) { clock = v; }, isNight, locals, balls, get zombie() { return zombie; }, cars, npcs, posts, pickups, police, addWanted, get wanted() { return wanted; }, damage, booths, prog, get mission() { return mission; }, startMission, PLACE, wrecks, get yard() { return yard; }, ped, player, keys, cam, respawn, toggleVehicle, G, get __labels() { return labels; }, K, CAR_COLORS, darkness, actor, fx, shells, nearestEnterable, missionTarget, drawGround3D, get P() { return P; }, get W() { return W; }, get H() { return H; }, get G3() { return G3; }, set G3(v) { G3 = v; }, get roads() { return roads; }, get pitches() { return pitches; }, TREE_DARK, TREE_LIGHT, get dt3() { return lastDt; }, ewa, get areas() { return areas; }, surfaceAt, collideCircle};
+window.__game = {takeTesla, TESLA_PRICE, openDealer, BM, openBM, bmTake, armyAir, wear, openWear, applyLook, OUTFITS, nearWear, nuke, nukeS, XMAS, isXTree, XCOL, P, PB, pb, startMission, booths, getMission: () => mission, riders, PLACE, boost, AIR, PSHAPE, airShop, openAirShop, takePlane, BP, rampAt, KART, kartRace, startKartRace, kNearest, LAKE, fishing, FISH, drawFishPic, onJetty, openFishShop, sfx, playSfx, mg, openMG, MGAMES, mgInp, call, offerCall, answerCall, dealer, buyCar, homeSpots, superC, sellHot, get buildings() { return buildings; }, streetOf, pkgs, RAMPS, ramp, blocks, copShots, NAMED, SET, openBig, openMenu, get pin() { return pin; }, set pin(v) { pin = v; }, get bigOn() { return bigOn; }, get menuOpen() { return menuOpen; }, onCarKill, startRamp, set wanted(v) { wanted = v; }, gunShop, buyArm, shootArm, bullets, cycleArm, get shotKey() { return shotKey; }, set shotKey(v) { shotKey = v; }, shopAction, riders, streetLabels: () => streetLabels, haunt, monsters, awaken, KINDS, spawnBonus, explode, get bonusVeh() { return bonusVeh; }, get jets() { return jets; }, makeCar, joy, drunks, get clock() { return clock; }, set clock(v) { clock = v; }, isNight, locals, balls, get zombie() { return zombie; }, cars, npcs, posts, pickups, police, addWanted, get wanted() { return wanted; }, damage, booths, prog, get mission() { return mission; }, startMission, PLACE, wrecks, get yard() { return yard; }, ped, player, keys, cam, respawn, toggleVehicle, G, get __labels() { return labels; }, K, CAR_COLORS, darkness, actor, fx, shells, nearestEnterable, missionTarget, drawGround3D, get P() { return P; }, get W() { return W; }, get H() { return H; }, get G3() { return G3; }, set G3(v) { G3 = v; }, get roads() { return roads; }, get pitches() { return pitches; }, TREE_DARK, TREE_LIGHT, get dt3() { return lastDt; }, ewa, get areas() { return areas; }, surfaceAt, collideCircle};
 }
