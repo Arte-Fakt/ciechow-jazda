@@ -232,6 +232,10 @@ Każdy push na gałąź `main` automatycznie publikuje katalog `game/` na GitHub
 - Co jakiś czas ktoś kupuje auto i odjeżdża, a na plac przyjeżdża nowy towar.
 - Nowe pojazdy: Wyścigówka i Motor.
 
+## 0.74 – stok i skocznia w 3D
+
+Stok leży między górką a skocznią. Skocznia w 3D: wieża startowa, rozbieg na podporach z barierkami, wyprofilowany zeskok z znacznikami.
+
 ## 0.72 – stok narciarski i skocznia
 
 Obok górki saneczkowej: stok (5000 m wysokości, 3 km zjazdu) z 8 parami nart i snowboardów do kupienia i ulepszania oraz skocznia z wieżą 2000 m i mini-grą skoku (odbicie, sylwetka, telemark).

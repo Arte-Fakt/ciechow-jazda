@@ -743,12 +743,16 @@ function buildWinter() {                           // the ski slope (big snowy h
     scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(S.x, ys + 7, S.y), new THREE.Vector3(K.x, y0 + 42, K.y)]), new THREE.LineBasicMaterial({color: '#222'})));
     booth(S, red); }
   const J = g.JUMP && g.JUMP.hill; if (J) { const y0 = hAt(J.x, J.y), G = new THREE.Group(); G.position.set(J.x, y0, J.y); scene.add(G);
-    const tw = new THREE.Mesh(box(6, 60, 6), grey); tw.position.set(0, 30, -28); G.add(tw); const top = new THREE.Mesh(box(8, 4, 8), red); top.position.set(0, 62, -28); G.add(top);
-    const inL = Math.hypot(30, 54), inr = new THREE.Mesh(box(4, 1, inL), snow); inr.position.set(0, 60 - 27 + 2, -28 + 15); inr.rotation.x = Math.atan2(54, 30) * -1 + Math.PI / 2 * 0; inr.lookAt(G.position.x * 0, 8, 2); G.add(inr);
-    inr.position.set(0, 35, -13); inr.rotation.set(Math.atan2(54, 30), 0, 0);
-    const legs = new THREE.Mesh(box(3, 30, 3), grey); legs.position.set(0, 15, -8); G.add(legs);
-    const lh = new THREE.Shape(); lh.moveTo(0, 6); lh.lineTo(34, -0.2); lh.lineTo(0, -0.2); lh.closePath();
-    const lg = new THREE.ExtrudeGeometry(lh, {depth: 24, bevelEnabled: false}); lg.translate(0, 0, -12); const land = new THREE.Mesh(lg, snow); land.rotation.y = -Math.PI / 2; land.position.set(0, 0, 0); G.add(land);
+    const beam = (a, b, w, t, m) => { const d = new THREE.Vector3().subVectors(b, a), o = new THREE.Mesh(box(w, t, d.length()), m); o.position.copy(a).addScaledVector(d, 0.5); o.lookAt(b); G.add(o); return o; };
+    const top = new THREE.Vector3(0, 72, -46), lip = new THREE.Vector3(0, 13, -4);
+    const tw = new THREE.Mesh(box(7, 72, 7), grey); tw.position.set(0, 36, -48); G.add(tw);                 // start tower
+    const cab = new THREE.Mesh(box(9, 5, 9), red); cab.position.set(0, 74, -48); G.add(cab);
+    beam(top, lip, 4.2, 0.8, grey); beam(top.clone().add(new THREE.Vector3(0, 0.5, 0)), lip.clone().add(new THREE.Vector3(0, 0.5, 0)), 2.6, 0.3, snow);   // in-run with snow track
+    for (const f of [0.25, 0.5, 0.75]) { const p = top.clone().lerp(lip, f); const leg = new THREE.Mesh(box(1.2, p.y, 1.2), grey); leg.position.set(0, p.y / 2, p.z); G.add(leg); }
+    for (const sz of [-1, 1]) { beam(top.clone().add(new THREE.Vector3(sz * 2.3, 1.2, 0)), lip.clone().add(new THREE.Vector3(sz * 2.3, 1.2, 0)), 0.15, 0.15, red); }   // railings
+    const lh = new THREE.Shape(); lh.moveTo(-4, 0); lh.lineTo(-4, 11); lh.quadraticCurveTo(8, 10, 22, 4); lh.quadraticCurveTo(38, -0.5, 60, 0); lh.closePath();   // landing hill, side profile
+    const lg = new THREE.ExtrudeGeometry(lh, {depth: 22, bevelEnabled: false}); lg.translate(0, 0, -11); const land = new THREE.Mesh(lg, snow); land.rotation.y = -Math.PI / 2; G.add(land);
+    for (const [z, c] of [[20, '#2a6fd6'], [32, '#e33'], [44, '#2a6fd6']]) for (const sx of [-11.5, 11.5]) { const m = new THREE.Mesh(box(0.3, 1.6, 0.3), mat(c)); m.position.set(sx, 6 - z * 0.1, z); G.add(m); }
     booth(g.JUMP.spot, blue); }
 }
 function buildBlackMarket() {                       // camo tent, crates, barrels, campfire, a jeep wreck and a seller
