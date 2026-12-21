@@ -3626,7 +3626,7 @@ function renderDealer() {
     r.append(bt); el.append(r); }
   { const r = document.createElement('div'); r.className = 'srow';
     r.innerHTML = '<div><b style="color:#ff5a5a">Tesla Roadster</b><small></small></div>';
-    r.querySelector('small').textContent = 'Elektryczny supersamochód do 250 km/h. Spacja – wzlatuje w powietrze (Q/F – wyżej/niżej, Spacja – ląduje).' + (prog.tesla ? ' Twoja – Franek podstawi ją na ulicę.' : '');
+    r.querySelector('small').textContent = 'Elektryczny supersamochód do 250 km/h. Spacja – wzlatuje i wznosi się wysoko jak samolot, Q – w dół i lądowanie.' + (prog.tesla ? ' Twoja – Franek podstawi ją na ulicę.' : '');
     const bt = document.createElement('button');
     if (prog.tesla) { bt.textContent = 'Wyprowadź Teslę'; bt.onclick = takeTesla; }
     else { bt.textContent = 'Kup · ' + fmt(TESLA_PRICE); bt.disabled = prog.score < TESLA_PRICE; bt.onclick = () => { if (prog.score < TESLA_PRICE || !spend(TESLA_PRICE)) return; prog.tesla = 1; saveProgress(); banner('KUPIONE!', 'Tesla Roadster jest twoja. Spacja – i lecisz!', 3.5, '#ff5a5a'); takeTesla(); }; }
@@ -3644,11 +3644,10 @@ function takeTesla() {
   for (let i = cars.length - 1; i >= 0; i--) { const c = cars[i]; if (c.ownTesla && !(player.mode === 'car' && c === player.car)) { cars.splice(i, 1); if (player.last === c) player.last = null; } }
   const rp = nearestRoadPoint(dealer.lot.x, dealer.lot.y), c = makeCar(rp.x, rp.y, rp.h, 0, 'roadster'); c.ownTesla = true; cars.push(c);
   closeDealer(); Object.assign(player, {car: c, last: c, mode: 'car'}); setMode();
-  hint('Tesla Roadster: Spacja – start w powietrze, Q/F – wyżej/niżej, Spacja – lądowanie', 4);
+  hint('Tesla Roadster: Spacja – w górę (wysoko jak samolot), Q – w dół i lądowanie', 4);
 }
 function toggleRoadsterFly(c) {
-  if (c.kind === 'roadster') { c.kind = 'roadsterAir'; c.alt = 0.35; c.landing = false; beep(300, 0.3, 'sawtooth', 0.05); hint('Lecisz! Q – wyżej, F – niżej, Spacja – lądowanie', 2.5); }
-  else { c.landing = true; hint('Lądowanie…', 1.2); }
+  if (c.kind === 'roadster') { c.kind = 'roadsterAir'; c.alt = 0.06; beep(300, 0.3, 'sawtooth', 0.05); hint('Lecisz! Trzymaj Spację – w górę, Q – w dół i lądowanie', 3); }
 }
 function takeTank() {
   for (let i = cars.length - 1; i >= 0; i--) { const c = cars[i]; if (c.ownTank && !(player.mode === 'car' && c === player.car)) { cars.splice(i, 1); if (player.last === c) player.last = null; } }
@@ -4122,12 +4121,12 @@ function fireMG(c) {                                // helicopter chin gun: fast
   fx.push({x: sx, y: sy, vx: 0, vy: 0, t: 0, T: 0.06, r0: 0.5, r1: 0.9, col: '255,230,150', a: 1, add: true});
   if (Math.random() < 0.5) beep(150 + Math.random() * 60, 0.03, 'square', 0.035); noise(c.x, c.y, 40);
 }
-const heliKey = {up: 0, down: 0};
-addEventListener('blur', () => { heliKey.up = heliKey.down = 0; });
+const heliKey = {up: 0, down: 0}, teslaKey = {up: 0, down: 0};
+addEventListener('blur', () => { heliKey.up = heliKey.down = teslaKey.up = teslaKey.down = 0; });
 function stepHeli(c, inp, dt) {
   const mine = isMine(c);
   if (mine) {                                       // Q climbs, F descends; holding gas on the ground lifts off a little (touch screens)
-    const v = (heliKey.up ? 0.55 : 0) - (heliKey.down || c.landing ? 0.55 : 0) + (inp.up && c.alt < 0.3 ? 0.4 : 0);
+    const tz = c.kind === 'roadsterAir', v = tz ? (teslaKey.up ? 0.3 : 0) - (teslaKey.down ? 0.35 : 0) + (inp.up && c.alt < 0.05 ? 0.4 : 0) : (heliKey.up ? 0.55 : 0) - (heliKey.down ? 0.55 : 0) + (!tz && inp.up && c.alt < 0.3 ? 0.4 : 0);
     let a = Math.max(0, Math.min(1, (c.alt || 0) + v * dt));
     if (a < 0.12 && v < 0 && buildingHit(c.x, c.y, 2.5)) { a = 0.12; if (hintTimer <= 0) hint('Tu nie wylądujesz – znajdź płaski teren', 1.2); }
     if (a === 0 && (c.alt || 0) > 0.02) { const sp = Math.hypot(c.vx, c.vy); hint(sp < 9 || c.kind === 'roadsterAir' ? 'Wylądowałeś!' : 'Twarde lądowanie!', 1.4); if (sp >= 9 && c.kind !== 'roadsterAir') damage(c, sp * 3); beep(200, 0.1); }
@@ -4146,8 +4145,8 @@ function stepHeli(c, inp, dt) {
 function drawHeli(c) {
   if (K(c).plane) return drawPlane(c);
   const a = c.alt || 0, sh = a * 5;
-  if (c.kind === 'roadsterAir') { const k = K(c); ctx.save(); ctx.translate(c.x + 0.6 + sh, c.y + 0.7 + sh * 1.2); ctx.rotate(c.h); ctx.fillStyle = `rgba(0,0,0,${0.35 - a * 0.15})`; ctx.beginPath(); ctx.roundRect(-k.L / 2, -k.W / 2, k.L, k.W, 0.6); ctx.fill(); ctx.restore();
-    ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.h); const sc = 1 + a * 0.25; ctx.scale(sc, sc); if (c.sprite) ctx.drawImage(c.sprite, -k.L / 2, -k.W / 2, k.L, k.W);
+  if (c.kind === 'roadsterAir') { const k = K(c), sh = a * 14; ctx.save(); ctx.translate(c.x + 0.6 + sh, c.y + 0.7 + sh * 1.2); ctx.rotate(c.h); ctx.fillStyle = `rgba(0,0,0,${0.35 - a * 0.15})`; ctx.beginPath(); ctx.roundRect(-k.L / 2, -k.W / 2, k.L, k.W, 0.6); ctx.fill(); ctx.restore();
+    ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.h); const sc = 1 + a * 0.5; ctx.scale(sc, sc); if (c.sprite) ctx.drawImage(c.sprite, -k.L / 2, -k.W / 2, k.L, k.W);
     ctx.fillStyle = `rgba(120,200,255,${0.5 + Math.random() * 0.3})`; for (const y of [-0.6, 0.6]) { ctx.beginPath(); ctx.ellipse(-k.L / 2 - 0.4, y, 0.6, 0.18, 0, 0, 7); ctx.fill(); } ctx.restore(); return; }
   ctx.save(); ctx.translate(c.x + 0.6 + sh, c.y + 0.7 + sh * 1.2); ctx.rotate(c.h); ctx.fillStyle = `rgba(0,0,0,${0.35 - a * 0.12})`;
   ctx.beginPath(); ctx.ellipse(0.6, 0, 2.6, 1.15, 0, 0, 7); ctx.fill(); ctx.fillRect(-4.6, -0.25, 4, 0.5); ctx.beginPath(); ctx.arc(0.6, 0, 5.2, 0, 7); ctx.fillStyle = `rgba(0,0,0,${0.08})`; ctx.fill(); ctx.restore();
@@ -5068,7 +5067,7 @@ function frame(t) {
   cam.x += (tx - cam.x) * follow; cam.y += (ty - cam.y) * follow;
   const active = keys.up || keys.down || keys.left || keys.right || joy.on || speed > (foot ? 0.8 : 2);
   if (active && !pinch.on) cam.user += (1 - cam.user) * Math.min(1, dt * 2.5);        // moving: back to the default view
-  const tz = (foot ? Math.min(32, baseZoom() * 2.6) : baseZoom() * (1 - 0.38 * Math.min(speed / 30, 1)) * (K(player.car).bonus ? 1 : 1 + 0.35 * (1 - Math.min(speed / 10, 1))) * (K(player.car).plane ? 0.62 * Math.min(1, Math.sqrt(10 / K(player.car).L)) / (1 + (player.car.alt || 0) * 0.8) : K(player.car).fly ? 0.72 : K(player.car).bonus ? 0.82 : 1)) * cam.user;
+  const tz = (foot ? Math.min(32, baseZoom() * 2.6) : baseZoom() * (1 - 0.38 * Math.min(speed / 30, 1)) * (K(player.car).bonus ? 1 : 1 + 0.35 * (1 - Math.min(speed / 10, 1))) * (K(player.car).plane ? 0.62 * Math.min(1, Math.sqrt(10 / K(player.car).L)) / (1 + (player.car.alt || 0) * 0.8) : player.car.kind === 'roadsterAir' ? 0.72 / (1 + (player.car.alt || 0) * 0.8) : K(player.car).fly ? 0.72 : K(player.car).bonus ? 0.82 : 1)) * cam.user;
   cam.z += (tz - cam.z) * Math.min(1, dt * (pinch.on || zoomT > 0 ? 12 : 2)); zoomT -= dt;
   cam.shake *= Math.exp(-dt * 8);
   draw(); updateRampHud(); updateHud(dt); updateMissionHud(dt); updatePoliceHud(); updateArmyHud(); engineSound();
@@ -5096,7 +5095,8 @@ addEventListener('keydown', e => {
   if (!$('how').hidden) { if (e.code === 'Escape') howOpen(false); return; }
   if (!running && (e.code === 'Enter' || e.code === 'Space') && !$('go').disabled) { start(); return; }
   const inHeli = player.mode === 'car' && K(player.car).fly && !K(player.car).plane;
-  if (e.code === 'Space' && running && !e.repeat && player.mode === 'car' && !player.car.dead && (player.car.kind === 'roadster' || player.car.kind === 'roadsterAir')) { toggleRoadsterFly(player.car); keys.hand = 0; e.preventDefault(); return; }
+  if (e.code === 'Space' && running && !e.repeat && player.mode === 'car' && !player.car.dead && (player.car.kind === 'roadster' || player.car.kind === 'roadsterAir')) { if (player.car.kind === 'roadster') toggleRoadsterFly(player.car); teslaKey.up = 1; keys.hand = 0; e.preventDefault(); return; }
+  if (e.code === 'KeyQ' && player.mode === 'car' && player.car.kind === 'roadsterAir') { teslaKey.down = 1; return; }
   if ((e.code === 'KeyQ' || e.code === 'KeyF') && inHeli) { heliKey[e.code === 'KeyQ' ? 'up' : 'down'] = 1; return; }
   if (e.code === 'KeyE' || e.code === 'KeyF' || e.code === 'Enter') toggleVehicle();
   if (e.code === 'Escape' && shopOpen) closeShop();
@@ -5117,7 +5117,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Escape') { if (bigOn) closeBig(); else if (menuOpen) closeMenu(); }
   if (e.code === 'KeyN') toggleSound();
 });
-addEventListener('keyup', e => { if (e.code === 'KeyQ') heliKey.up = 0; if (e.code === 'KeyF') heliKey.down = 0; if (e.code === 'Space' || e.code === 'Enter') mgKeyHold = false; if (KEYMAP[e.code]) keys[KEYMAP[e.code]] = 0; if (e.code === 'ControlLeft' || e.code === 'ControlRight' || e.code === 'KeyX') shotKey = 0; });
+addEventListener('keyup', e => { if (e.code === 'Space') teslaKey.up = 0; if (e.code === 'KeyQ') { heliKey.up = 0; teslaKey.down = 0; } if (e.code === 'KeyF') heliKey.down = 0; if (e.code === 'Space' || e.code === 'Enter') mgKeyHold = false; if (KEYMAP[e.code]) keys[KEYMAP[e.code]] = 0; if (e.code === 'ControlLeft' || e.code === 'ControlRight' || e.code === 'KeyX') shotKey = 0; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = 0; shotKey = 0; });
 $('tF').addEventListener('pointerdown', e => { e.preventDefault(); pressShot(); try { $('tF').setPointerCapture(e.pointerId); } catch (_) {} });
 for (const ev of ['pointerup', 'pointercancel']) $('tF').addEventListener(ev, () => { shotKey = 0; });
@@ -5198,7 +5198,7 @@ function toggle3D(force) {
   if (!on) { if (r3mod) r3mod.off(); document.body.classList.remove('r3'); return; }
   if (!P) return;
   hint('Ładuję 3D…', 2);
-  import('./game3d.js?v=0.66').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
+  import('./game3d.js?v=0.67').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
     .catch(e => { console.error(e); SET.r3d = false; saveSet(); updateBtn3D(); hint('Twoje urządzenie nie obsługuje 3D', 3); });
 }
 function updateBtn3D() { const b = $('btn3d'); if (b) b.textContent = SET.r3d ? '🧊 TRYB 3D: WŁ.' : '🧊 TRYB 3D (TEST): WYŁ.'; }

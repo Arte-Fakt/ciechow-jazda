@@ -232,6 +232,10 @@ Każdy push na gałąź `main` automatycznie publikuje katalog `game/` na GitHub
 - Co jakiś czas ktoś kupuje auto i odjeżdża, a na plac przyjeżdża nowy towar.
 - Nowe pojazdy: Wyścigówka i Motor.
 
+## 0.67 – Tesla lata wysoko
+
+Trzymanie Spacji wznosi Teslę na wysokość samolotów, Q – w dół i lądowanie.
+
 ## 0.66 – latająca Tesla Roadster
 
 U Franka (Leśna 39) można kupić Teslę Roadster za 2 000 000 pkt. Spacja – start w powietrze, Q/F – wyżej/niżej, Spacja – lądowanie.

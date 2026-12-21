@@ -558,7 +558,7 @@ function updateCars(a, k) {
     seen.add(c);
     const fx = Math.cos(c.h), fy = Math.sin(c.h), L2 = g.K(c).L / 2, W2 = g.K(c).W / 2;
     const pf = Math.atan2(hAt(c.x + fx * L2, c.y + fy * L2) - hAt(c.x - fx * L2, c.y - fy * L2), 2 * L2), pr = Math.atan2(hAt(c.x - fy * W2, c.y + fx * W2) - hAt(c.x + fy * W2, c.y - fx * W2), 2 * W2);
-    m.position.set(c.x, hAt(c.x, c.y) + (g.K(c).plane ? (c.alt || 0) * g.AIR.alt : g.K(c).fly ? (c.alt || 0) * 6 : 0) + (c.z || 0), c.y); m.rotation.set(-pr + (c.dead && m.userData.rider ? 1.35 : 0) + (g.K(c).plane ? -(c.bank || 0) : 0), -c.h, pf + (g.K(c).plane && c.alt > 0 ? 0.12 : 0) + (c.air ? Math.max(-0.5, Math.min(0.5, c.vz * 0.06)) : c.onRamp ? 0.35 : 0), 'YXZ');
+    m.position.set(c.x, hAt(c.x, c.y) + (g.K(c).plane ? (c.alt || 0) * g.AIR.alt : c.kind === 'roadsterAir' ? (c.alt || 0) * g.AIR.alt : g.K(c).fly ? (c.alt || 0) * 6 : 0) + (c.z || 0), c.y); m.rotation.set(-pr + (c.dead && m.userData.rider ? 1.35 : 0) + (g.K(c).plane ? -(c.bank || 0) : 0), -c.h, pf + (g.K(c).plane && c.alt > 0 ? 0.12 : 0) + (c.air ? Math.max(-0.5, Math.min(0.5, c.vz * 0.06)) : c.onRamp ? 0.35 : 0), 'YXZ');
     m.userData.body.color.set(c.dead ? '#2a2622' : c.cop ? '#f4f4f4' : g.CAR_COLORS[(c.color | 0) % g.CAR_COLORS.length][0]);
     if (m.userData.wheels.length) { const sp = (c.vx * fx + c.vy * fy) * (g.dt3 || 0.016); for (const [w, r] of m.userData.wheels) w.rotation.z -= sp / r; }
     if (m.userData.rotor) m.userData.rotor.rotation.y += 0.9;
@@ -824,6 +824,7 @@ function render() {
   }
   if (!foot && g.K(g.player.car).plane && view !== 2) { const c = g.player.car, L = g.K(c).L, up = (c.alt || 0) * g.AIR.alt;
     px = a.x - dx * (dist0(view) + L * 1.2); pz = a.y - dy * (dist0(view) + L * 1.2); py += L * 0.35 + up; ly += up + L * 0.1; lx = a.x + dx * L; lz = a.y + dy * L; }
+  if (!foot && g.player.car.kind === 'roadsterAir') { const up = (g.player.car.alt || 0) * g.AIR.alt; py += up + up * 0.15; ly += up; if (view === 2) py += up * 0.8; }
   if (!foot && view === 2 && g.K(g.player.car).plane) py += 40 + (g.player.car.alt || 0) * 60;
   if (!foot && view !== 2 && !g.K(g.player.car).plane && g.K(g.player.car).L > 12) { const L = g.K(g.player.car).L;   // huge vehicles (Ratte): pull the camera back and up
     px = a.x - dx * (dist0(view) + L * 0.9); pz = a.y - dy * (dist0(view) + L * 0.9); py += L * 0.45; ly += L * 0.12; }
