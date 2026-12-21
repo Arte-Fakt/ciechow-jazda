@@ -232,6 +232,10 @@ Każdy push na gałąź `main` automatycznie publikuje katalog `game/` na GitHub
 - Co jakiś czas ktoś kupuje auto i odjeżdża, a na plac przyjeżdża nowy towar.
 - Nowe pojazdy: Wyścigówka i Motor.
 
+## 0.85 – zdrowie i głód
+
+Paski zdrowia i głodu w HUD. Po utracie zdrowia odrodzenie na lotnisku. Głód spada z ruchem, przy zerze zabiera zdrowie; dania w MFC go uzupełniają.
+
 ## 0.84 – większe wybuchy Lancastera
 
 Wybuch bomby z Lancastera ma 29 m średnicy zamiast 22 m.

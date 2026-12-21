@@ -623,7 +623,7 @@ function step(dt) {
   for (const n of npcs) stepNpc(n, dt);
   stepLocals(dt); stepRiders(dt);
   if (player.mode === 'foot') stepPed(dt);
-  if (running) { stepMissions(dt); stepPolice(dt); stepShop(); stepPickups(dt); stepDayNight(dt); stepBonus(dt); stepHaunt(dt); stepGunShop(); stepDealer(dt); stepFishing(dt); stepBurning(dt); stepKarting(dt); stepPaintball(dt); stepNuke(dt); stepWear(); stepSledWorld(); stepWinterWorld(); stepBunker(dt); stepMFC(dt); stepArmyAir(dt); stepXmasGift(dt); stepBM(); stepBoost(dt); stepAirport(dt); stepHomes(dt); stepCall(dt); stepMGWorld(); }
+  if (running) { stepMissions(dt); stepPolice(dt); stepShop(); stepPickups(dt); stepDayNight(dt); stepBonus(dt); stepHaunt(dt); stepGunShop(); stepDealer(dt); stepFishing(dt); stepBurning(dt); stepKarting(dt); stepPaintball(dt); stepNuke(dt); stepWear(); stepSledWorld(); stepWinterWorld(); stepBunker(dt); stepMFC(dt); stepVitals(dt); stepArmyAir(dt); stepXmasGift(dt); stepBM(); stepBoost(dt); stepAirport(dt); stepHomes(dt); stepCall(dt); stepMGWorld(); }
   stepArms(dt); stepEwa(dt);
   if (running) { stepLife(dt); stepStats(dt); stepPackages(); stepRamps(dt); stepBlocks(dt); stepVillagers(dt); stepPin(); }
 }
@@ -2156,16 +2156,16 @@ function stepArmyAir(dt) {
     armyAir.cd = 14; const a = actor(), ang = Math.random() * 6.28, c = makeCar(a.x + Math.cos(ang) * 230, a.y + Math.sin(ang) * 230, ang + Math.PI, 2, 'apache');
     c.alt = 1; c.army = {hp: 160, mg: 1, rk: 3 + Math.random() * 2, burst: 0, leave: false}; cars.push(c); }
   for (const t of armyAir.tracers) t.t += dt; armyAir.tracers = armyAir.tracers.filter(t => t.t < 0.08);
-  if (!four) armyAir.hits = Math.max(0, armyAir.hits - dt * 10);
+
 }
-function armyHitPlayer(dmg, title = 'ZESTRZELONY!', text = 'Wojsko cię dopadło. Budzisz się pod kościołem.') {
+function armyHitPlayer(dmg, title = 'ZESTRZELONY!', text = 'Wojsko cię dopadło. Budzisz się na lotnisku.') {
   if (player.mode === 'car' && !player.car.dead) { damage(player.car, dmg); return; }
   if (prog.bm?.vest) dmg *= 0.5;
-  armyAir.hits += dmg; ped.down = Math.max(ped.down, dmg > 15 ? 1.2 : 0); cam.shake = Math.max(cam.shake, 0.25);
+  armyAir.hits += dmg; vit.hitT = 0; ped.down = Math.max(ped.down, dmg > 15 ? 1.2 : 0); cam.shake = Math.max(cam.shake, 0.25);
   if (armyAir.hits >= 100) { armyAir.hits = 0;
     if (player.mode === 'car') { const c = player.car, sp = doorSpot(c) || [c.x + 2, c.y]; player.mode = 'foot'; player.last = c; Object.assign(ped, {x: sp[0], y: sp[1]}); }
-    const k = PLACE.kosciol || ped; Object.assign(ped, {x: k.x, y: k.y, vx: 0, vy: 0, down: 0}); cam.px = cam.py = 0; setMode();
-    for (const c of cars) if (c.army) c.army.leave = true;
+    const k = AIR.term ? {x: AIR.term.x - 14, y: AIR.term.y} : PLACE.kosciol || ped; Object.assign(ped, {x: k.x, y: k.y, vx: 0, vy: 0, down: 0}); cam.px = cam.py = 0; setMode();
+    for (const c of cars) if (c.army) c.army.leave = true; prog.food = Math.max(prog.food ?? 100, 50);
     loseLife(title, text); }
 }
 function stepArmyHeli(c, dt) {
@@ -4130,7 +4130,7 @@ function mgDraw() {
   const s = mg.s || {W: c.clientWidth, H: c.clientHeight, time: 0, score: 0, msgs: []};
   if (!mg.s) { const d = MGAMES[mg.k]; const tmp = {...s, msg() {}, end() {}}; d.init(tmp); d.draw(tmp, g); return; }
   const ride3 = mg.k === 'sled' || mg.k === 'jump';
-  if (ride3 && !r3mod && !r3loading) { r3loading = true; import('./game3d.js?v=0.84').then(m => { r3mod = m; }).catch(() => {}); }
+  if (ride3 && !r3mod && !r3loading) { r3loading = true; import('./game3d.js?v=0.85').then(m => { r3mod = m; }).catch(() => {}); }
   s.r3 = ride3 && r3mod && r3mod.rideDraw ? r3mod.rideDraw(mg.k, s, c) : false; if (!s.r3 && r3mod && r3mod.rideHide) r3mod.rideHide();
   MGAMES[mg.k].draw(s, g);
   $('mgScore').textContent = s.score + (MGAMES[mg.k].unit || ''); $('mgTime').textContent = mg.k === 'jump' ? '' : mg.k === 'sled' ? s.time.toFixed(1).replace('.', ',') + ' s' : Math.max(0, Math.ceil(s.left)) + ' s';
@@ -5253,7 +5253,7 @@ function toggle3D(force) {
   if (!on) { if (r3mod) r3mod.off(); document.body.classList.remove('r3'); return; }
   if (!P) return;
   hint('Ładuję 3D…', 2);
-  import('./game3d.js?v=0.84').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
+  import('./game3d.js?v=0.85').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
     .catch(e => { console.error(e); SET.r3d = false; saveSet(); updateBtn3D(); hint('Twoje urządzenie nie obsługuje 3D', 3); });
 }
 function updateBtn3D() { const b = $('btn3d'); if (b) b.textContent = SET.r3d ? '🧊 TRYB 3D: WŁ.' : '🧊 TRYB 3D (TEST): WYŁ.'; }
@@ -6180,7 +6180,7 @@ function bunkGuards() {
   for (const l of BUNK.lau) { l.dead = false; l.hp = 3; }
 }
 const inBunker = (x, y) => BUNK.c && Math.abs(x - BUNK.c.x) < BW && Math.abs(y - BUNK.c.y) < BH;
-function bunkerHitPlayer(dmg) { armyHitPlayer(dmg, 'POKONANY!', 'Strażnicy bunkra cię dopadli. Budzisz się pod kościołem.'); }
+function bunkerHitPlayer(dmg) { armyHitPlayer(dmg, 'POKONANY!', 'Strażnicy bunkra cię dopadli. Budzisz się na lotnisku.'); }
 function stepBunker(dt) {
   const C = BUNK.c; if (!C) return; const a = actor(), d = Math.hypot(a.x - C.x, a.y - C.y);
   if (d > 300) { if (BUNK.alert || BUNK.guards.some(g => g.ko)) { if ((BUNK.reset += dt) > 120) { BUNK.reset = 0; BUNK.alert = false; bunkGuards(); } } return; }
@@ -6337,8 +6337,22 @@ function drawMFCInside(g, talk) {
     if (act) { g.fillStyle = '#fff'; g.beginPath(); g.roundRect(x - 20, y - 100, 40, 22, 6); g.fill(); g.fillStyle = '#222'; g.font = 'bold 14px sans-serif'; g.textAlign = 'center'; g.fillText('💬', x, y - 84); } });
   g.font = '28px sans-serif'; g.textAlign = 'center'; g.fillText('🍝', 210, 112); g.fillText('🍱', 430, 112);
 }
+// ---- health and hunger: health = 100 − hits taken; hunger drops as you move (walking most), at 0 you start starving
+const vit = {hitT: 99, lx: null, ly: null, warn: 0};
+function stepVitals(dt) {
+  prog.food ??= 100; vit.hitT += dt;
+  const a = actor(); if (vit.lx !== null) { const d = Math.min(60, Math.hypot(a.x - vit.lx, a.y - vit.ly)); prog.food -= d * (player.mode === 'foot' ? 0.03 : 0.004); }
+  vit.lx = a.x; vit.ly = a.y; prog.food = Math.max(0, prog.food - dt * 0.02);
+  if (prog.food <= 0) { armyAir.hits += dt * 2.5; vit.hitT = 0; if ((vit.warn -= dt) <= 0) { vit.warn = 12; banner('UMIERASZ Z GŁODU!', 'Jedź do MFC (Dębowa / Malinowa / Jagodowa) i coś zjedz!', 3, '#ff9a1a'); }
+    if (armyAir.hits >= 100) { if (player.mode === 'car') { const c = player.car; c.vx = c.vy = 0; player.mode = 'foot'; player.car = null; player.last = c; Object.assign(ped, {x: c.x + 2, y: c.y}); } armyHitPlayer(0, 'ZMARŁEŚ Z GŁODU', 'Trzeba było zajrzeć do MFC. Budzisz się na lotnisku.'); } }
+  else if (prog.food < 20 && (vit.warn -= dt) <= 0) { vit.warn = 40; hint('Burczy ci w brzuchu – czas na MFC 🍝', 3); }
+  if (vit.hitT > 5 && prog.food > 0 && Math.floor(wanted) < 4) armyAir.hits = Math.max(0, armyAir.hits - dt * 3);
+  const h = Math.max(0, 100 - armyAir.hits), f = prog.food, el = $('vit');
+  if (el) { el.children[0].firstElementChild.style.width = h + '%'; el.children[1].firstElementChild.style.width = f + '%'; el.children[1].classList.toggle('low', f < 20); el.children[0].classList.toggle('low', h < 30); }
+}
+const FOOD = {cuponesa: 45, boxmix: 55, frytki: 25, zestaw: 100};
 function eatMFC(m) {
-  if (!spend(m.price)) return; stat('mfcEat'); const e = m.eff;
+  if (!spend(m.price)) return; stat('mfcEat'); const e = m.eff; prog.food = Math.min(100, (prog.food ?? 100) + (FOOD[m.id] || 30)); armyAir.hits = Math.max(0, armyAir.hits - 30); saveProgress();
   if (e === 'boost' || e === 'all') boost.e = 1;
   if (e === 'mult' || e === 'all') { if (MFC.eatT <= 0) prog.mult *= 2; MFC.eatT = e === 'all' ? 90 : 60; }
   if ((e === 'heal' || e === 'all') && player.last && !player.last.dead) { player.last.hp = 100; player.last.flat = false; player.last.tyreFlat = false; }

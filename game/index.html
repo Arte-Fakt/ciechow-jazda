@@ -129,6 +129,7 @@ body.touch #mbox{top:calc(max(12px,env(safe-area-inset-top)) + 96px)}
 @keyframes blink{50%{color:#3d7bff}}
 #clock{display:block;margin-top:2px;font:700 13px Barlow,sans-serif;color:#cfe0ff;opacity:.9}
 #army{display:block;margin-top:4px;font:700 14px Barlow,sans-serif;color:#ffcf1a}#army[hidden]{display:none}#army.low{color:#ff5a4a;animation:armyblink .5s infinite}@keyframes armyblink{50%{opacity:.35}}
+#vit{display:block;margin-top:4px}#vit i{display:flex;align-items:center;justify-content:flex-end;gap:5px;font-style:normal;font-size:13px;margin-top:3px}#vit b{display:block;width:96px;height:8px;border:2px solid #000;border-radius:4px;background:#333;overflow:hidden}#vit u{display:block;height:100%;width:100%;background:#ff4a5a}#vit .food u{background:#ffb12e}#vit i.low b{animation:vblink .6s infinite}@keyframes vblink{50%{opacity:.35}}
 #lives{display:block;margin-top:4px;font:15px "Russo One",sans-serif;color:#ff5a6a}
 #hpb{display:block;margin:5px 0 0 auto;width:84px;height:7px;border:2px solid #000;border-radius:4px;background:#333;overflow:hidden}
 #hpb b{display:block;height:100%;width:100%;background:#5fd38a}
@@ -191,7 +192,7 @@ body.touch #banner{top:54%}
 <div class="hud" id="speed">0<span>km/h</span><i id="hpb"><b></b></i></div>
 <div class="hud" id="help">↑↓←→ / WASD jazda i chodzenie · E wsiądź / wysiądź · pieszo: klik = mysz (obrót, LPM strzał, PPM akcja) · Shift bieg · Spacja ręczny (pieszo: bieg) · R powrót na drogę · M mapa · O statystyki i ustawienia · N dźwięk</div>
 <div class="hud" id="hint" hidden></div>
-<div class="hud" id="score"><span id="pts">0</span><span id="mult">×1</span><small id="goal">cel 100 000</small><span id="wanted"></span><small id="lives">♥ 5</small><small id="clock">☀ 7:00</small><small id="army" hidden></small><small id="weap" hidden></small></div>
+<div class="hud" id="score"><span id="pts">0</span><span id="mult">×1</span><small id="goal">cel 100 000</small><span id="wanted"></span><small id="lives">♥ 5</small><span id="vit"><i title="Zdrowie">❤<b><u></u></b></i><i title="Głód" class="food">🍗<b><u></u></b></i></span><small id="clock">☀ 7:00</small><small id="army" hidden></small><small id="weap" hidden></small></div>
 <div id="mbox" hidden><div id="mtitle"></div><div id="mtext"></div><div id="mtime"></div></div>
 <div id="banner" hidden></div>
 <div id="shop" hidden></div>
@@ -279,6 +280,7 @@ body.touch #banner{top:54%}
 <li><b>Skocznia</b> – wieża 2000 m. Spacja na progu = odbicie, ↑/↓ w locie = sylwetka, Spacja przed lądowaniem = telemark. 100 pkt za metr.</li>
 <li><b>Bunkier ☠</b> – głęboko w lesie, strzeżony przez uzbrojonych strażników. Pokonaj ich, zabierz pojazdy, otwórz skarbiec z kodami do gry. Do 31 grudnia czeka tam limitowany SR-70 Blackbird w malowaniu piernikowym.</li>
 <li><b>MFC</b> – między Dębową, Malinową i Jagodową. Wejdź (E), zjedz spaghetti cuponesa, box mix, frytki albo zestaw szefa i pogadaj z kucharzami. Jedzenie daje dopalacz, ×2 punkty albo naprawia auto.</li>
+<li><b>Zdrowie i głód</b> – pod życiami masz pasek zdrowia ❤ i głodu 🍗. Strzały (np. strażników bunkra) zabierają zdrowie, a gdy się skończy – budzisz się na lotnisku. Głód spada, gdy chodzisz i jeździsz; gdy dojdzie do zera, zaczynasz umierać z głodu. Najesz się w MFC.</li>
 <li><b>Paintball</b> – boisko obok toru kartingowego. Co 3 minuty mecz: wejdź pieszo na boisko przed startem i strzelaj farbą jak z broni (LPM / Ctrl). Trafiony odpada, wygrana drużyna dostaje punkty.</li>
 <li><b>Bike park</b> (Leśna / Dębowa, pod lasem) – na każdym pojeździe <kbd>Spacja</kbd> = skok, drewniane hopy wybijają wyżej (Spacja na krawędzi hopy – jeszcze wyżej). W powietrzu <kbd>←</kbd>/<kbd>→</kbd> obraca pojazd – za 360° są bonusy, ale wyląduj prosto!</li>
 <li><b>Tor kartingowy</b> (na południe od jeziora) – NPC jeżdżą cały czas, a co 5 minut jest wyścig na 3 okrążenia. Weź gokarta z wypożyczalni przy torze i bądź przy starcie, kiedy ruszy odliczanie. Nagrody: 15 000 / 7 000 / 3 000 pkt</li>
@@ -300,6 +302,6 @@ body.touch #banner{top:54%}
 <li>Gra zapisuje się sama. „Nowa gra” kasuje postęp.</li>
 </ul>
 </div><div class="bot"><button id="howgo">Rozumiem – wracam</button></div></div>
-<script src="game.js?v=0.84"></script>
+<script src="game.js?v=0.85"></script>
 </body>
 </html>
