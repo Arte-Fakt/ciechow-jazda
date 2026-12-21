@@ -243,14 +243,31 @@ function rebuildChunk(ch) {
   for (const [k, m] of [['W', winMat], ['Pn', plainMat], ['Rf', roofMat]]) if (A[k].p.length) { const me = new THREE.Mesh(bufGeom(A[k]), m); me.castShadow = HQ; scene.add(me); ch.meshes.push(me); }
 }
 
+// ------------------------------------------------------------ tree models: lumpy leafy crowns (village) and tiered spruces (forest), shaded darker underneath
+function mergeGeo(list) {
+  const pos = [], nor = [], col = [];
+  for (const g0 of list) { const q = g0.index ? g0.toNonIndexed() : g0; q.computeVertexNormals(); const P = q.attributes.position, N = q.attributes.normal, C = q.attributes.color;
+    for (let i = 0; i < P.count; i++) { pos.push(P.getX(i), P.getY(i), P.getZ(i)); nor.push(N.getX(i), N.getY(i), N.getZ(i)); col.push(C ? C.getX(i) : 1, C ? C.getY(i) : 1, C ? C.getZ(i) : 1); } }
+  const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); out.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); return out; }
+function shadeY(geo, y0, y1, lo) { const P = geo.attributes.position, c = []; for (let i = 0; i < P.count; i++) { const t = Math.max(0, Math.min(1, (P.getY(i) - y0) / (y1 - y0))), v = lo + (1 - lo) * t; c.push(v, v, v); }
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); return geo; }
+function jitter(geo, amt, seed) { let s0 = seed; const r = () => (s0 = (s0 * 16807) % 2147483647) / 2147483647 - 0.5, P = geo.attributes.position, seen = new Map();
+  for (let i = 0; i < P.count; i++) { const k = P.getX(i).toFixed(3) + P.getY(i).toFixed(3) + P.getZ(i).toFixed(3); let d = seen.get(k); if (!d) seen.set(k, d = [r() * amt, r() * amt, r() * amt]); P.setXYZ(i, P.getX(i) + d[0], P.getY(i) + d[1], P.getZ(i) + d[2]); } return geo; }
+function leafyCrown() {                    // 5 overlapping blobs, ~unit radius, centred at 0
+  const parts = [[0, 0.1, 0, 0.8], [0.45, -0.15, 0.2, 0.6], [-0.4, -0.1, -0.25, 0.62], [0.1, -0.2, -0.5, 0.55], [-0.15, 0.45, 0.25, 0.55], [0.3, 0.35, -0.2, 0.5]];
+  return mergeGeo(parts.map(([x, y, z, r], i) => shadeY(jitter(new THREE.IcosahedronGeometry(r, 1).toNonIndexed(), r * 0.22, 11 + i * 7).translate(x, y, z), -1, 0.9, 0.55))); }
+function spruce() {                        // 4 tiers of drooping cones, base at 0, ~2.4 tall at unit size
+  const tiers = [[1.0, 1.0, 0.3], [0.8, 0.9, 0.85], [0.58, 0.8, 1.35], [0.34, 0.7, 1.8]];
+  return mergeGeo(tiers.map(([r, h, y], i) => shadeY(jitter(new THREE.ConeGeometry(r, h, 9, 1).toNonIndexed(), 0.06, 5 + i * 3).translate(0, y + h / 2, 0), y, y + h, 0.5))); }
+
 // ------------------------------------------------------------ trees, lamps, phone booths (instanced)
 function buildPosts() {
   const ps = g.posts, tr = ps.filter(p => p.tree), lp = ps.filter(p => p.lamp), bo = ps.filter(p => p.booth);
   posts3 = {tr, lp, bo};
-  const crownG = new THREE.IcosahedronGeometry(1, 1);
-  trees = new THREE.InstancedMesh(crownG, new THREE.MeshLambertMaterial({flatShading: true}), Math.max(1, tr.length));
+  const crownG = leafyCrown();
+  trees = new THREE.InstancedMesh(crownG, new THREE.MeshLambertMaterial({flatShading: true, vertexColors: true}), Math.max(1, tr.length));
   trees.castShadow = HQ;
-  trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.18, 0.26, 1, 6), mat('#6b4a2e'), Math.max(1, tr.length));
+  trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.28, 1, 8), mat('#5a3f29'), Math.max(1, tr.length)); trunks.castShadow = HQ;
   tr.forEach((p, i) => trees.setColorAt(i, tmpC.set(i % 3 ? g.TREE_LIGHT[Math.floor(p.tone * 4)] : g.TREE_DARK[Math.floor(p.tone * 4)]).lerp(SNOW, g.XMAS && !g.isXTree(p) ? 0.45 : 0)));
   if (g.XMAS) buildXmasTrees(tr);
   lampPoles = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.09, 0.13, 6, 6), mat('#4b4f55'), Math.max(1, lp.length));
@@ -320,8 +337,8 @@ function buildForest() {
       if (g.BUNK && g.BUNK.c && Math.hypot(px - g.BUNK.c.x, py - g.BUNK.c.y) < 56) continue; if (g.MB && g.MB.c && Math.abs(px - g.MB.c.x) < g.MB.BX + 6 && Math.abs(py - g.MB.c.y) < g.MB.BY + 6) continue;     // the bunker clearing     // the black-market clearing
       const sf = g.surfaceAt(px, py); if (sf === 'paved' || sf === 'track' || sf === 'water' || g.collideCircle(px, py, 2)) continue;
       forestPts.push([px, py, 2.2 + rnd3() * 1.8, rnd3()]); } }
-  const crown = new THREE.ConeGeometry(1, 2.4, 7); crown.translate(0, 1.2, 0);        // mix of pines (cones) look
-  forestTrees = new THREE.InstancedMesh(crown, new THREE.MeshLambertMaterial({flatShading: true}), FOREST_MAX);
+  const crown = spruce();
+  forestTrees = new THREE.InstancedMesh(crown, new THREE.MeshLambertMaterial({flatShading: true, vertexColors: true}), FOREST_MAX); forestTrees.castShadow = HQ;
   forestTrunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.15, 0.22, 1, 5), mat('#5e4128'), FOREST_MAX);
   for (const m of [forestTrees, forestTrunks]) { m.count = 0; m.frustumCulled = false; scene.add(m); }
 }
@@ -331,7 +348,7 @@ function updateForest(a) {
   for (const [x, y, R, t] of forestPts) { if (n >= FOREST_MAX) break; if ((x - a.x) ** 2 + (y - a.y) ** 2 > R2) continue;
     const th = 2 + R * 0.6;
     setI(forestTrunks, n, x, th / 2, y, 0, 1, th, 1);
-    setI(forestTrees, n, x, th * 0.7, y, t * 6, R, R * 1.6, R);
+    setI(forestTrees, n, x, th * 0.3, y, t * 6, R, R * 1.5, R);
     forestTrees.setColorAt(n, tmpC.set(['#2f5a26', '#355f2a', '#2a4f22', '#3b6a2c', '#466f2a'][Math.floor(t * 5)]).lerp(SNOW, g.XMAS ? 0.4 : 0));
     n++; }
   forestTrees.count = forestTrunks.count = n;
@@ -618,10 +635,13 @@ function updateCars(a, k) {
 }
 
 // ------------------------------------------------------------ people
-const legG = box(0.16, 0.8, 0.14); legG.translate(0, -0.4, 0);
-const torsoG = box(0.26, 0.62, 0.46), headG = new THREE.SphereGeometry(0.15, 10, 8), hairG = new THREE.SphereGeometry(0.16, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), armG = box(0.12, 0.6, 0.12);
+// rounded bodies: capsule limbs and torso, round hands, a neck (same sizes and joints as before)
+const legG = new THREE.CapsuleGeometry(0.075, 0.66, 4, 10); legG.scale(1.05, 1, 0.95); legG.translate(0, -0.4, 0);
+const torsoG = new THREE.CapsuleGeometry(0.13, 0.38, 4, 14), headG = new THREE.SphereGeometry(0.15, 16, 12), hairG = new THREE.SphereGeometry(0.16, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), armG = new THREE.CapsuleGeometry(0.058, 0.5, 4, 8);
+torsoG.scale(1, 1, 1.72); headG.scale(1, 1.08, 0.95);
 armG.translate(0, -0.3, 0);
-const handG = box(0.1, 0.1, 0.1);
+const handG = new THREE.SphereGeometry(0.058, 10, 8), neckG = new THREE.CylinderGeometry(0.06, 0.07, 0.12, 10), eyeG = new THREE.SphereGeometry(0.022, 6, 5), shoeG = new THREE.CapsuleGeometry(0.06, 0.12, 3, 8);
+shoeG.rotateZ(Math.PI / 2); shoeG.scale(1, 0.75, 1.15);
 function personMesh(p) {
   const grp = new THREE.Group(), inner = new THREE.Group(); grp.add(inner);
   const pants = mat(p.pants || '#333'), shirt = mat(p.shirt || '#888'), skin = mat(p.skin || '#e8b48c'), hair = mat(p.hair || '#3a2a1a');
@@ -630,7 +650,10 @@ function personMesh(p) {
   const a1 = new THREE.Mesh(armG, shirt), a2 = new THREE.Mesh(armG, shirt); a1.position.set(0, 1.4, -0.3); a2.position.set(0, 1.4, 0.3);
   const h = new THREE.Mesh(headG, skin); h.position.set(0, 1.6, 0); const hr = new THREE.Mesh(hairG, hair); hr.position.set(-0.01, 1.62, 0);
   for (const a of [a1, a2]) { const hd = new THREE.Mesh(handG, skin); hd.position.y = -0.62; a.add(hd); }
-  inner.add(l1, l2, t, a1, a2, h, hr);
+  const nk = new THREE.Mesh(neckG, skin); nk.position.set(0, 1.47, 0);
+  for (const z of [-0.055, 0.055]) { const e = new THREE.Mesh(eyeG, mat('#1a1a1a')); e.position.set(0.138, 1.63, z); inner.add(e); }
+  if (!p.shoes) for (const l of [l1, l2]) { const sh = new THREE.Mesh(shoeG, mat('#2a2522')); sh.position.set(0.05, -0.77, 0); l.add(sh); }
+  inner.add(l1, l2, t, a1, a2, h, hr, nk);
   if (p.cross) { const cr = new THREE.Mesh(box(0.04, 0.4, 0.04), mat('#e8c04a')); cr.position.set(0.3, 1.2, 0); inner.add(cr); }
   if (p.bag) { const bg = new THREE.Mesh(box(0.14, 0.34, 0.34), mat(p.bag)); bg.position.set(-0.22, 1.15, 0); inner.add(bg); }
   if (p.shoes) for (const l of [l1, l2]) { const sh = new THREE.Mesh(box(0.26, 0.09, 0.16), mat(p.shoes)); sh.position.set(0.05, -0.76, 0); l.add(sh); }

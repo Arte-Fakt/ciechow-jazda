@@ -232,6 +232,10 @@ Każdy push na gałąź `main` automatycznie publikuje katalog `game/` na GitHub
 - Co jakiś czas ktoś kupuje auto i odjeżdża, a na plac przyjeżdża nowy towar.
 - Nowe pojazdy: Wyścigówka i Motor.
 
+## 0.89 – lepsze modele 3D (etap 2)
+
+Drzewa we wsi: bujne korony z kilku brył, ciemniejsze od spodu; w lesie piętrowe świerki. Ludzie: zaokrąglone ciało, ręce i nogi, szyja, oczy, buty. Drzewa i pnie rzucają cienie.
+
 ## 0.88 – lepsza grafika 3D (etap 1)
 
 Zdjęciowe tekstury (asfalt, śnieg, trawa, ściółka leśna, beton, tynk, dachówka) – CC0 z Poly Haven (polyhaven.com), w `game/tex/`. Prawdziwe miękkie cienie od słońca (budynki, drzewa, auta, latarnie) i niebo z chmurami. W ustawieniach: „3D: tekstury ziemi i dróg” oraz „3D: cienie i chmury” (na telefonach domyślnie wyłączone).
