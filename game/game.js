@@ -613,7 +613,7 @@ function step(dt) {
   for (const n of npcs) stepNpc(n, dt);
   stepLocals(dt); stepRiders(dt);
   if (player.mode === 'foot') stepPed(dt);
-  if (running) { stepMissions(dt); stepPolice(dt); stepShop(); stepPickups(dt); stepDayNight(dt); stepBonus(dt); stepHaunt(dt); stepGunShop(); stepDealer(dt); stepFishing(dt); stepBurning(dt); stepKarting(dt); stepPaintball(dt); stepNuke(dt); stepWear(); stepArmyAir(dt); stepXmasGift(dt); stepBM(); stepBoost(dt); stepAirport(dt); stepHomes(dt); stepCall(dt); stepMGWorld(); }
+  if (running) { stepMissions(dt); stepPolice(dt); stepShop(); stepPickups(dt); stepDayNight(dt); stepBonus(dt); stepHaunt(dt); stepGunShop(); stepDealer(dt); stepFishing(dt); stepBurning(dt); stepKarting(dt); stepPaintball(dt); stepNuke(dt); stepWear(); stepSledWorld(); stepArmyAir(dt); stepXmasGift(dt); stepBM(); stepBoost(dt); stepAirport(dt); stepHomes(dt); stepCall(dt); stepMGWorld(); }
   stepArms(dt); stepEwa(dt);
   if (running) { stepLife(dt); stepStats(dt); stepPackages(); stepRamps(dt); stepBlocks(dt); stepVillagers(dt); stepPin(); }
 }
@@ -1279,6 +1279,7 @@ function doorSpot(c) {
 function toggleVehicle() {
   if (!running) return;
   if (player.mode === 'foot' && nearAirShop()) { airShop.open ? closeAirShop() : openAirShop(); return; }
+  if (player.mode === 'foot' && nearSled()) { SLED.open ? closeSled() : openSled(); return; }
   if (player.mode === 'foot' && nearWear()) { wear.open ? closeWear() : openWear(); return; }
   if (player.mode === 'foot' && nearBM()) { BM.open ? closeBM() : openBM(); return; }
   if (fishAction()) return;
@@ -4079,6 +4080,7 @@ function startMG() {
   d.init(s); mg.phase = 'play'; $('mgPanel').hidden = true; mgInp.fire = false;
 }
 function finishMG() {
+  if (mg.k === 'sled') return sledFinish();
   const d = MGAMES[mg.k], s = mg.s, [t1, t2, t3] = d.tiers; mg.phase = 'end';
   prog.mgT = prog.mgT || {}; prog.mgT[mg.k] = Date.now() / 1000; prog.mgBest = prog.mgBest || {};
   const rec = prog.mgBest[mg.k] == null || s.score > prog.mgBest[mg.k]; if (rec) prog.mgBest[mg.k] = s.score;
@@ -4109,7 +4111,7 @@ function mgDraw() {
   const s = mg.s || {W: c.clientWidth, H: c.clientHeight, time: 0, score: 0, msgs: []};
   if (!mg.s) { const d = MGAMES[mg.k]; const tmp = {...s, msg() {}, end() {}}; d.init(tmp); d.draw(tmp, g); return; }
   MGAMES[mg.k].draw(s, g);
-  $('mgScore').textContent = s.score + (MGAMES[mg.k].unit || ''); $('mgTime').textContent = Math.max(0, Math.ceil(s.left)) + ' s';
+  $('mgScore').textContent = s.score + (MGAMES[mg.k].unit || ''); $('mgTime').textContent = mg.k === 'sled' ? s.time.toFixed(1).replace('.', ',') + ' s' : Math.max(0, Math.ceil(s.left)) + ' s';
   g.textAlign = 'center'; g.font = `${Math.min(s.W, s.H) / 18}px "Russo One", sans-serif`;
   const my = MGAMES[mg.k].msgY || 0.3; s.msgs.forEach((m, i) => { g.globalAlpha = Math.min(1, m.life * 2); g.fillStyle = m.c; g.strokeStyle = '#000'; g.lineWidth = 4; g.strokeText(m.t, s.W / 2, s.H * my + i * 40 - (1.2 - m.life) * 30); g.fillText(m.t, s.W / 2, s.H * my + i * 40 - (1.2 - m.life) * 30); });
   g.globalAlpha = 1;
@@ -4911,7 +4913,7 @@ function draw2D() {
   ctx.fillStyle = 'rgba(0,0,0,.32)';
   if (GROUND !== 2) for (const c of vc) { const k = K(c); if (k.fly) continue; ctx.save(); ctx.translate(c.x + 0.55 + (c.z || 0) * 0.8, c.y + 0.7 + (c.z || 0) * 1.1); ctx.rotate(c.h); ctx.beginPath(); ctx.roundRect(-k.L / 2, -k.W / 2, k.L, k.W, 0.5); ctx.fill(); ctx.restore(); }
   const vb = buildings.filter(b => vis(b.bb));
-  drawDecals(vis); drawDealerGround(vis); drawLakeGround(vis); drawKartGround(vis); drawBikeParkGround(vis); drawAirGround(vis); drawPBGround(vis); drawCredits(vis); drawWearSpots(visP); drawBMGround(vis); if (BM.seller && !GROUND && visP(BM.seller.x, BM.seller.y)) drawPerson(BM.seller, 1.75);
+  drawDecals(vis); drawDealerGround(vis); drawLakeGround(vis); drawKartGround(vis); drawBikeParkGround(vis); drawAirGround(vis); drawPBGround(vis); drawCredits(vis); drawWearSpots(visP); drawBMGround(vis); drawSledGround(vis); if (BM.seller && !GROUND && visP(BM.seller.x, BM.seller.y)) drawPerson(BM.seller, 1.75);
   ctx.fillStyle = 'rgba(0,0,0,.3)'; for (const b of vb) if (!b.destroyed) ctx.fill(b.shadow);
   ctx.fillStyle = 'rgba(0,0,0,.24)';                                             // tree shadows
   for (const p of vp) if (p.tree) { ctx.beginPath(); ctx.arc(p.x + p.R * 0.45, p.y + p.R * 0.55, p.R * 0.95, 0, 7); ctx.fill(); }
@@ -5028,6 +5030,7 @@ function updateHud(dt) {
   else if (running && player.mode === 'foot' && ped.down <= 0 && nearHut() && !fishShop.open) h = (isTouch ? 'Dotknij AKCJA' : 'E') + ' – przystań wędkarska';
   else if (running && player.mode === 'foot' && ped.down <= 0 && nearAirShop() && !airShop.open) h = (isTouch ? 'Dotknij WEJDŹ' : 'E') + ' – salon samolotów';
   else if (running && player.mode === 'foot' && ped.down <= 0 && nearBM() && !BM.open) h = (isTouch ? 'Dotknij WEJDŹ' : 'E') + ' – czarny rynek';
+  else if (running && player.mode === 'foot' && ped.down <= 0 && nearSled() && !SLED.open) h = (isTouch ? 'Dotknij WEJDŹ' : 'E') + ' – górka saneczkowa (wypożycz / kup sanki)';
   else if (running && player.mode === 'foot' && ped.down <= 0 && nearWear() && !wear.open) h = (isTouch ? 'Dotknij WEJDŹ' : 'E') + ' – przebieralnia (stroje, kolory, buty)';
   else if (running && player.mode === 'foot' && nearSpin() && !fishing.st) h = prog.spin ? (isTouch ? 'Dotknij AKCJA' : 'E') + ' – rzuć przynętę (spinning)' : 'Stanowisko spinningowe – wędkę weź w przystani';
   else if (running && player.mode === 'foot' && ped.down <= 0 && prog.rod && !fishing.st && (LAKE.n(ped.x, ped.y) < 1.6 || onJetty(ped.x, ped.y)) && castSpot()) h = (isTouch ? 'Dotknij AKCJA' : 'E') + ' – zarzuć wędkę';
@@ -5123,6 +5126,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Escape' && airShop.open) closeAirShop();
   if (e.code === 'Escape' && wear.open) closeWear();
   if (e.code === 'Escape' && BM.open) closeBM();
+  if (e.code === 'Escape' && SLED.open) closeSled();
   if ((e.code === 'ControlLeft' || e.code === 'ControlRight' || e.code === 'KeyX') && running) { pressShot(); e.preventDefault(); }
   if (e.code === 'KeyQ') cycleArm();
   if (e.code === 'KeyL') toggleHolster();
@@ -5215,7 +5219,7 @@ function toggle3D(force) {
   if (!on) { if (r3mod) r3mod.off(); document.body.classList.remove('r3'); return; }
   if (!P) return;
   hint('Ładuję 3D…', 2);
-  import('./game3d.js?v=0.70').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
+  import('./game3d.js?v=0.71').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
     .catch(e => { console.error(e); SET.r3d = false; saveSet(); updateBtn3D(); hint('Twoje urządzenie nie obsługuje 3D', 3); });
 }
 function updateBtn3D() { const b = $('btn3d'); if (b) b.textContent = SET.r3d ? '🧊 TRYB 3D: WŁ.' : '🧊 TRYB 3D (TEST): WYŁ.'; }
@@ -5241,7 +5245,7 @@ function boot(saved) {
     const p = startPoint();
     cars.push(makeCar(p.x, p.y, p.h, 0));
     placeParkedCars(10, p.x, p.y);
-    placeProps(); placeFurniture(); clearPostsUnderCars(); placePickups(); setupLocals(); setupHaunt(); setupGunShop(); setupDealer(); setupKarting(); setupAirport(); setupPaintball(); wearSpots(); applyLook(); bmSetup(); setupStreetLabels();
+    placeProps(); placeFurniture(); clearPostsUnderCars(); placePickups(); setupLocals(); setupHaunt(); setupGunShop(); setupDealer(); setupKarting(); setupAirport(); setupPaintball(); wearSpots(); applyLook(); bmSetup(); sledSetup(); setupStreetLabels();
     player.car = player.last = cars[0];
     if (prog.myCar) { const m = prog.myCar, c0 = cars[0]; if (KINDS[m.kind] && !KINDS[m.kind].bonus) c0.kind = m.kind; c0.color = m.color | 0; c0.tune = {...(m.tune || {})}; refreshSprite(c0); }
     if (prog.pos && !(saved?.v === 3)) { const q = prog.pos; [cars[0].x, cars[0].y, cars[0].h] = q.car; [ped.x, ped.y, ped.h] = q.ped; player.mode = q.mode === 'foot' ? 'foot' : 'car'; }
@@ -5804,6 +5808,139 @@ function drawBMGround(vis) {
   for (const [dx, dy] of [[4.5, 2.5], [5.2, 1.2], [-4.6, 2.6]]) { ctx.fillStyle = '#5a6a3a'; ctx.fillRect(s.x + dx - 0.6, s.y + dy - 0.4, 1.2, 0.8); ctx.fillStyle = '#e8d020'; ctx.fillRect(s.x + dx - 0.2, s.y + dy - 0.1, 0.4, 0.2); }   // crates
   ctx.fillStyle = '#ff7a1a'; ctx.globalAlpha = 0.6 + Math.sin(performance.now() / 150) * 0.2; ctx.beginPath(); ctx.arc(s.x - 5.5, s.y - 2.5, 0.6, 0, 7); ctx.fill(); ctx.globalAlpha = 1;   // campfire
 }
+// ---------------------------------------------------------------- sledding hill: 2000 m high, 2000 m run; rent or buy sleds, upgrade them, earn per run
+const SLED = {spot: null, open: false, cur: null};
+const SLEDS = [
+  {id: 'jablko', name: 'Jabłuszko', desc: 'plastikowy krążek – kręci się, ale jedzie', v: 55, mu: 0.42, th: 0, rent: 200, buy: 2000, col: '#e33'},
+  {id: 'drew', name: 'Sanki drewniane', desc: 'klasyka z płozami', v: 75, mu: 0.36, th: 0, rent: 500, buy: 6000, col: '#a0662e'},
+  {id: 'bob', name: 'Bobslej sportowy', desc: 'opływowy, szybki', v: 110, mu: 0.28, th: 0, rent: 2000, buy: 30000, col: '#2a6fd6'},
+  {id: 'skuter', name: 'Sanki z silnikiem', desc: 'mały silnik spalinowy – strzałka w górę = gaz', v: 150, mu: 0.26, th: 6, rent: 5000, buy: 90000, col: '#f0a020'},
+  {id: 'rakieta', name: 'Sanki rakietowe', desc: 'silnik rakietowy – strzałka w górę = ciąg', v: 230, mu: 0.2, th: 14, rent: 15000, buy: 350000, col: '#9b5cff'},
+  {id: 'kometa', name: 'Odrzutowe sanki „Kometa”', desc: 'silnik odrzutowy, najszybsze na górce', v: 330, mu: 0.15, th: 26, rent: 40000, buy: 1500000, col: '#1ad0c8'},
+];
+const SLED_UP = [['r', 'Płozy', 'mniej tarcia'], ['a', 'Aerodynamika', '+ prędkość maks.'], ['e', 'Napęd', '+ moc silnika']];
+const sledProg = () => prog.sled ??= {own: {}};
+const sledUpCost = (d, lv) => Math.round(d.buy * 0.25 * (lv + 1));
+function sledStats(d, up) { up = up || {}; return {v: d.v * (1 + 0.1 * (up.a | 0)) / 3.6, mu: d.mu * (1 - 0.15 * (up.r | 0)), th: d.th * (1 + 0.35 * (up.e | 0)) + (d.th ? 0 : 0)}; }
+function sledSetup() {
+  const cx = (P.minX + P.maxX) / 2, cy = P.minY + 140;
+  let best = null, bd = 1e9;
+  for (let i = 0; i < 400; i++) { const x = cx + (Math.random() - 0.5) * 900, y = cy + Math.random() * 300; if (x < P.minX + 60 || x > P.maxX - 60) continue;
+    if (surfaceAt(x, y) === 'paved' || collideCircle(x, y, 30)) continue; const r = nearestRoadPoint(x, y); const d = Math.abs(Math.hypot(r.x - x, r.y - y) - 40) + Math.abs(y - cy) * 0.2; if (d < bd) { bd = d; best = {x, y, r}; } }
+  if (!best) return;
+  const r = best.r, dx = best.x - r.x, dy = best.y - r.y, dl = Math.hypot(dx, dy) || 1;
+  SLED.hill = {x: best.x, y: best.y, R: 26};
+  SLED.spot = {x: r.x + dx / dl * (r.s.r.w / 2 + 3), y: r.y + dy / dl * (r.s.r.w / 2 + 3)};
+  if (collideCircle(SLED.spot.x, SLED.spot.y, 1)) SLED.spot = {x: best.x - dx / dl * 28, y: best.y - dy / dl * 28};
+  for (const q of posts) if (!q.hauntSign && Math.hypot(q.x - best.x, q.y - best.y) < 30) q.gone = q.broken = true;
+  labels.push({x: SLED.spot.x, y: SLED.spot.y - 3, text: 'Górka saneczkowa · 2000 m', k: 'sled', color: '#bfe8ff'});
+}
+const nearSled = () => SLED.spot && player.mode === 'foot' && !(ped.down > 0) && Math.hypot(ped.x - SLED.spot.x, ped.y - SLED.spot.y) < 3.2;
+function stepSledWorld() { if (SLED.open && !nearSled()) closeSled(); }
+function drawSledGround(vis) {
+  const H = SLED.hill, S = SLED.spot; if (!H || !vis(H.x - 40, H.y - 40, H.x + 40, H.y + 40)) return;
+  const gr = ctx.createRadialGradient(H.x - 6, H.y - 6, 2, H.x, H.y, H.R); gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.7, '#e4eef6'); gr.addColorStop(1, 'rgba(200,215,230,0.6)');
+  ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(H.x, H.y, H.R, 0, 7); ctx.fill();
+  ctx.strokeStyle = 'rgba(120,150,180,.5)'; ctx.lineWidth = 0.4; for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.arc(H.x, H.y, H.R * (0.3 + k * 0.22), 0, 7); ctx.stroke(); }
+  ctx.strokeStyle = '#444'; ctx.lineWidth = 0.15; ctx.beginPath(); ctx.moveTo(S.x, S.y); ctx.lineTo(H.x, H.y); ctx.stroke();               // the lift cable
+  ctx.fillStyle = '#3a6fb0'; ctx.fillRect(S.x - 1.6, S.y - 1.1, 3.2, 2.2); ctx.fillStyle = '#fff'; ctx.fillRect(S.x - 1.4, S.y - 0.3, 2.8, 0.25);
+  ctx.save(); ctx.translate(S.x, S.y); ctx.scale(0.05, 0.05); ctx.font = '26px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🛷', 0, -4); ctx.restore();
+}
+function openSled() { unlockMouse(); SLED.open = true; renderSled(); $('shop').hidden = false; beep(660, 0.1); }
+function closeSled() { SLED.open = false; $('shop').hidden = true; }
+function renderSled() {
+  const el = $('shop'), sp = sledProg(); el.innerHTML = '';
+  const h = document.createElement('div'); h.className = 'shead';
+  h.innerHTML = '<b style="color:#bfe8ff">🛷 GÓRKA SANECZKOWA · 2000 m</b><span></span><button class="sx" aria-label="Wyjdź">Wyjdź ✕</button>';
+  h.querySelector('span').textContent = 'Masz ' + fmt(prog.score) + ' pkt'; h.querySelector('.sx').onclick = closeSled; el.append(h);
+  const n = document.createElement('div'); n.className = 'srow'; n.innerHTML = '<small>Wyciąg wwozi cię na szczyt (2000 m wysokości), a zjazd ma 2 km. Za każdy zjazd dostajesz punkty – im szybciej i czyściej, tym więcej. Sanki możesz wypożyczyć na jeden zjazd albo kupić na zawsze i ulepszać.</small>'; el.append(n);
+  for (const d of SLEDS) {
+    const own = sp.own[d.id], st = sledStats(d, own), r = document.createElement('div'); r.className = 'srow';
+    const l = document.createElement('div'); l.innerHTML = '<b></b><small></small>'; l.querySelector('b').textContent = d.name + (own ? ' ✓' : ''); l.querySelector('b').style.color = d.col;
+    l.querySelector('small').textContent = d.desc + ' · do ' + Math.round(st.v * 3.6) + ' km/h' + (own ? ' · ulepszenia: ' + SLED_UP.filter(u => u[0] !== 'e' || d.th).map(u => u[1] + ' ' + (own[u[0]] | 0) + '/3').join(', ') : '');
+    r.append(l); const bb = document.createElement('div'); bb.style.cssText = 'display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end';
+    const btn = (t, f, dis) => { const b = document.createElement('button'); b.textContent = t; b.disabled = !!dis; b.onclick = f; bb.append(b); };
+    if (own) { btn('Jedź!', () => sledRide(d, false));
+      for (const [k, nm] of SLED_UP) { if (k === 'e' && !d.th) continue; const lv = own[k] | 0; if (lv >= 3) continue; const c = sledUpCost(d, lv);
+        btn(nm + ' +1 · ' + fmt(c), () => { if (!spend(c)) return; own[k] = lv + 1; saveProgress(); beep(900, 0.1); renderSled(); }, prog.score < c); } }
+    else { btn('Wypożycz · ' + fmt(d.rent), () => sledRide(d, true), prog.score < d.rent);
+      btn('Kup · ' + fmt(d.buy), () => { if (!spend(d.buy)) return; sp.own[d.id] = {r: 0, a: 0, e: 0}; saveProgress(); banner('KUPIONE!', d.name + ' – twoje na zawsze.', 2.5, d.col); renderSled(); }, prog.score < d.buy); }
+    r.append(bb); el.append(r); }
+}
+function sledRide(d, rent) {
+  if (rent && !spend(d.rent)) return;
+  closeSled(); SLED.cur = {d, rent};
+  unlockMouse(); for (const q in keys) keys[q] = 0;
+  mg.on = true; mg.k = 'sled'; const el = $('mg'); el.hidden = false; el.style.setProperty('--mgc', d.col); $('mgTitle').textContent = 'Zjazd: ' + d.name;
+  mgResize(); const cv2 = $('mgc');
+  const s = mg.s = {W: cv2.clientWidth, H: cv2.clientHeight, time: 0, left: 1e9, score: 0, msgs: [], done: false};
+  s.msg = (t, c) => s.msgs.push({t, c, life: 1.2}); s.end = () => { s.done = true; };
+  MGAMES.sled.init(s); mg.phase = 'play'; $('mgPanel').hidden = true; mgInp.fire = false;
+}
+function sledFinish() {
+  const s = mg.s, c = SLED.cur; mg.phase = 'end';
+  const pay = Math.max(300, Math.round(1500 + s.maxV * 3.6 * 25 + s.gates * 600 + s.jumps * 300 - s.crashes * 400 + Math.max(0, 150 - s.time) * 40));
+  const a = actor(); addScore(pay, a.x, a.y, 'Zjazd na sankach'); stat('sled');
+  const rec = !(prog.sledBest <= s.time) && s.crashes < 99; if (rec) prog.sledBest = Math.round(s.time * 10) / 10; saveProgress();
+  [523, 659, 784].forEach((f, i) => beep(f, 0.18, 'triangle', 0.06, i * 0.1));
+  mgPanel(`<h3 style="color:${c.d.col}">META!</h3><p>Czas: <b>${s.time.toFixed(1).replace('.', ',')} s</b>${rec ? ' · <b>rekord!</b>' : ''} · prędkość maks.: <b>${Math.round(s.maxV * 3.6)} km/h</b></p><p>Bramki: <b>${s.gates}</b> · skoki: <b>${s.jumps}</b> · wywrotki: <b>${s.crashes}</b></p><p class="pay">+${fmt(pay)} pkt</p>`,
+    [[c.rent ? 'Jeszcze raz · ' + fmt(c.d.rent) : 'Jeszcze raz', () => { closeMG(); sledRide(c.d, c.rent); }], ['Wyjdź', () => { closeMG(); }]]);
+}
+MGAMES.sled = {name: 'Górka saneczkowa', at: '-', col: '#bfe8ff', dur: 1e9, tiers: [0, 0, 0], unit: ' pkt',
+  init(s) {
+    const c = SLED.cur || {d: SLEDS[0]}, own = !c.rent && sledProg().own[c.d.id];
+    s.st = sledStats(c.d, own); s.d = c.d; s.pos = 0; s.v = 2; s.x = 0; s.vx = 0; s.air = 0; s.maxV = 0; s.gates = 0; s.jumps = 0; s.crashes = 0; s.hurt = 0; s.LEN = 2000; s.HALF = 16;
+    s.obs = []; let rs = 12345 + Math.floor(Math.random() * 1e6); const rnd = () => (rs = (rs * 16807) % 2147483647) / 2147483647;
+    for (let y = 40; y < s.LEN - 30; y += 9 + rnd() * 14) { const t = rnd(), x = (rnd() * 2 - 1) * (s.HALF - 2);
+      s.obs.push(t < 0.45 ? {y, x, k: 'tree', r: 1.2} : t < 0.65 ? {y, x, k: 'rock', r: 0.9} : t < 0.85 ? {y, x, k: 'gate', r: 2.6} : {y, x, k: 'ramp', r: 1.8}); }
+    s.trees = []; for (let y = 0; y < s.LEN + 60; y += 3 + rnd() * 4) for (const sd of [-1, 1]) s.trees.push({y, x: sd * (s.HALF + 2 + rnd() * 10)});
+  },
+  step(s, dt, inp) {
+    if (s.pos >= s.LEN) { s.v *= Math.exp(-dt * 2); if (s.v < 3) s.end(); return; }
+    const slope = Math.SQRT1_2, gA = 9.81 * (slope - s.st.mu * slope);
+    const thr = inp.dy < 0 && s.st.th ? s.st.th : 0, brake = inp.dy > 0 ? 9 : 0, drag = (gA + s.st.th) / (s.st.v * s.st.v);
+    s.v += (gA + thr - brake - drag * s.v * s.v * (thr ? 1 : (gA + 0) / (gA + s.st.th))) * dt; s.v = Math.max(1, s.v);
+    if (s.hurt > 0) s.hurt -= dt;
+    s.vx += (inp.dx * 26 - s.vx * 3) * dt; s.x += s.vx * dt * (s.air > 0 ? 0.4 : 1);
+    if (Math.abs(s.x) > s.HALF - 0.6) { s.x = Math.sign(s.x) * (s.HALF - 0.6); s.vx = 0; s.v *= Math.exp(-dt * 1.5); }
+    const p0 = s.pos; s.pos += s.v * dt; s.maxV = Math.max(s.maxV, s.v); if (s.air > 0) s.air -= dt;
+    if (thr && Math.random() < 0.3) beep(90 + s.v, 0.03, 'sawtooth', 0.02);
+    for (const o of s.obs) { if (o.hit || o.y < p0 - 1 || o.y > s.pos + 1) continue; if (Math.abs(o.x - s.x) > o.r + 0.6) continue; o.hit = true;
+      if (o.k === 'gate') { s.gates++; s.v *= 1.08; s.msg('BRAMKA! +600', '#5fd38a'); beep(1000, 0.08, 'triangle'); }
+      else if (o.k === 'ramp') { if (s.air <= 0) { s.air = 0.6 + Math.min(1.6, s.v / 40); s.jumps++; s.msg('SKOK!', '#ffcf1a'); beep(500, 0.15, 'triangle'); } }
+      else if (s.air <= 0) { s.crashes++; s.v *= 0.35; s.hurt = 1; s.msg(o.k === 'tree' ? 'DRZEWO! Wywrotka' : 'KAMIEŃ! Wywrotka', '#ff5a4a'); beep(140, 0.3, 'sawtooth'); } }
+    s.score = Math.round(1500 + s.maxV * 3.6 * 25 + s.gates * 600 + s.jumps * 300 - s.crashes * 400);
+  },
+  draw(s, g) {
+    const {W, H} = s, u = Math.min(W / (s.HALF * 2 + 14), H / 40), cx = W / 2 - s.x * u * 0.25, sy = H * 0.72, Y = y => sy - (y - s.pos) * u;
+    g.fillStyle = '#eef4fa'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#ffffff'; g.fillRect(cx - s.HALF * u, 0, s.HALF * 2 * u, H);
+    g.strokeStyle = 'rgba(150,180,210,.5)'; g.lineWidth = 2; for (let y = Math.floor(s.pos / 10) * 10 - 20; y < s.pos + 60; y += 10) { const py = Y(y); g.beginPath(); g.moveTo(cx - s.HALF * u, py); g.lineTo(cx - s.HALF * u + 10, py); g.moveTo(cx + s.HALF * u, py); g.lineTo(cx + s.HALF * u - 10, py); g.stroke(); }
+    g.fillStyle = '#e33'; for (let y = Math.floor(s.pos / 5) * 5 - 20; y < s.pos + 60; y += 5) { const py = Y(y); g.fillRect(cx - s.HALF * u - 3, py, 6, u * 1.2); g.fillRect(cx + s.HALF * u - 3, py, 6, u * 1.2); }
+    const tree = (x, y, r) => { g.fillStyle = 'rgba(0,0,0,.15)'; g.beginPath(); g.arc(x + r * 0.3, y + r * 0.3, r, 0, 7); g.fill(); g.fillStyle = '#2f5a35'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(x - r * 0.25, y - r * 0.25, r * 0.5, 0, 7); g.fill(); };
+    for (const t of s.trees) { const py = Y(t.y); if (py < -40 || py > H + 40) continue; tree(cx + t.x * u, py, u * 1.6); }
+    for (const o of s.obs) { const py = Y(o.y), px = cx + o.x * u; if (py < -40 || py > H + 40) continue;
+      if (o.k === 'tree') tree(px, py, u * o.r * 1.1);
+      else if (o.k === 'rock') { g.fillStyle = '#6a6e74'; g.beginPath(); g.ellipse(px, py, u * o.r, u * o.r * 0.7, 0, 0, 7); g.fill(); g.fillStyle = '#fff'; g.fillRect(px - u * 0.4, py - u * 0.5, u * 0.7, u * 0.2); }
+      else if (o.k === 'gate') { g.fillStyle = o.hit ? '#9ad' : '#2a7'; g.fillRect(px - u * o.r, py - 4, 6, 8); g.fillRect(px + u * o.r - 6, py - 4, 6, 8); g.strokeStyle = o.hit ? 'rgba(150,200,220,.5)' : 'rgba(40,170,110,.8)'; g.lineWidth = 2; g.setLineDash([5, 4]); g.beginPath(); g.moveTo(px - u * o.r, py); g.lineTo(px + u * o.r, py); g.stroke(); g.setLineDash([]); }
+      else { g.fillStyle = '#b8d4ee'; g.beginPath(); g.moveTo(px - u * o.r, py + u); g.lineTo(px + u * o.r, py + u); g.lineTo(px + u * o.r * 0.7, py - u); g.lineTo(px - u * o.r * 0.7, py - u); g.fill(); g.fillStyle = '#ffcf1a'; g.fillRect(px - u * o.r * 0.7, py - u - 2, u * o.r * 1.4, 4); } }
+    if (s.pos > s.LEN - 80) { const py = Y(s.LEN); g.fillStyle = '#111'; for (let i = 0; i < 16; i++) g.fillRect(cx - s.HALF * u + i * s.HALF * 2 * u / 16, py, s.HALF * 2 * u / 32, 8); g.font = `${u * 2}px "Russo One", sans-serif`; g.textAlign = 'center'; g.fillText('META', cx, py - 10); }
+    const px = cx + s.x * u, sc = 1 + (s.air > 0 ? 0.35 : 0), d = s.d;
+    g.save(); g.translate(px, sy); g.rotate(s.hurt > 0 ? s.hurt * 6 : s.vx * 0.02); g.scale(sc, sc);
+    g.fillStyle = 'rgba(0,0,0,.2)'; g.beginPath(); g.ellipse(u * 0.4 * (sc - 1) * 3, u * 0.4 * (sc - 1) * 3 + u * 0.3, u * 0.9, u * 1.5, 0, 0, 7); g.fill();
+    if (d.id === 'jablko') { g.fillStyle = d.col; g.beginPath(); g.arc(0, 0, u * 0.95, 0, 7); g.fill(); }
+    else { g.fillStyle = '#333'; g.fillRect(-u * 0.75, -u * 1.4, u * 0.18, u * 2.8); g.fillRect(u * 0.57, -u * 1.4, u * 0.18, u * 2.8); g.fillStyle = d.col; g.beginPath(); g.roundRect(-u * 0.65, -u * 1.5, u * 1.3, u * 2.8, u * 0.5); g.fill(); }
+    g.fillStyle = '#3a6fb0'; g.beginPath(); g.arc(0, u * 0.2, u * 0.5, 0, 7); g.fill(); g.fillStyle = '#e0322a'; g.beginPath(); g.arc(0, -u * 0.2, u * 0.32, 0, 7); g.fill();
+    if (d.th && keys.up) { g.fillStyle = `rgba(255,${150 + Math.random() * 90 | 0},40,.9)`; g.beginPath(); g.moveTo(-u * 0.4, u * 1.4); g.lineTo(u * 0.4, u * 1.4); g.lineTo(0, u * (2.2 + Math.random() * 1.2)); g.fill(); }
+    g.restore();
+    const alt = Math.max(0, 2000 * (1 - s.pos / s.LEN));                // HUD: altitude bar and speed
+    g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(12, H * 0.15, 16, H * 0.6); g.fillStyle = '#5fd3ff'; g.fillRect(12, H * 0.15 + H * 0.6 * (1 - alt / 2000), 16, H * 0.6 * alt / 2000);
+    g.fillStyle = '#123'; g.font = `bold ${Math.max(14, u * 0.9)}px Barlow, sans-serif`; g.textAlign = 'left';
+    g.fillText(Math.round(alt) + ' m n.p. · ' + Math.round(s.pos) + ' / 2000 m', 36, H * 0.15 + 12);
+    g.font = `${Math.max(22, u * 1.8)}px "Russo One", sans-serif`; g.textAlign = 'right'; g.fillText(Math.round(s.v * 3.6) + ' km/h', W - 14, H - 20);
+    g.font = `${Math.max(12, u * 0.7)}px Barlow, sans-serif`; g.fillText('← → skręt · ↓ hamulec' + (d.th ? ' · ↑ napęd' : ''), W - 14, H - 20 - Math.max(26, u * 2));
+  }};
+
 const KART = {cx: -700, cy: 62, laps: 3, every: 300, grid: 6};
 { const C = [[-62, -18], [-30, -26], [10, -27], [48, -26], [66, -12], [64, 8], [44, 18], [22, 10], [4, 22], [-18, 28], [-46, 26], [-64, 10]];
   let p = C.map(([x, y]) => [KART.cx + x, KART.cy + y]);
@@ -6198,5 +6335,5 @@ function drawFishHUD() {                             // screen space: the reelin
     banner('🎁 PREZENT OD TWÓRCÓW', '+1 000 000 pkt na zakupy. Wesołych Świąt!', 4, '#ffcf1a'); beep(880, 0.15); beep(1320, 0.2, 'sine', 0.05, 0.15); saveProgress(); };
   addEventListener('keydown', e => { if (e.key.length !== 1) return; typed = (typed + e.key.toLowerCase()).slice(-6); if (typed === 'milion') { typed = ''; gift(); } });
   document.getElementById('score')?.addEventListener('pointerdown', () => { const n = performance.now(); taps = n - tapT < 600 ? taps + 1 : 1; tapT = n; if (taps >= 7) { taps = 0; gift(); } }); }
-window.__game = {takeTesla, TESLA_PRICE, openDealer, BM, openBM, bmTake, armyAir, wear, openWear, applyLook, OUTFITS, nearWear, nuke, nukeS, XMAS, isXTree, XCOL, P, PB, pb, startMission, booths, getMission: () => mission, riders, PLACE, boost, AIR, PSHAPE, airShop, openAirShop, takePlane, BP, rampAt, KART, kartRace, startKartRace, kNearest, LAKE, fishing, FISH, drawFishPic, onJetty, openFishShop, sfx, playSfx, mg, openMG, MGAMES, mgInp, call, offerCall, answerCall, dealer, buyCar, homeSpots, superC, sellHot, get buildings() { return buildings; }, streetOf, pkgs, RAMPS, ramp, blocks, copShots, NAMED, SET, openBig, openMenu, get pin() { return pin; }, set pin(v) { pin = v; }, get bigOn() { return bigOn; }, get menuOpen() { return menuOpen; }, onCarKill, startRamp, set wanted(v) { wanted = v; }, gunShop, buyArm, shootArm, bullets, cycleArm, get shotKey() { return shotKey; }, set shotKey(v) { shotKey = v; }, shopAction, riders, streetLabels: () => streetLabels, haunt, monsters, awaken, KINDS, spawnBonus, explode, get bonusVeh() { return bonusVeh; }, get jets() { return jets; }, makeCar, joy, drunks, get clock() { return clock; }, set clock(v) { clock = v; }, isNight, locals, balls, get zombie() { return zombie; }, cars, npcs, posts, pickups, police, addWanted, get wanted() { return wanted; }, damage, booths, prog, get mission() { return mission; }, startMission, PLACE, wrecks, get yard() { return yard; }, ped, player, keys, cam, respawn, toggleVehicle, G, get __labels() { return labels; }, K, CAR_COLORS, darkness, actor, fx, shells, nearestEnterable, missionTarget, drawGround3D, get P() { return P; }, get W() { return W; }, get H() { return H; }, get G3() { return G3; }, set G3(v) { G3 = v; }, get roads() { return roads; }, get pitches() { return pitches; }, TREE_DARK, TREE_LIGHT, get dt3() { return lastDt; }, ewa, get areas() { return areas; }, surfaceAt, collideCircle};
+window.__game = {SLED, SLEDS, openSled, sledRide, takeTesla, TESLA_PRICE, openDealer, BM, openBM, bmTake, armyAir, wear, openWear, applyLook, OUTFITS, nearWear, nuke, nukeS, XMAS, isXTree, XCOL, P, PB, pb, startMission, booths, getMission: () => mission, riders, PLACE, boost, AIR, PSHAPE, airShop, openAirShop, takePlane, BP, rampAt, KART, kartRace, startKartRace, kNearest, LAKE, fishing, FISH, drawFishPic, onJetty, openFishShop, sfx, playSfx, mg, openMG, MGAMES, mgInp, call, offerCall, answerCall, dealer, buyCar, homeSpots, superC, sellHot, get buildings() { return buildings; }, streetOf, pkgs, RAMPS, ramp, blocks, copShots, NAMED, SET, openBig, openMenu, get pin() { return pin; }, set pin(v) { pin = v; }, get bigOn() { return bigOn; }, get menuOpen() { return menuOpen; }, onCarKill, startRamp, set wanted(v) { wanted = v; }, gunShop, buyArm, shootArm, bullets, cycleArm, get shotKey() { return shotKey; }, set shotKey(v) { shotKey = v; }, shopAction, riders, streetLabels: () => streetLabels, haunt, monsters, awaken, KINDS, spawnBonus, explode, get bonusVeh() { return bonusVeh; }, get jets() { return jets; }, makeCar, joy, drunks, get clock() { return clock; }, set clock(v) { clock = v; }, isNight, locals, balls, get zombie() { return zombie; }, cars, npcs, posts, pickups, police, addWanted, get wanted() { return wanted; }, damage, booths, prog, get mission() { return mission; }, startMission, PLACE, wrecks, get yard() { return yard; }, ped, player, keys, cam, respawn, toggleVehicle, G, get __labels() { return labels; }, K, CAR_COLORS, darkness, actor, fx, shells, nearestEnterable, missionTarget, drawGround3D, get P() { return P; }, get W() { return W; }, get H() { return H; }, get G3() { return G3; }, set G3(v) { G3 = v; }, get roads() { return roads; }, get pitches() { return pitches; }, TREE_DARK, TREE_LIGHT, get dt3() { return lastDt; }, ewa, get areas() { return areas; }, surfaceAt, collideCircle};
 }

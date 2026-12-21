@@ -721,6 +721,18 @@ function updateFishing() {
   const pos = fLine.geometry.attributes.position; pos.setXYZ(0, tip.x, tip.y, tip.z); pos.setXYZ(1, bx, wl + dip + 0.25, by); pos.needsUpdate = true;
 }
 let bmBuilt = false, bmFire = null, bmLight = null;
+let sledBuilt = false;
+function buildSledHill() {                          // a snowy mound with a lift and a ticket booth (the 2 km run itself is the ride screen)
+  sledBuilt = true; const H = g.SLED && g.SLED.hill, S = g.SLED && g.SLED.spot; if (!H) return;
+  const y0 = hAt(H.x, H.y), snow = mat('#f4f8fc'), blue = mat('#3a6fb0'), dark = mat('#333');
+  const hill = new THREE.Mesh(new THREE.ConeGeometry(H.R, 22, 32, 1, true), snow); hill.position.set(H.x, y0 + 11 - 0.5, H.y); hill.receiveShadow = true; scene.add(hill);
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(3, 12, 8), snow); cap.position.set(H.x, y0 + 21, H.y); scene.add(cap);
+  const ys = hAt(S.x, S.y), booth = new THREE.Mesh(box(3.2, 2.6, 2.2), blue); booth.position.set(S.x, ys + 1.3, S.y); scene.add(booth);
+  const roof = new THREE.Mesh(box(3.6, 0.25, 2.6), snow); roof.position.set(S.x, ys + 2.7, S.y); scene.add(roof);
+  for (const [x, y, z] of [[S.x, ys, S.y], [H.x, y0 + 21, H.y]]) { const p = new THREE.Mesh(box(0.3, 6, 0.3), dark); p.position.set(x, y + 3, z); scene.add(p); }
+  const a = new THREE.Vector3(S.x, ys + 6, S.y), b = new THREE.Vector3(H.x, y0 + 27, H.y), cab = new THREE.BufferGeometry().setFromPoints([a, b]);
+  scene.add(new THREE.Line(cab, new THREE.LineBasicMaterial({color: '#222'})));
+}
 function buildBlackMarket() {                       // camo tent, crates, barrels, campfire, a jeep wreck and a seller
   bmBuilt = true; const S = g.BM && g.BM.spot; if (!S) return; const y0 = hAt(S.x, S.y), G = new THREE.Group(); G.position.set(S.x, y0, S.y); scene.add(G);
   const put = (geo, m, x, y, z, ry = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.y = ry; o.castShadow = true; G.add(o); return o; };
@@ -789,6 +801,7 @@ function updatePeople(a) {
   else { const c = g.player.car, cm = carMeshes.get(c); if (cm && cm.userData.riderOn) { Object.assign(proxy, g.ped, {x: c.x, y: c.y, h: c.h, vx: 0, vy: 0, down: 0}); show(proxy, 1.8, RIDE[c.kind] || RIDE.bike); const pm = people.get(proxy); if (pm && c.z) pm.position.y += c.z; } }
   for (const c of g.kartRace ? g.kartRace.npcs : []) if (!c.dead) show(c.kartNpc.drv, 1.7, RIDE.kart);
   for (const m of g.monsters || []) if (!m.dead && m.x !== undefined) show(m, 2.2);
+  if (!sledBuilt) buildSledHill();
   if (!bmBuilt) buildBlackMarket(); updateBlackMarket(); if (g.BM && g.BM.seller) show(g.BM.seller, 1.75);
   if (g.PB) { if (!pbBuilt) buildPaintball(); for (const p of g.pb.players) show(p, 1.7); updatePaintballs(); }
   for (const [p, m] of people) if (!seen.has(p)) { scene.remove(m); people.delete(p); }

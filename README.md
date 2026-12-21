@@ -232,6 +232,10 @@ Każdy push na gałąź `main` automatycznie publikuje katalog `game/` na GitHub
 - Co jakiś czas ktoś kupuje auto i odjeżdża, a na plac przyjeżdża nowy towar.
 - Nowe pojazdy: Wyścigówka i Motor.
 
+## 0.71 – górka saneczkowa
+
+Na północnym skraju wsi: górka 2000 m wysokości i 2 km zjazdu. 6 rodzajów sanek do wypożyczenia lub kupienia (3 z napędem), ulepszenia płóz, aerodynamiki i napędu, punkty za każdy zjazd (bramki, skoki, prędkość, czas).
+
 ## 0.70 – Tesla wyróżnia się
 
 Własny wygląd Tesli Roadster: czerwony lakier, czarny szklany dach, listwy LED, logo T i niebieska poświata pod autem (2D i 3D).
