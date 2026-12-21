@@ -208,6 +208,14 @@ const KINDS = {
   roadster: {L: 4.0, W: 1.9, top: 70, kmh: 250, acc: 20, grip: 1.3, offPenalty: true, bonus: true, name: 'Tesla Roadster', desc: 'elektryczny supersamochód, Spacja – lot'},
   roadsterAir: {L: 4.0, W: 1.9, top: 45, kmh: 160, fly: true, armor: 0.5, bonus: true, name: 'Tesla Roadster', desc: 'w powietrzu'},
   sr70:    {L: 32, W: 17, top: 330, acc: 32, fly: true, plane: {vTO: 70, vStall: 50, fw: 2.6}, gun: 'rocket', bonus: true, armor: 0.12, name: 'SR-70 Blackbird', desc: 'edycja limitowana: malowanie piernikowe i ozdoby renifera – najszybszy samolot w grze'},
+  spitfire: {L: 9.1, W: 11.2, top: 105, acc: 12, fly: true, plane: {vTO: 32, vStall: 24, fw: 1.3}, gun: 'mgj', bonus: true, armor: 0.3, name: 'Supermarine Spitfire', desc: 'myśliwiec z II wojny – 8 karabinów (Spacja)'},
+  p51:     {L: 9.8, W: 11.3, top: 115, acc: 13, fly: true, plane: {vTO: 34, vStall: 25, fw: 1.4}, gun: 'mgj', bonus: true, armor: 0.3, name: 'P-51 Mustang', desc: 'szybki myśliwiec śmigłowy – karabiny (Spacja)'},
+  a10:     {L: 16.3, W: 17.5, top: 125, acc: 14, fly: true, plane: {vTO: 45, vStall: 30, fw: 2.0}, gun: 'rocket', gun2: 'mg', bonus: true, armor: 0.06, name: 'A-10 Warthog', desc: 'pancerny szturmowiec: rakiety (Spacja) i działko (Ctrl / X / lewy przycisk)'},
+  mig29:   {L: 17.3, W: 11.4, top: 210, acc: 26, fly: true, plane: {vTO: 60, vStall: 40, fw: 1.8}, gun: 'rocket', gun2: 'mg', bonus: true, armor: 0.18, name: 'MiG-29', desc: 'myśliwiec: rakiety (Spacja) i karabin (Ctrl / X)'},
+  typhoon: {L: 16, W: 11, top: 225, acc: 28, fly: true, plane: {vTO: 60, vStall: 38, fw: 1.8}, gun: 'rocket', gun2: 'mg', bonus: true, armor: 0.15, name: 'Eurofighter Typhoon', desc: 'zwrotny myśliwiec: rakiety i karabin'},
+  su57:    {L: 20.1, W: 14.1, top: 240, acc: 30, fly: true, plane: {vTO: 62, vStall: 38, fw: 2.4}, gun: 'rocket', gun2: 'mg', bonus: true, armor: 0.12, name: 'Su-57', desc: 'myśliwiec stealth: rakiety i karabin'},
+  f35:     {L: 15.7, W: 10.7, top: 235, acc: 30, fly: true, plane: {vTO: 58, vStall: 36, fw: 2.2}, gun: 'rocket', gun2: 'mg', bonus: true, armor: 0.12, name: 'F-35 Lightning II', desc: 'najnowszy myśliwiec stealth: rakiety i karabin'},
+  ac130:   {L: 29.8, W: 40.4, top: 130, acc: 8, fly: true, plane: {vTO: 52, vStall: 38, fw: 4.2}, gun: 'bomb', gun2: 'mg', bonus: true, armor: 0.1, name: 'AC-130 Gunship', desc: 'latająca kanonierka: bomby (Spacja) i ciężkie karabiny (Ctrl / X)'},
   heli:    {L: 9.6, W: 2.6, top: 34, fly: true, armor: 0.3, gun: 'rocket', bonus: true, name: 'Śmigłowiec', desc: 'lata nad wszystkim, odpala rakiety'},
 };
 for (const k of Object.values(KINDS)) {
@@ -4120,7 +4128,7 @@ function mgDraw() {
   const s = mg.s || {W: c.clientWidth, H: c.clientHeight, time: 0, score: 0, msgs: []};
   if (!mg.s) { const d = MGAMES[mg.k]; const tmp = {...s, msg() {}, end() {}}; d.init(tmp); d.draw(tmp, g); return; }
   const ride3 = mg.k === 'sled' || mg.k === 'jump';
-  if (ride3 && !r3mod && !r3loading) { r3loading = true; import('./game3d.js?v=0.78').then(m => { r3mod = m; }).catch(() => {}); }
+  if (ride3 && !r3mod && !r3loading) { r3loading = true; import('./game3d.js?v=0.79').then(m => { r3mod = m; }).catch(() => {}); }
   s.r3 = ride3 && r3mod && r3mod.rideDraw ? r3mod.rideDraw(mg.k, s, c) : false; if (!s.r3 && r3mod && r3mod.rideHide) r3mod.rideHide();
   MGAMES[mg.k].draw(s, g);
   $('mgScore').textContent = s.score + (MGAMES[mg.k].unit || ''); $('mgTime').textContent = mg.k === 'jump' ? '' : mg.k === 'sled' ? s.time.toFixed(1).replace('.', ',') + ' s' : Math.max(0, Math.ceil(s.left)) + ' s';
@@ -5239,7 +5247,7 @@ function toggle3D(force) {
   if (!on) { if (r3mod) r3mod.off(); document.body.classList.remove('r3'); return; }
   if (!P) return;
   hint('Ładuję 3D…', 2);
-  import('./game3d.js?v=0.78').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
+  import('./game3d.js?v=0.79').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
     .catch(e => { console.error(e); SET.r3d = false; saveSet(); updateBtn3D(); hint('Twoje urządzenie nie obsługuje 3D', 3); });
 }
 function updateBtn3D() { const b = $('btn3d'); if (b) b.textContent = SET.r3d ? '🧊 TRYB 3D: WŁ.' : '🧊 TRYB 3D (TEST): WYŁ.'; }
@@ -5301,6 +5309,14 @@ const PLANES = [
   {kind: 'apache', price: 350000, name: 'AH-64 Apache', mil: true, heli: true},
   {kind: 'b2', price: 800000, name: 'B-2 Spirit', mil: true},
   {kind: 'b52', price: 5000000, name: 'B-52 Stratofortress', mil: true},
+  {kind: 'spitfire', price: 150000, name: 'Supermarine Spitfire', mil: true},
+  {kind: 'p51', price: 180000, name: 'P-51 Mustang', mil: true},
+  {kind: 'mig29', price: 450000, name: 'MiG-29', mil: true},
+  {kind: 'a10', price: 600000, name: 'A-10 Warthog', mil: true},
+  {kind: 'typhoon', price: 650000, name: 'Eurofighter Typhoon', mil: true},
+  {kind: 'su57', price: 750000, name: 'Su-57', mil: true},
+  {kind: 'f35', price: 900000, name: 'F-35 Lightning II', mil: true},
+  {kind: 'ac130', price: 1500000, name: 'AC-130 Gunship', mil: true},
 ];
 // shapes in metres: x forward from the centre, y to the right; wings/tails are half-outlines mirrored
 const PSHAPE = {
@@ -5310,6 +5326,14 @@ const PSHAPE = {
   b52:    {fw: 3.2, nose: 15, tailX: -15.5, wing: [[3.5, 1.5], [-5.5, 24], [-8.5, 24], [-3.5, 1.5]], stab: [[-11.5, 1], [-14.5, 7.5], [-16, 7.5], [-15, 1]], col: ['#8d9399', '#6f757b', '#26333d'], fin: 6, eng: [[0.5, 7.5], [0.5, -7.5], [-2.2, 13], [-2.2, -13], [-4.4, 18.5], [-4.4, -18.5]]},
   b2:     {fw: 3.4, nose: 10.5, tailX: -8, wing: [[10, 1.2], [-3, 26], [-6, 26], [-4, 19.5], [-9, 13.5], [-6, 8.5], [-10.5, 3], [-9.5, 1.2]], stab: [], col: ['#3d4045', '#2e3136', '#1c2228'], fin: 0},
   sr70:   {fw: 2.6, nose: 16, tailX: -16, wing: [[3, 1.3], [-11, 8.5], [-14.5, 8.5], [-13.5, 1.3]], stab: [], col: ['#b5652a', '#fff6e8', '#26333d'], fin: 3, twin: true, eng: [[-7, 4.2], [-7, -4.2]]},
+  spitfire: {fw: 1.3, nose: 4.5, tailX: -4.6, wing: [[1.2, 0.5], [0.4, 5.6], [-1.0, 5.6], [-1.4, 0.5]], stab: [[-3.6, 0.3], [-3.9, 1.9], [-4.5, 1.9], [-4.6, 0.3]], col: ['#6b7a4a', '#c8282a', '#26333d'], fin: 1.4},
+  p51:    {fw: 1.4, nose: 4.8, tailX: -5, wing: [[1, 0.6], [0.3, 5.6], [-0.8, 5.6], [-1.6, 0.6]], stab: [[-3.9, 0.3], [-4.3, 2.0], [-4.9, 2.0], [-5, 0.3]], col: ['#c9ccd0', '#2a5cc8', '#26333d'], fin: 1.5},
+  a10:    {fw: 2.0, nose: 8, tailX: -8.2, wing: [[1.2, 1], [0.6, 8.7], [-1.6, 8.7], [-2, 1]], stab: [[-6.6, 0.6], [-6.8, 3.4], [-8.2, 3.4], [-8.2, 0.6]], col: ['#7a8288', '#5e666c', '#26333d'], fin: 2.4, twin: true, eng: [[-4.5, 1.8], [-4.5, -1.8]]},
+  mig29:  {fw: 1.8, nose: 8.6, tailX: -8.6, wing: [[2, 1.2], [-4, 5.7], [-6, 5.7], [-5.4, 1.2]], stab: [[-6.4, 1], [-8, 3.6], [-8.7, 3.6], [-8.6, 1]], col: ['#8fa0ae', '#5a6c7a', '#c9a830'], fin: 2.6, twin: true},
+  typhoon: {fw: 1.8, nose: 8, tailX: -8, wing: [[-0.5, 1.1], [-6.5, 5.5], [-7.6, 5.5], [-7.4, 1.1]], stab: [[4.2, 0.6], [3.4, 2.2], [2.8, 2.2], [3.0, 0.6]], col: ['#9aa3ab', '#6f7880', '#26333d'], fin: 2.8},
+  su57:   {fw: 2.4, nose: 10, tailX: -10, wing: [[2.5, 1.4], [-5, 7], [-7.2, 7], [-6.4, 1.4]], stab: [[-7.6, 1.2], [-9.6, 4.4], [-10.3, 4.4], [-10, 1.2]], col: ['#6f7f8c', '#3f4d58', '#c9a830'], fin: 2.4, twin: true},
+  f35:    {fw: 2.2, nose: 7.8, tailX: -7.8, wing: [[2, 1.2], [-3.4, 5.3], [-5.4, 5.3], [-5, 1.2]], stab: [[-5.8, 1.1], [-7.4, 3.6], [-8, 3.6], [-7.8, 1.1]], col: ['#7d858c', '#5f676e', '#c9a830'], fin: 2.4, twin: true},
+  ac130:  {fw: 4.2, nose: 15, tailX: -15, wing: [[2.5, 2], [1.5, 20.2], [-1.8, 20.2], [-2.6, 2]], stab: [[-11, 1], [-12, 7.8], [-14.5, 7.8], [-15, 1]], col: ['#5d6660', '#454d48', '#26333d'], fin: 6, high: true, eng: [[1.6, 6], [1.6, -6], [1.6, 12.5], [1.6, -12.5]]},
   f22:    {fw: 2.6, nose: 9, tailX: -9, wing: [[3, 1.3], [-4, 6.8], [-6.2, 6.8], [-5.6, 1.3]], stab: [[-6.6, 1.2], [-8.6, 4.2], [-9.4, 4.2], [-9.2, 1.2]], col: ['#8a9096', '#70767c', '#c9a830'], fin: 2.6, twin: true},
 };
 function drawPlane(c) {
@@ -5392,7 +5416,7 @@ function renderAirShop() {
   hd.innerHTML = '<b style="color:#7fc8ff">LOTNISKO CIECHÓW</b><span></span><button class="sx" aria-label="Wyjdź">Wyjdź ✕</button>';
   hd.querySelector('span').textContent = 'Masz ' + fmt(prog.score) + ' pkt'; hd.querySelector('.sx').onclick = closeAirShop; el.append(hd);
   const row = html => { const r = document.createElement('div'); r.className = 'srow'; r.innerHTML = html; el.append(r); return r; };
-  row('<small>Samoloty z placu przed terminalem. Kupiony samolot stanie na początku pasa. Gaz – rozbieg i start, ↓ – zniżanie i lądowanie, ←/→ – skręt, Shift – dopalacz. Myśliwce strzelają rakietami (Spacja).</small>');
+  row('<small>Samoloty z placu przed terminalem. Kupiony samolot stanie na początku pasa. Gaz – rozbieg i start, ↓ – zniżanie i lądowanie, ←/→ – skręt, Shift – dopalacz. Myśliwce strzelają rakietami lub z karabinów (Spacja), a wiele ma też drugi karabin (Ctrl / X / lewy przycisk myszy).</small>');
   for (const o of (prog.planes.includes('sr70') ? [...PLANES, {kind: 'sr70', price: 0, name: 'SR-70 Blackbird 🦌 (piernikowy)', mil: true}] : PLANES)) { const k = KINDS[o.kind], own = prog.planes.includes(o.kind), r = document.createElement('div'); r.className = 'srow';
     const l = document.createElement('div'); l.innerHTML = '<b></b><small></small>'; l.querySelector('b').textContent = o.name + (o.mil ? ' · wojskowy' : ' · cywilny');
     l.querySelector('small').textContent = k.desc + ' · do ' + Math.round(k.top * 3.6) + ' km/h' + (k.plane ? ' · start od ' + Math.round(k.plane.vTO * 3.6) + ' km/h' : ' · startuje w miejscu');

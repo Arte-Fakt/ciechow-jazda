@@ -232,6 +232,10 @@ Każdy push na gałąź `main` automatycznie publikuje katalog `game/` na GitHub
 - Co jakiś czas ktoś kupuje auto i odjeżdża, a na plac przyjeżdża nowy towar.
 - Nowe pojazdy: Wyścigówka i Motor.
 
+## 0.79 – nowe samoloty bojowe
+
+Na lotnisku do kupienia: Spitfire, P-51 (karabiny), MiG-29, A-10, Typhoon, Su-57, F-35 (rakiety + karabin), AC-130 (bomby + karabin). Spacja – broń główna, Ctrl/X/LPM – karabin.
+
 ## 0.78 – bunkier bez wyrzutni
 
 Usunięte wyrzutnie rakiet przy bunkrze; zostali strażnicy z pistoletami.
