@@ -207,6 +207,7 @@ const KINDS = {
   b2:      {L: 21, W: 4.5, top: 175, acc: 10, fly: true, plane: {vTO: 64, vStall: 44, fw: 3.4}, gun: 'bomb', bonus: true, armor: 0.12, name: 'B-2 Spirit', desc: 'bombowiec – latające skrzydło, Spacja zrzuca bomby'},
   roadster: {L: 4.0, W: 1.9, top: 70, kmh: 250, acc: 20, grip: 1.3, offPenalty: true, bonus: true, name: 'Tesla Roadster', desc: 'elektryczny supersamochód, Spacja – lot'},
   roadsterAir: {L: 4.0, W: 1.9, top: 45, kmh: 160, fly: true, armor: 0.5, bonus: true, name: 'Tesla Roadster', desc: 'w powietrzu'},
+  sr70:    {L: 32, W: 17, top: 330, acc: 32, fly: true, plane: {vTO: 70, vStall: 50, fw: 2.6}, gun: 'rocket', bonus: true, armor: 0.12, name: 'SR-70 Blackbird', desc: 'edycja limitowana: malowanie piernikowe i ozdoby renifera – najszybszy samolot w grze'},
   heli:    {L: 9.6, W: 2.6, top: 34, fly: true, armor: 0.3, gun: 'rocket', bonus: true, name: 'Śmigłowiec', desc: 'lata nad wszystkim, odpala rakiety'},
 };
 for (const k of Object.values(KINDS)) {
@@ -613,7 +614,7 @@ function step(dt) {
   for (const n of npcs) stepNpc(n, dt);
   stepLocals(dt); stepRiders(dt);
   if (player.mode === 'foot') stepPed(dt);
-  if (running) { stepMissions(dt); stepPolice(dt); stepShop(); stepPickups(dt); stepDayNight(dt); stepBonus(dt); stepHaunt(dt); stepGunShop(); stepDealer(dt); stepFishing(dt); stepBurning(dt); stepKarting(dt); stepPaintball(dt); stepNuke(dt); stepWear(); stepSledWorld(); stepWinterWorld(); stepArmyAir(dt); stepXmasGift(dt); stepBM(); stepBoost(dt); stepAirport(dt); stepHomes(dt); stepCall(dt); stepMGWorld(); }
+  if (running) { stepMissions(dt); stepPolice(dt); stepShop(); stepPickups(dt); stepDayNight(dt); stepBonus(dt); stepHaunt(dt); stepGunShop(); stepDealer(dt); stepFishing(dt); stepBurning(dt); stepKarting(dt); stepPaintball(dt); stepNuke(dt); stepWear(); stepSledWorld(); stepWinterWorld(); stepBunker(dt); stepArmyAir(dt); stepXmasGift(dt); stepBM(); stepBoost(dt); stepAirport(dt); stepHomes(dt); stepCall(dt); stepMGWorld(); }
   stepArms(dt); stepEwa(dt);
   if (running) { stepLife(dt); stepStats(dt); stepPackages(); stepRamps(dt); stepBlocks(dt); stepVillagers(dt); stepPin(); }
 }
@@ -1279,6 +1280,8 @@ function doorSpot(c) {
 function toggleVehicle() {
   if (!running) return;
   if (player.mode === 'foot' && nearAirShop()) { airShop.open ? closeAirShop() : openAirShop(); return; }
+  if (BUNK.near === 'vault') { BUNK.open ? closeVault() : openVault(); return; }
+  if (BUNK.near === 'plane') { takeSR70(); return; }
   if (player.mode === 'foot' && nearSki()) { SKI.open ? closeSki() : openSki(); return; }
   if (player.mode === 'foot' && nearJump()) { openJump(); return; }
   if (player.mode === 'foot' && nearSled()) { SLED.open ? closeSled() : openSled(); return; }
@@ -2144,7 +2147,7 @@ function stepArmyAir(dt) {
   for (const t of armyAir.tracers) t.t += dt; armyAir.tracers = armyAir.tracers.filter(t => t.t < 0.08);
   if (!four) armyAir.hits = Math.max(0, armyAir.hits - dt * 10);
 }
-function armyHitPlayer(dmg) {
+function armyHitPlayer(dmg, title = 'ZESTRZELONY!', text = 'Wojsko cię dopadło. Budzisz się pod kościołem.') {
   if (player.mode === 'car' && !player.car.dead) { damage(player.car, dmg); return; }
   if (prog.bm?.vest) dmg *= 0.5;
   armyAir.hits += dmg; ped.down = Math.max(ped.down, dmg > 15 ? 1.2 : 0); cam.shake = Math.max(cam.shake, 0.25);
@@ -2152,7 +2155,7 @@ function armyHitPlayer(dmg) {
     if (player.mode === 'car') { const c = player.car, sp = doorSpot(c) || [c.x + 2, c.y]; player.mode = 'foot'; player.last = c; Object.assign(ped, {x: sp[0], y: sp[1]}); }
     const k = PLACE.kosciol || ped; Object.assign(ped, {x: k.x, y: k.y, vx: 0, vy: 0, down: 0}); cam.px = cam.py = 0; setMode();
     for (const c of cars) if (c.army) c.army.leave = true;
-    loseLife('ZESTRZELONY!', 'Wojsko cię dopadło. Budzisz się pod kościołem.'); }
+    loseLife(title, text); }
 }
 function stepArmyHeli(c, dt) {
   const A = c.army, a = actor(), dx = a.x - c.x, dy = a.y - c.y, d = Math.hypot(dx, dy);
@@ -2854,6 +2857,7 @@ function boom(x, y, size) {
   const g = ac.createGain(); g.gain.value = vol; n.buffer = b; n.connect(f); f.connect(g); g.connect(master); n.start();
 }
 function explode(x, y, R, owner, byPlayer) {
+  if (!BUNK.lau.includes(owner)) bunkExplode(x, y, R);
   boom(x, y, R / 6); noise(x, y, 40 + R * 5);
   fx.push({x, y, vx: 0, vy: 0, t: 0, T: 0.25, r0: R * 0.5, r1: R * 1.1, col: '255,240,190', a: 0.95, add: true});
   for (let i = 0; i < 8 + R; i++) { const a = Math.random() * 6.28, s = Math.random() * R * 1.4;
@@ -2957,7 +2961,7 @@ function stepShells(dt) {
         if (!hit) for (const n of locals) if (!n.down && !n.gone && !n.kid && Math.hypot(n.x - s.x, n.y - s.y) < 0.8) { hit = true; break; }
         if (!hit && s.x < P.minX || s.x > P.maxX || s.y < P.minY || s.y > P.maxY) hit = true; }
     }
-    if (hit) { shells.splice(i, 1); if (s.army) { explode(s.x, s.y, 4, s.owner, false); const a = actor(); if (Math.hypot(a.x - s.x, a.y - s.y) < 5) armyHitPlayer(player.mode === 'car' ? 45 : 30); } else if (s.gun === 'nuke') nuke(s.x, s.y); else explode(s.x, s.y, s.g.R, s.owner, s.mine); }
+    if (hit) { shells.splice(i, 1); if (s.army) { explode(s.x, s.y, 4, s.owner, false); const a = actor(); if (Math.hypot(a.x - s.x, a.y - s.y) < 5) (s.bunk ? bunkerHitPlayer : armyHitPlayer)(player.mode === 'car' ? 45 : 30); } else if (s.gun === 'nuke') nuke(s.x, s.y); else explode(s.x, s.y, s.g.R, s.owner, s.mine); }
   }
   for (let i = fx.length - 1; i >= 0; i--) { const p = fx[i]; p.t += dt; if (p.t >= p.T) { fx.splice(i, 1); continue; }
     if (p.t > 0) { p.x += p.vx * dt; p.y += p.vy * dt; const k = Math.exp(-dt * 2.5); p.vx *= k; p.vy *= k; } }
@@ -3157,6 +3161,7 @@ function stepArms(dt) {
     for (let f = 0.25; f <= 1 && !hit; f += 0.25) {
       const x = px + (s.x - px) * f, y = py + (s.y - py) * f;
       if (buildingHit(x, y, 0.1)) { hit = true; spark(x, y); break; }
+      if (bunkBulletHit(x, y, s.dmg)) { hit = true; break; }
       for (const m of monsters) if (!m.dead && m.wait <= 0 && Math.hypot(m.x - x, m.y - y) < MONSTER[m.k].R + 0.3) { killMonster(m, true); hit = true; break; }
       if (hit) break;
       for (const c of cars) { if (K(c).fly && c.alt > 0.3) continue; if (Math.abs(c.x - x) > 4 || Math.abs(c.y - y) > 4) continue;
@@ -4114,7 +4119,7 @@ function mgDraw() {
   const s = mg.s || {W: c.clientWidth, H: c.clientHeight, time: 0, score: 0, msgs: []};
   if (!mg.s) { const d = MGAMES[mg.k]; const tmp = {...s, msg() {}, end() {}}; d.init(tmp); d.draw(tmp, g); return; }
   const ride3 = mg.k === 'sled' || mg.k === 'jump';
-  if (ride3 && !r3mod && !r3loading) { r3loading = true; import('./game3d.js?v=0.75').then(m => { r3mod = m; }).catch(() => {}); }
+  if (ride3 && !r3mod && !r3loading) { r3loading = true; import('./game3d.js?v=0.76').then(m => { r3mod = m; }).catch(() => {}); }
   s.r3 = ride3 && r3mod && r3mod.rideDraw ? r3mod.rideDraw(mg.k, s, c) : false; if (!s.r3 && r3mod && r3mod.rideHide) r3mod.rideHide();
   MGAMES[mg.k].draw(s, g);
   $('mgScore').textContent = s.score + (MGAMES[mg.k].unit || ''); $('mgTime').textContent = mg.k === 'jump' ? '' : mg.k === 'sled' ? s.time.toFixed(1).replace('.', ',') + ' s' : Math.max(0, Math.ceil(s.left)) + ' s';
@@ -4919,7 +4924,7 @@ function draw2D() {
   ctx.fillStyle = 'rgba(0,0,0,.32)';
   if (GROUND !== 2) for (const c of vc) { const k = K(c); if (k.fly) continue; ctx.save(); ctx.translate(c.x + 0.55 + (c.z || 0) * 0.8, c.y + 0.7 + (c.z || 0) * 1.1); ctx.rotate(c.h); ctx.beginPath(); ctx.roundRect(-k.L / 2, -k.W / 2, k.L, k.W, 0.5); ctx.fill(); ctx.restore(); }
   const vb = buildings.filter(b => vis(b.bb));
-  drawDecals(vis); drawDealerGround(vis); drawLakeGround(vis); drawKartGround(vis); drawBikeParkGround(vis); drawAirGround(vis); drawPBGround(vis); drawCredits(vis); drawWearSpots(visP); drawBMGround(vis); drawSledGround(vis); drawWinterGround(vis); if (BM.seller && !GROUND && visP(BM.seller.x, BM.seller.y)) drawPerson(BM.seller, 1.75);
+  drawDecals(vis); drawDealerGround(vis); drawLakeGround(vis); drawKartGround(vis); drawBikeParkGround(vis); drawAirGround(vis); drawPBGround(vis); drawCredits(vis); drawWearSpots(visP); drawBMGround(vis); drawSledGround(vis); drawWinterGround(vis); drawBunkerGround(vis, visP); if (BM.seller && !GROUND && visP(BM.seller.x, BM.seller.y)) drawPerson(BM.seller, 1.75);
   ctx.fillStyle = 'rgba(0,0,0,.3)'; for (const b of vb) if (!b.destroyed) ctx.fill(b.shadow);
   ctx.fillStyle = 'rgba(0,0,0,.24)';                                             // tree shadows
   for (const p of vp) if (p.tree) { ctx.beginPath(); ctx.arc(p.x + p.R * 0.45, p.y + p.R * 0.55, p.R * 0.95, 0, 7); ctx.fill(); }
@@ -5036,6 +5041,8 @@ function updateHud(dt) {
   else if (running && player.mode === 'foot' && ped.down <= 0 && nearHut() && !fishShop.open) h = (isTouch ? 'Dotknij AKCJA' : 'E') + ' – przystań wędkarska';
   else if (running && player.mode === 'foot' && ped.down <= 0 && nearAirShop() && !airShop.open) h = (isTouch ? 'Dotknij WEJDŹ' : 'E') + ' – salon samolotów';
   else if (running && player.mode === 'foot' && ped.down <= 0 && nearBM() && !BM.open) h = (isTouch ? 'Dotknij WEJDŹ' : 'E') + ' – czarny rynek';
+  else if (running && BUNK.near === 'vault' && !BUNK.open) h = (isTouch ? 'Dotknij WEJDŹ' : 'E') + ' – otwórz skarbiec';
+  else if (running && BUNK.near === 'plane') h = (isTouch ? 'Dotknij WEJDŹ' : 'E') + ' – zdobądź SR-70 Blackbird (edycja limitowana)';
   else if (running && player.mode === 'foot' && ped.down <= 0 && nearSki() && !SKI.open) h = (isTouch ? 'Dotknij WEJDŹ' : 'E') + ' – stok narciarski (narty, snowboardy)';
   else if (running && player.mode === 'foot' && ped.down <= 0 && nearJump()) h = (isTouch ? 'Dotknij WEJDŹ' : 'E') + ' – skocznia narciarska';
   else if (running && player.mode === 'foot' && ped.down <= 0 && nearSled() && !SLED.open) h = (isTouch ? 'Dotknij WEJDŹ' : 'E') + ' – górka saneczkowa (wypożycz / kup sanki)';
@@ -5136,6 +5143,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Escape' && BM.open) closeBM();
   if (e.code === 'Escape' && SLED.open) closeSled();
   if (e.code === 'Escape' && SKI.open) closeSki();
+  if (e.code === 'Escape' && BUNK.open) closeVault();
   if ((e.code === 'ControlLeft' || e.code === 'ControlRight' || e.code === 'KeyX') && running) { pressShot(); e.preventDefault(); }
   if (e.code === 'KeyQ') cycleArm();
   if (e.code === 'KeyL') toggleHolster();
@@ -5228,7 +5236,7 @@ function toggle3D(force) {
   if (!on) { if (r3mod) r3mod.off(); document.body.classList.remove('r3'); return; }
   if (!P) return;
   hint('Ładuję 3D…', 2);
-  import('./game3d.js?v=0.75').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
+  import('./game3d.js?v=0.76').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
     .catch(e => { console.error(e); SET.r3d = false; saveSet(); updateBtn3D(); hint('Twoje urządzenie nie obsługuje 3D', 3); });
 }
 function updateBtn3D() { const b = $('btn3d'); if (b) b.textContent = SET.r3d ? '🧊 TRYB 3D: WŁ.' : '🧊 TRYB 3D (TEST): WYŁ.'; }
@@ -5254,7 +5262,7 @@ function boot(saved) {
     const p = startPoint();
     cars.push(makeCar(p.x, p.y, p.h, 0));
     placeParkedCars(10, p.x, p.y);
-    placeProps(); placeFurniture(); clearPostsUnderCars(); placePickups(); setupLocals(); setupHaunt(); setupGunShop(); setupDealer(); setupKarting(); setupAirport(); setupPaintball(); wearSpots(); applyLook(); bmSetup(); sledSetup(); winterSetup(); setupStreetLabels();
+    placeProps(); placeFurniture(); clearPostsUnderCars(); placePickups(); setupLocals(); setupHaunt(); setupGunShop(); setupDealer(); setupKarting(); setupAirport(); setupPaintball(); wearSpots(); applyLook(); bmSetup(); sledSetup(); winterSetup(); bunkSetup(); setupStreetLabels();
     player.car = player.last = cars[0];
     if (prog.myCar) { const m = prog.myCar, c0 = cars[0]; if (KINDS[m.kind] && !KINDS[m.kind].bonus) c0.kind = m.kind; c0.color = m.color | 0; c0.tune = {...(m.tune || {})}; refreshSprite(c0); }
     if (prog.pos && !(saved?.v === 3)) { const q = prog.pos; [cars[0].x, cars[0].y, cars[0].h] = q.car; [ped.x, ped.y, ped.h] = q.ped; player.mode = q.mode === 'foot' ? 'foot' : 'car'; }
@@ -5298,6 +5306,7 @@ const PSHAPE = {
   f16:    {fw: 1.6, nose: 7.5, tailX: -7, wing: [[1.5, 0.8], [-3.2, 4.9], [-4.5, 4.9], [-4.4, 0.8]], stab: [[-5.2, 0.7], [-6.8, 2.8], [-7.4, 2.8], [-7.2, 0.7]], col: ['#9aa3ab', '#6f7880', '#c9a830'], fin: 3},
   b52:    {fw: 3.2, nose: 15, tailX: -15.5, wing: [[3.5, 1.5], [-5.5, 24], [-8.5, 24], [-3.5, 1.5]], stab: [[-11.5, 1], [-14.5, 7.5], [-16, 7.5], [-15, 1]], col: ['#8d9399', '#6f757b', '#26333d'], fin: 6, eng: [[0.5, 7.5], [0.5, -7.5], [-2.2, 13], [-2.2, -13], [-4.4, 18.5], [-4.4, -18.5]]},
   b2:     {fw: 3.4, nose: 10.5, tailX: -8, wing: [[10, 1.2], [-3, 26], [-6, 26], [-4, 19.5], [-9, 13.5], [-6, 8.5], [-10.5, 3], [-9.5, 1.2]], stab: [], col: ['#3d4045', '#2e3136', '#1c2228'], fin: 0},
+  sr70:   {fw: 2.6, nose: 16, tailX: -16, wing: [[3, 1.3], [-11, 8.5], [-14.5, 8.5], [-13.5, 1.3]], stab: [], col: ['#b5652a', '#fff6e8', '#26333d'], fin: 3, twin: true, eng: [[-7, 4.2], [-7, -4.2]]},
   f22:    {fw: 2.6, nose: 9, tailX: -9, wing: [[3, 1.3], [-4, 6.8], [-6.2, 6.8], [-5.6, 1.3]], stab: [[-6.6, 1.2], [-8.6, 4.2], [-9.4, 4.2], [-9.2, 1.2]], col: ['#8a9096', '#70767c', '#c9a830'], fin: 2.6, twin: true},
 };
 function drawPlane(c) {
@@ -5314,6 +5323,10 @@ function drawPlane(c) {
   if (!c.dead) {
     ctx.fillStyle = S.col[1]; ctx.fillRect(S.tailX * 0.9, -S.fw * 0.12, -S.tailX * 0.9 + S.nose * 0.5, S.fw * 0.24);           // stripe / spine
     ctx.fillStyle = S.col[2]; ctx.beginPath(); ctx.ellipse(S.nose * 0.68, 0, S.nose * 0.12, S.fw * 0.3, 0, 0, 7); ctx.fill(); // canopy / cockpit
+    if (c.kind === 'sr70') { ctx.strokeStyle = '#fff6e8'; ctx.lineWidth = 0.35; ctx.beginPath(); for (let x = -12; x < 12; x += 1.2) ctx.lineTo(x, (x * 10 | 0) % 2 ? 0.7 : -0.7); ctx.stroke();      // icing zigzag
+      for (const m of [1, -1]) { ctx.beginPath(); ctx.moveTo(-3, m * 2); ctx.lineTo(-10, m * 6.5); ctx.stroke(); }
+      ctx.fillStyle = '#e33'; ctx.beginPath(); ctx.arc(S.nose + 0.2, 0, 0.75, 0, 7); ctx.fill();                                // reindeer nose
+      ctx.strokeStyle = '#7a4a22'; ctx.lineWidth = 0.4; for (const m of [1, -1]) { ctx.beginPath(); ctx.moveTo(S.nose * 0.62, m * 0.9); ctx.lineTo(S.nose * 0.5, m * 3); ctx.lineTo(S.nose * 0.42, m * 3.8); ctx.moveTo(S.nose * 0.5, m * 3); ctx.lineTo(S.nose * 0.6, m * 3.9); ctx.stroke(); } }
     if (S.eng) { ctx.fillStyle = '#9aa0a6'; for (const [x, y] of S.eng) { ctx.fillRect(x - 1.8, y - 0.9, 3.6, 1.8); } }
     if (S.twin) { ctx.fillStyle = S.col[1]; for (const m of [1, -1]) ctx.fillRect(S.tailX * 0.9, m * S.fw * 0.42 - 0.12, 2.2, 0.24); }
     else if (S.fin) { ctx.fillStyle = S.col[1]; ctx.fillRect(S.tailX, -0.12, Math.abs(S.tailX) * 0.25, 0.24); }
@@ -5377,7 +5390,7 @@ function renderAirShop() {
   hd.querySelector('span').textContent = 'Masz ' + fmt(prog.score) + ' pkt'; hd.querySelector('.sx').onclick = closeAirShop; el.append(hd);
   const row = html => { const r = document.createElement('div'); r.className = 'srow'; r.innerHTML = html; el.append(r); return r; };
   row('<small>Samoloty z placu przed terminalem. Kupiony samolot stanie na początku pasa. Gaz – rozbieg i start, ↓ – zniżanie i lądowanie, ←/→ – skręt, Shift – dopalacz. Myśliwce strzelają rakietami (Spacja).</small>');
-  for (const o of PLANES) { const k = KINDS[o.kind], own = prog.planes.includes(o.kind), r = document.createElement('div'); r.className = 'srow';
+  for (const o of (prog.planes.includes('sr70') ? [...PLANES, {kind: 'sr70', price: 0, name: 'SR-70 Blackbird 🦌 (piernikowy)', mil: true}] : PLANES)) { const k = KINDS[o.kind], own = prog.planes.includes(o.kind), r = document.createElement('div'); r.className = 'srow';
     const l = document.createElement('div'); l.innerHTML = '<b></b><small></small>'; l.querySelector('b').textContent = o.name + (o.mil ? ' · wojskowy' : ' · cywilny');
     l.querySelector('small').textContent = k.desc + ' · do ' + Math.round(k.top * 3.6) + ' km/h' + (k.plane ? ' · start od ' + Math.round(k.plane.vTO * 3.6) + ' km/h' : ' · startuje w miejscu');
     const bt = document.createElement('button');
@@ -6102,6 +6115,126 @@ MGAMES.jump = {name: 'Skocznia', at: '-', col: '#bfe8ff', dur: 1e9, tiers: [0, 0
     if (s.ph === 'inrun') { g.font = '14px Barlow'; g.fillText('Spacja na progu = odbicie!', W - 14, H - 20 - 34); }
   }};
 
+// ---------------------------------------------------------------- the forest bunker: armed guards, rocket launchers, vehicles inside, a vault with game codes and the limited SR-70
+const BUNK = {c: null, guards: [], lau: [], alert: false, reset: 0, vault: null, plane: null, open: false, told: false};
+const BW = 25, BH = 15;                               // bunker half size (50 x 30 m); door on the south wall
+const SR70_UNTIL = new Date(2026, 11, 31, 23, 59, 59);
+const sr70Open = () => new Date() <= SR70_UNTIL;
+function bunkSetup() {
+  let best = null, bd = 0;
+  for (const a of areas) { if (a.k !== 'forest') continue; const [x0, y0, x1, y1] = a.bb;
+    for (let y = Math.max(y0, P.minY + 70); y < Math.min(y1, P.maxY - 70); y += 14) for (let x = Math.max(x0, P.minX + 70); x < Math.min(x1, P.maxX - 70); x += 14) {
+      if (!inPoly(a.p, x, y) || collideCircle(x, y, 30)) continue; if (BM.spot && Math.hypot(x - BM.spot.x, y - BM.spot.y) < 260) continue;
+      const r = nearestRoadPoint(x, y), d = Math.min(Math.hypot(r.x - x, r.y - y), 150); if (d > bd) { bd = d; best = {x, y}; } } }
+  if (!best) { const r = nearestRoadPoint(P.maxX - 120, P.maxY - 120); best = {x: P.maxX - 120, y: P.maxY - 120}; }
+  const C = BUNK.c = best;
+  for (const q of posts) if (Math.hypot(q.x - C.x, q.y - C.y) < 55) q.gone = q.broken = true;
+  BUNK.vault = {x: C.x, y: C.y - BH + 3.5};
+  BUNK.plane = {x: C.x + 4, y: C.y - 1, h: 0, kind: 'sr70', alt: 0, vx: 0, vy: 0, color: 0};
+  BUNK.lau = [[-36, -26], [36, -26], [0, 40]].map(([dx, dy]) => ({x: C.x + dx, y: C.y + dy, cd: 3 + Math.random() * 2, hp: 3, dead: false}));
+  labels.push({x: C.x, y: C.y - BH - 6, text: 'Bunkier ☠', k: 'bunk', color: '#ff5a4a'});
+  for (const [dx, dy, k] of [[-17, 6, 'milj'], [-11, 6, 'milj'], [-18, -6, 'tank']]) { const c = makeCar(C.x + dx, C.y + dy, -Math.PI / 2, 3, k); c.bunker = true; cars.push(c); }
+  bunkGuards();
+}
+function bunkGuards() {
+  const C = BUNK.c; BUNK.guards = [];
+  const mk = (x, y, inside) => BUNK.guards.push({x, y, h: Math.random() * 6.3, vx: 0, vy: 0, walk: 0, down: 0, hp: 100, ko: false, inside, cd: 1 + Math.random(), home: {x, y}, ph: Math.random() * 6.3,
+    shirt: '#1d1d22', pants: '#111114', hair: '#111', skin: ['#d79c74', '#c88a62', '#e8b48c'][Math.floor(Math.random() * 3)], gun: true});
+  for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283, r = 30 + (i % 3) * 4; mk(C.x + Math.cos(a) * r, C.y + Math.sin(a) * r, false); }
+  for (const [dx, dy] of [[-3, -BH + 6], [6, -BH + 5], [14, 2], [-6, 8], [3, BH - 3]]) mk(C.x + dx, C.y + dy, true);
+  for (const l of BUNK.lau) { l.dead = false; l.hp = 3; }
+}
+const inBunker = (x, y) => BUNK.c && Math.abs(x - BUNK.c.x) < BW && Math.abs(y - BUNK.c.y) < BH;
+function bunkerHitPlayer(dmg) { armyHitPlayer(dmg, 'POKONANY!', 'Strażnicy bunkra cię dopadli. Budzisz się pod kościołem.'); }
+function stepBunker(dt) {
+  const C = BUNK.c; if (!C) return; const a = actor(), d = Math.hypot(a.x - C.x, a.y - C.y);
+  if (d > 300) { if (BUNK.alert || BUNK.guards.some(g => g.ko)) { if ((BUNK.reset += dt) > 120) { BUNK.reset = 0; BUNK.alert = false; bunkGuards(); } } return; }
+  BUNK.reset = 0;
+  if (!BUNK.alert && d < 75) { BUNK.alert = true; banner('BUNKIER!', 'Strażnicy otwierają ogień, a wyrzutnie celują w ciebie. W środku: pojazdy, skarbiec z kodami i limitowany SR-70.', 4, '#ff5a4a'); beep(300, 0.3, 'square', 0.05); }
+  const inCar = player.mode === 'car', air = inCar && K(player.car).fly && player.car.alt > 0.3;
+  for (const g of BUNK.guards) {
+    if (g.ko) continue; g.walk = 0;
+    if (g.down > 0) { g.down -= dt; continue; }
+    const dx = a.x - g.x, dy = a.y - g.y, dd = Math.hypot(dx, dy);
+    if (inCar && !air && !player.car.dead && Math.hypot(player.car.vx, player.car.vy) > 4 && dd < K(player.car).R + 0.7) { bunkKO(g, 'Strażnik przejechany'); continue; }
+    const range = g.inside ? (inBunker(a.x, a.y) ? 30 : 0) : 38;
+    if (BUNK.alert && dd < range) { g.h = Math.atan2(dy, dx);
+      if (!g.inside && dd > 10) { const sp = 2.2; g.x += Math.cos(g.h) * sp * dt; g.y += Math.sin(g.h) * sp * dt; g.walk = 1; }
+      if ((g.cd -= dt) <= 0) { g.cd = 0.8 + Math.random() * 0.9;
+        const hitP = (air ? 0.15 : inCar ? 0.5 : 0.42) * Math.max(0.3, 1 - dd / 45), hit = Math.random() < hitP, mx = a.x + (hit ? 0 : (Math.random() - 0.5) * 4), my = a.y + (hit ? 0 : (Math.random() - 0.5) * 4);
+        armyAir.tracers.push({x0: g.x, y0: g.y, x1: mx, y1: my, t: 0}); beep(700 + Math.random() * 200, 0.03, 'square', 0.025);
+        if (hit) bunkerHitPlayer(inCar ? 6 : 8); else spark(mx, my); } }
+    else { g.ph += dt * 0.4; const tx = g.home.x + Math.cos(g.ph) * 4, ty = g.home.y + Math.sin(g.ph) * 4; const ex = tx - g.x, ey = ty - g.y, el = Math.hypot(ex, ey);
+      if (el > 0.3) { g.h = Math.atan2(ey, ex); g.x += ex / el * 1.1 * dt; g.y += ey / el * 1.1 * dt; g.walk = 1; } }
+  }
+  for (const l of BUNK.lau) { if (l.dead || !BUNK.alert) continue; const dd = Math.hypot(a.x - l.x, a.y - l.y); if (dd > 140) continue;
+    if ((l.cd -= dt) <= 0) { l.cd = 3.5 + Math.random() * 2; const lead = 0.6, tx = a.x + (inCar ? player.car.vx * lead : 0), ty = a.y + (inCar ? player.car.vy * lead : 0);
+      shells.push({x: l.x, y: l.y, x0: l.x, y0: l.y, tx, ty, T: Math.max(0.5, dd / 70), t: 0, g: GUNS.rocket, owner: l, mine: false, gun: 'armyrocket', army: true, bunk: true}); beep(420, 0.2, 'sawtooth', 0.04); } }
+  BUNK.near = player.mode === 'foot' && !(ped.down > 0) && (Math.hypot(ped.x - BUNK.vault.x, ped.y - BUNK.vault.y) < 3 ? 'vault' : BUNK.plane && Math.hypot(ped.x - BUNK.plane.x, ped.y - BUNK.plane.y) < 7 && !prog.planes?.includes('sr70') ? 'plane' : null);
+}
+function bunkKO(g, why) { g.ko = true; g.down = 1e9; beep(200, 0.15, 'triangle'); addScore(1500 * prog.mult, g.x, g.y, why || 'Strażnik pokonany');
+  if (BUNK.guards.every(q => q.ko) && !BUNK.cleared) { BUNK.cleared = true; banner('BUNKIER OCZYSZCZONY!', 'Wszyscy strażnicy pokonani. Zajrzyj do skarbca na końcu bunkra.', 4, '#5fd38a'); } }
+function bunkBulletHit(x, y, dmg) {                 // player bullets vs guards and launchers
+  if (!BUNK.c || Math.abs(x - BUNK.c.x) > 60 || Math.abs(y - BUNK.c.y) > 60) return false;
+  for (const g of BUNK.guards) if (!g.ko && Math.hypot(g.x - x, g.y - y) < 0.6) { g.hp -= Math.max(25, dmg * 2); g.down = 0.25; spark(x, y); if (g.hp <= 0) bunkKO(g); BUNK.alert = true; return true; }
+  return false;
+}
+function bunkExplode(x, y, R) {
+  if (!BUNK.c || Math.abs(x - BUNK.c.x) > 70 || Math.abs(y - BUNK.c.y) > 70) return;
+  for (const g of BUNK.guards) if (!g.ko && Math.hypot(g.x - x, g.y - y) < R + 0.5) bunkKO(g);
+  for (const l of BUNK.lau) if (!l.dead && Math.hypot(l.x - x, l.y - y) < R + 2) { l.dead = true; addScore(5000 * prog.mult, l.x, l.y, 'Wyrzutnia zniszczona'); }
+  BUNK.alert = true;
+}
+const BUNK_CODES = [['milion', '+1 000 000 punktów (ile razy chcesz)'], ['gwiazdki', 'policja przestaje cię gonić'], ['tesla', 'darmowa Tesla Roadster u Franka'], ['czolg', 'darmowy czołg u Franka'], ['zycie', '+1 życie'], ['bunkier', 'teleport pod bramę bunkra']];
+function openVault() {
+  const inside = BUNK.guards.filter(g => g.inside && !g.ko).length;
+  if (inside) { hint(`Skarbiec zamknięty – w bunkrze jest jeszcze ${inside} strażników`, 2.5); return; }
+  unlockMouse(); BUNK.open = true; const el = $('shop'); el.innerHTML = '';
+  const h = document.createElement('div'); h.className = 'shead'; h.innerHTML = '<b style="color:#ffcf1a">🔓 SKARBIEC BUNKRA</b><span></span><button class="sx" aria-label="Zamknij">Zamknij ✕</button>'; h.querySelector('.sx').onclick = closeVault; el.append(h);
+  if (!prog.vault) { prog.vault = 1; addScore(500000, ped.x, ped.y, 'Skarbiec'); prog.bm ??= {}; prog.bm.vest = 1; saveProgress(); }
+  const r0 = document.createElement('div'); r0.className = 'srow'; r0.innerHTML = '<small>Łup: 500 000 pkt i kamizelka kuloodporna (tylko za pierwszym razem). Poniżej <b>kody do gry</b> – wpisz je na klawiaturze w dowolnym momencie gry.</small>'; el.append(r0);
+  for (const [c, t] of BUNK_CODES) { const r = document.createElement('div'); r.className = 'srow'; r.innerHTML = '<b style="font-family:monospace;color:#5fd3ff"></b><small></small>'; r.querySelector('b').textContent = c; r.querySelector('small').textContent = t; el.append(r); }
+  const rp = document.createElement('div'); rp.className = 'srow';
+  rp.innerHTML = prog.planes?.includes('sr70') ? '<small>✈️ SR-70 Blackbird w malowaniu piernikowym jest już twój – czeka na lotnisku.</small>' : sr70Open() ? '<small>✈️ Obok stoi <b>SR-70 Blackbird</b> w edycji piernikowej – podejdź i naciśnij E, żeby go zdobyć (tylko do 31 grudnia)!</small>' : '<small>Edycja limitowana SR-70 skończyła się 31 grudnia.</small>';
+  el.append(rp); $('shop').hidden = false; beep(880, 0.1); beep(1320, 0.15, 'triangle', 0.05, 0.1);
+}
+function bunkCode(t) {                              // codes from the bunker vault (typed anywhere in the game)
+  const a = actor();
+  if (t.endsWith('gwiazdki')) { wanted = 0; unseen = 0; hint('Kod: policja daje ci spokój', 2); }
+  else if (t.endsWith('tesla')) { prog.tesla = 1; saveProgress(); hint('Kod: Tesla Roadster czeka u Franka', 2.5); }
+  else if (t.endsWith('czolg')) { prog.tank = 1; saveProgress(); hint('Kod: czołg czeka u Franka', 2.5); }
+  else if (t.endsWith('zycie')) { prog.lives = (prog.lives ?? 5) + 1; saveProgress(); hint('Kod: +1 życie (masz ' + prog.lives + ')', 2); }
+  else if (t.endsWith('bunkier') && BUNK.c) { const o = player.mode === 'car' ? player.car : ped; o.x = BUNK.c.x; o.y = BUNK.c.y + 85; o.vx = o.vy = 0; hint('Kod: jesteś pod bunkrem. Uważaj!', 2.5); }
+  else return false;
+  beep(1200, 0.08, 'triangle'); beep(1600, 0.1, 'triangle', 0.05, 0.08); return true;
+}
+function closeVault() { BUNK.open = false; $('shop').hidden = true; }
+function takeSR70() {
+  if (!sr70Open()) { hint('Edycja limitowana skończyła się 31 grudnia', 2.5); return; }
+  const inside = BUNK.guards.filter(g => g.inside && !g.ko).length; if (inside) { hint(`Najpierw pokonaj strażników w bunkrze (zostało ${inside})`, 2.5); return; }
+  prog.planes ??= []; if (!prog.planes.includes('sr70')) prog.planes.push('sr70'); saveProgress();
+  banner('SR-70 BLACKBIRD ZDOBYTY!', 'Limitowana edycja piernikowa z ozdobami renifera. Odbierzesz go na lotnisku – „Wyprowadź na pas”.', 5, '#c98a4a');
+  [523, 659, 784, 1046].forEach((f, i) => beep(f, 0.2, 'triangle', 0.06, i * 0.12));
+}
+function drawBunkerGround(vis, visP) {
+  const C = BUNK.c; if (!C || !vis(C.x - 60, C.y - 60, C.x + 60, C.y + 60)) return;
+  ctx.fillStyle = '#d9d2c4'; ctx.beginPath(); ctx.arc(C.x, C.y, 52, 0, 7); ctx.fill();                                        // trampled clearing
+  ctx.strokeStyle = '#6a6a6a'; ctx.lineWidth = 0.25; ctx.setLineDash([0.6, 0.5]); ctx.beginPath(); ctx.arc(C.x, C.y, 46, Math.PI * 0.55, Math.PI * 2.45); ctx.stroke(); ctx.setLineDash([]);   // wire fence, gate to the south
+  ctx.fillStyle = '#555'; for (let a = Math.PI * 0.55; a < Math.PI * 2.45; a += 0.12) ctx.fillRect(C.x + Math.cos(a) * 46 - 0.15, C.y + Math.sin(a) * 46 - 0.15, 0.3, 0.3);
+  ctx.fillStyle = '#8a8a86'; ctx.fillRect(C.x - BW, C.y - BH, BW * 2, BH * 2);                                               // floor
+  ctx.strokeStyle = 'rgba(0,0,0,.15)'; ctx.lineWidth = 0.08; for (let x = -BW; x < BW; x += 4) { ctx.beginPath(); ctx.moveTo(C.x + x, C.y - BH); ctx.lineTo(C.x + x, C.y + BH); ctx.stroke(); }
+  ctx.fillStyle = '#4b4d4a'; const w = 1.4;                                                                                     // thick walls, door gap in the south wall
+  ctx.fillRect(C.x - BW - w, C.y - BH - w, BW * 2 + 2 * w, w); ctx.fillRect(C.x - BW - w, C.y - BH, w, BH * 2 + w); ctx.fillRect(C.x + BW, C.y - BH, w, BH * 2 + w);
+  ctx.fillRect(C.x - BW, C.y + BH, BW - 4, w); ctx.fillRect(C.x + 4, C.y + BH, BW - 4, w);
+  ctx.fillStyle = '#e8c020'; for (let x = -4; x < 4; x += 1) if ((x + 4) % 2 === 0) ctx.fillRect(C.x + x, C.y + BH + 0.2, 1, 0.9);
+  const V = BUNK.vault; ctx.fillStyle = '#2a2a2a'; ctx.fillRect(V.x - 2, V.y - 1.6, 4, 2.4); ctx.fillStyle = '#c9a830'; ctx.beginPath(); ctx.arc(V.x, V.y - 0.4, 0.7, 0, 7); ctx.fill();
+  ctx.save(); ctx.translate(V.x, V.y + 1.6); ctx.scale(0.05, 0.05); ctx.font = 'bold 22px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#ffcf1a'; ctx.fillText('SKARBIEC', 0, 0); ctx.restore();
+  if (!prog.planes?.includes('sr70') && sr70Open()) drawPlane(BUNK.plane);
+  for (const l of BUNK.lau) { ctx.save(); ctx.translate(l.x, l.y); ctx.fillStyle = l.dead ? '#2a2622' : '#4a5530'; ctx.fillRect(-1.6, -1.6, 3.2, 3.2);
+    if (!l.dead) { const a = actor(); ctx.rotate(Math.atan2(a.y - l.y, a.x - l.x)); ctx.fillStyle = '#3a4426'; ctx.fillRect(-0.4, -1.1, 2.6, 0.8); ctx.fillRect(-0.4, 0.3, 2.6, 0.8); ctx.fillStyle = '#c03a2a'; ctx.fillRect(2.1, -1.0, 0.3, 0.6); ctx.fillRect(2.1, 0.4, 0.3, 0.6); } ctx.restore(); }
+  for (const g of BUNK.guards) if (visP(g.x, g.y)) { drawPerson(g, 1.75); if (!g.ko && !(g.down > 0)) { ctx.save(); ctx.translate(g.x, g.y); ctx.rotate(g.h); ctx.fillStyle = '#111'; ctx.fillRect(0.3, 0.12, 0.5, 0.12); ctx.restore(); } }
+}
+
 const KART = {cx: -700, cy: 62, laps: 3, every: 300, grid: 6};
 { const C = [[-62, -18], [-30, -26], [10, -27], [48, -26], [66, -12], [64, 8], [44, 18], [22, 10], [4, 22], [-18, 28], [-46, 26], [-64, 10]];
   let p = C.map(([x, y]) => [KART.cx + x, KART.cy + y]);
@@ -6494,7 +6627,7 @@ function drawFishHUD() {                             // screen space: the reelin
 { let typed = '', taps = 0, tapT = 0;
   const gift = () => { prog.milion = (prog.milion || 0) + 1; addScore(1000000, actor().x, actor().y, 'Prezent');
     banner('🎁 PREZENT OD TWÓRCÓW', '+1 000 000 pkt na zakupy. Wesołych Świąt!', 4, '#ffcf1a'); beep(880, 0.15); beep(1320, 0.2, 'sine', 0.05, 0.15); saveProgress(); };
-  addEventListener('keydown', e => { if (e.key.length !== 1) return; typed = (typed + e.key.toLowerCase()).slice(-6); if (typed === 'milion') { typed = ''; gift(); } });
+  addEventListener('keydown', e => { if (e.key.length !== 1) return; typed = (typed + e.key.toLowerCase()).slice(-8); if (typed.endsWith('milion')) { typed = ''; gift(); } else if (bunkCode(typed)) typed = ''; });
   document.getElementById('score')?.addEventListener('pointerdown', () => { const n = performance.now(); taps = n - tapT < 600 ? taps + 1 : 1; tapT = n; if (taps >= 7) { taps = 0; gift(); } }); }
-window.__game = {SKI, JUMP, GEAR, openSki, openJump, jumpStart, SLED, SLEDS, openSled, sledRide, takeTesla, TESLA_PRICE, openDealer, BM, openBM, bmTake, armyAir, wear, openWear, applyLook, OUTFITS, nearWear, nuke, nukeS, XMAS, isXTree, XCOL, P, PB, pb, startMission, booths, getMission: () => mission, riders, PLACE, boost, AIR, PSHAPE, airShop, openAirShop, takePlane, BP, rampAt, KART, kartRace, startKartRace, kNearest, LAKE, fishing, FISH, drawFishPic, onJetty, openFishShop, sfx, playSfx, mg, openMG, MGAMES, mgInp, call, offerCall, answerCall, dealer, buyCar, homeSpots, superC, sellHot, get buildings() { return buildings; }, streetOf, pkgs, RAMPS, ramp, blocks, copShots, NAMED, SET, openBig, openMenu, get pin() { return pin; }, set pin(v) { pin = v; }, get bigOn() { return bigOn; }, get menuOpen() { return menuOpen; }, onCarKill, startRamp, set wanted(v) { wanted = v; }, gunShop, buyArm, shootArm, bullets, cycleArm, get shotKey() { return shotKey; }, set shotKey(v) { shotKey = v; }, shopAction, riders, streetLabels: () => streetLabels, haunt, monsters, awaken, KINDS, spawnBonus, explode, get bonusVeh() { return bonusVeh; }, get jets() { return jets; }, makeCar, joy, drunks, get clock() { return clock; }, set clock(v) { clock = v; }, isNight, locals, balls, get zombie() { return zombie; }, cars, npcs, posts, pickups, police, addWanted, get wanted() { return wanted; }, damage, booths, prog, get mission() { return mission; }, startMission, PLACE, wrecks, get yard() { return yard; }, ped, player, keys, cam, respawn, toggleVehicle, G, get __labels() { return labels; }, K, CAR_COLORS, darkness, actor, fx, shells, nearestEnterable, missionTarget, drawGround3D, get P() { return P; }, get W() { return W; }, get H() { return H; }, get G3() { return G3; }, set G3(v) { G3 = v; }, get roads() { return roads; }, get pitches() { return pitches; }, TREE_DARK, TREE_LIGHT, get dt3() { return lastDt; }, ewa, get areas() { return areas; }, surfaceAt, collideCircle};
+window.__game = {BUNK, bunkGuards, openVault, takeSR70, SKI, JUMP, GEAR, openSki, openJump, jumpStart, SLED, SLEDS, openSled, sledRide, takeTesla, TESLA_PRICE, openDealer, BM, openBM, bmTake, armyAir, wear, openWear, applyLook, OUTFITS, nearWear, nuke, nukeS, XMAS, isXTree, XCOL, P, PB, pb, startMission, booths, getMission: () => mission, riders, PLACE, boost, AIR, PSHAPE, airShop, openAirShop, takePlane, BP, rampAt, KART, kartRace, startKartRace, kNearest, LAKE, fishing, FISH, drawFishPic, onJetty, openFishShop, sfx, playSfx, mg, openMG, MGAMES, mgInp, call, offerCall, answerCall, dealer, buyCar, homeSpots, superC, sellHot, get buildings() { return buildings; }, streetOf, pkgs, RAMPS, ramp, blocks, copShots, NAMED, SET, openBig, openMenu, get pin() { return pin; }, set pin(v) { pin = v; }, get bigOn() { return bigOn; }, get menuOpen() { return menuOpen; }, onCarKill, startRamp, set wanted(v) { wanted = v; }, gunShop, buyArm, shootArm, bullets, cycleArm, get shotKey() { return shotKey; }, set shotKey(v) { shotKey = v; }, shopAction, riders, streetLabels: () => streetLabels, haunt, monsters, awaken, KINDS, spawnBonus, explode, get bonusVeh() { return bonusVeh; }, get jets() { return jets; }, makeCar, joy, drunks, get clock() { return clock; }, set clock(v) { clock = v; }, isNight, locals, balls, get zombie() { return zombie; }, cars, npcs, posts, pickups, police, addWanted, get wanted() { return wanted; }, damage, booths, prog, get mission() { return mission; }, startMission, PLACE, wrecks, get yard() { return yard; }, ped, player, keys, cam, respawn, toggleVehicle, G, get __labels() { return labels; }, K, CAR_COLORS, darkness, actor, fx, shells, nearestEnterable, missionTarget, drawGround3D, get P() { return P; }, get W() { return W; }, get H() { return H; }, get G3() { return G3; }, set G3(v) { G3 = v; }, get roads() { return roads; }, get pitches() { return pitches; }, TREE_DARK, TREE_LIGHT, get dt3() { return lastDt; }, ewa, get areas() { return areas; }, surfaceAt, collideCircle};
 }
