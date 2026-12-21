@@ -215,7 +215,7 @@ const KINDS = {
   typhoon: {L: 16, W: 11, top: 225, acc: 28, fly: true, plane: {vTO: 60, vStall: 38, fw: 1.8}, gun: 'rocket', gun2: 'mg', bonus: true, armor: 0.15, name: 'Eurofighter Typhoon', desc: 'zwrotny myśliwiec: rakiety i karabin'},
   su57:    {L: 20.1, W: 14.1, top: 240, acc: 30, fly: true, plane: {vTO: 62, vStall: 38, fw: 2.4}, gun: 'rocket', gun2: 'mg', bonus: true, armor: 0.12, name: 'Su-57', desc: 'myśliwiec stealth: rakiety i karabin'},
   f35:     {L: 15.7, W: 10.7, top: 235, acc: 30, fly: true, plane: {vTO: 58, vStall: 36, fw: 2.2}, gun: 'rocket', gun2: 'mg', bonus: true, armor: 0.12, name: 'F-35 Lightning II', desc: 'najnowszy myśliwiec stealth: rakiety i karabin'},
-  lancaster: {L: 21.1, W: 31.1, top: 80, acc: 7, fly: true, plane: {vTO: 38, vStall: 28, fw: 2.8}, gun: 'bomb', bombReload: 0.5, gun2: 'mg', bonus: true, armor: 0.2, name: 'Avro Lancaster', desc: 'ciężki bombowiec z II wojny – trzymaj Spację: bomba co pół sekundy prosto spod kadłuba'},
+  lancaster: {L: 21.1, W: 31.1, top: 80, acc: 7, fly: true, plane: {vTO: 38, vStall: 28, fw: 2.8}, gun: 'bomb', bombReload: 0.5, bombR: 14.5, gun2: 'mg', bonus: true, armor: 0.2, name: 'Avro Lancaster', desc: 'ciężki bombowiec z II wojny – trzymaj Spację: bomba co pół sekundy prosto spod kadłuba'},
   ac130:   {L: 29.8, W: 40.4, top: 130, acc: 8, fly: true, plane: {vTO: 52, vStall: 38, fw: 4.2}, gun: 'bomb', gun2: 'mg', bonus: true, armor: 0.1, name: 'AC-130 Gunship', desc: 'latająca kanonierka: bomby (Spacja) i ciężkie karabiny (Ctrl / X)'},
   heli:    {L: 9.6, W: 2.6, top: 34, fly: true, armor: 0.3, gun: 'rocket', bonus: true, name: 'Śmigłowiec', desc: 'lata nad wszystkim, odpala rakiety'},
 };
@@ -2907,7 +2907,7 @@ const GUNS = {
   nuke:     {speed: 0, range: 30, R: 30, reload: 30, muzzle: 0, lob: 2.6},
 };
 function fire(c) {
-  const g = GUNS[K(c).gun], fx0 = Math.cos(c.h), fy0 = Math.sin(c.h);
+  const g = K(c).bombR ? {...GUNS[K(c).gun], R: K(c).bombR} : GUNS[K(c).gun], fx0 = Math.cos(c.h), fy0 = Math.sin(c.h);
   if (isMine(c) && (noFireZone(c.x, c.y) || noFireZone(c.x + fx0 * (g.range || 40) * 0.6, c.y + fy0 * (g.range || 40) * 0.6))) { c.reload = 0.6; hint('Tu są dzieci – tu się nie strzela', 1.5); return; }
   if (K(c).gun === 'mgj') { fireMG(c); c.reload = 0.08; return; }
   if (K(c).gun === 'bomb' || K(c).gun === 'nuke') { c.reload = K(c).bombReload || g.reload;
@@ -4130,7 +4130,7 @@ function mgDraw() {
   const s = mg.s || {W: c.clientWidth, H: c.clientHeight, time: 0, score: 0, msgs: []};
   if (!mg.s) { const d = MGAMES[mg.k]; const tmp = {...s, msg() {}, end() {}}; d.init(tmp); d.draw(tmp, g); return; }
   const ride3 = mg.k === 'sled' || mg.k === 'jump';
-  if (ride3 && !r3mod && !r3loading) { r3loading = true; import('./game3d.js?v=0.83').then(m => { r3mod = m; }).catch(() => {}); }
+  if (ride3 && !r3mod && !r3loading) { r3loading = true; import('./game3d.js?v=0.84').then(m => { r3mod = m; }).catch(() => {}); }
   s.r3 = ride3 && r3mod && r3mod.rideDraw ? r3mod.rideDraw(mg.k, s, c) : false; if (!s.r3 && r3mod && r3mod.rideHide) r3mod.rideHide();
   MGAMES[mg.k].draw(s, g);
   $('mgScore').textContent = s.score + (MGAMES[mg.k].unit || ''); $('mgTime').textContent = mg.k === 'jump' ? '' : mg.k === 'sled' ? s.time.toFixed(1).replace('.', ',') + ' s' : Math.max(0, Math.ceil(s.left)) + ' s';
@@ -5253,7 +5253,7 @@ function toggle3D(force) {
   if (!on) { if (r3mod) r3mod.off(); document.body.classList.remove('r3'); return; }
   if (!P) return;
   hint('Ładuję 3D…', 2);
-  import('./game3d.js?v=0.83').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
+  import('./game3d.js?v=0.84').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
     .catch(e => { console.error(e); SET.r3d = false; saveSet(); updateBtn3D(); hint('Twoje urządzenie nie obsługuje 3D', 3); });
 }
 function updateBtn3D() { const b = $('btn3d'); if (b) b.textContent = SET.r3d ? '🧊 TRYB 3D: WŁ.' : '🧊 TRYB 3D (TEST): WYŁ.'; }
