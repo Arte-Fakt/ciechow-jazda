@@ -232,6 +232,10 @@ Każdy push na gałąź `main` automatycznie publikuje katalog `game/` na GitHub
 - Co jakiś czas ktoś kupuje auto i odjeżdża, a na plac przyjeżdża nowy towar.
 - Nowe pojazdy: Wyścigówka i Motor.
 
+## 0.82 – poprawka: podchodzenie do samolotów
+
+Samoloty z dużą rozpiętością skrzydeł odpychały pieszego z kilkunastu metrów. Teraz zderzenie liczy się po kadłubie.
+
 ## 0.81 – Avro Lancaster
 
 Nowy bombowiec na lotnisku (1 000 000). Trzymasz Spację – bomba co 0,5 s spada prosto spod kadłuba; lewy przycisk myszy – karabin.
