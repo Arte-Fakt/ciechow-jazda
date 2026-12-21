@@ -215,6 +215,7 @@ const KINDS = {
   typhoon: {L: 16, W: 11, top: 225, acc: 28, fly: true, plane: {vTO: 60, vStall: 38, fw: 1.8}, gun: 'rocket', gun2: 'mg', bonus: true, armor: 0.15, name: 'Eurofighter Typhoon', desc: 'zwrotny myśliwiec: rakiety i karabin'},
   su57:    {L: 20.1, W: 14.1, top: 240, acc: 30, fly: true, plane: {vTO: 62, vStall: 38, fw: 2.4}, gun: 'rocket', gun2: 'mg', bonus: true, armor: 0.12, name: 'Su-57', desc: 'myśliwiec stealth: rakiety i karabin'},
   f35:     {L: 15.7, W: 10.7, top: 235, acc: 30, fly: true, plane: {vTO: 58, vStall: 36, fw: 2.2}, gun: 'rocket', gun2: 'mg', bonus: true, armor: 0.12, name: 'F-35 Lightning II', desc: 'najnowszy myśliwiec stealth: rakiety i karabin'},
+  lancaster: {L: 21.1, W: 31.1, top: 80, acc: 7, fly: true, plane: {vTO: 38, vStall: 28, fw: 2.8}, gun: 'bomb', bombReload: 0.5, gun2: 'mg', bonus: true, armor: 0.2, name: 'Avro Lancaster', desc: 'ciężki bombowiec z II wojny – trzymaj Spację: bomba co pół sekundy prosto spod kadłuba'},
   ac130:   {L: 29.8, W: 40.4, top: 130, acc: 8, fly: true, plane: {vTO: 52, vStall: 38, fw: 4.2}, gun: 'bomb', gun2: 'mg', bonus: true, armor: 0.1, name: 'AC-130 Gunship', desc: 'latająca kanonierka: bomby (Spacja) i ciężkie karabiny (Ctrl / X)'},
   heli:    {L: 9.6, W: 2.6, top: 34, fly: true, armor: 0.3, gun: 'rocket', bonus: true, name: 'Śmigłowiec', desc: 'lata nad wszystkim, odpala rakiety'},
 };
@@ -2908,9 +2909,9 @@ function fire(c) {
   const g = GUNS[K(c).gun], fx0 = Math.cos(c.h), fy0 = Math.sin(c.h);
   if (isMine(c) && (noFireZone(c.x, c.y) || noFireZone(c.x + fx0 * (g.range || 40) * 0.6, c.y + fy0 * (g.range || 40) * 0.6))) { c.reload = 0.6; hint('Tu są dzieci – tu się nie strzela', 1.5); return; }
   if (K(c).gun === 'mgj') { fireMG(c); c.reload = 0.08; return; }
-  if (K(c).gun === 'bomb' || K(c).gun === 'nuke') { c.reload = g.reload;
+  if (K(c).gun === 'bomb' || K(c).gun === 'nuke') { c.reload = K(c).bombReload || g.reload;
     if (K(c).gun === 'nuke' && noFireZone(c.x + c.vx * g.lob * 0.9, c.y + c.vy * g.lob * 0.9)) { c.reload = 0.6; hint('Tu są dzieci – tu się nie zrzuca', 1.5); return; }
-    if (K(c).gun === 'nuke') banner('☢ BOMBA ZRZUCONA', 'Uciekaj jak najdalej!', 2.4, '#ffcf1a'); const v = Math.hypot(c.vx, c.vy), tx = c.x + c.vx * g.lob * 0.9, ty = c.y + c.vy * g.lob * 0.9;
+    if (K(c).gun === 'nuke') banner('☢ BOMBA ZRZUCONA', 'Uciekaj jak najdalej!', 2.4, '#ffcf1a'); const v = Math.hypot(c.vx, c.vy), dl = K(c).bombReload ? 0.35 : 0.9, tx = c.x + c.vx * g.lob * dl, ty = c.y + c.vy * g.lob * dl;
     shells.push({x: c.x, y: c.y, x0: c.x, y0: c.y, tx, ty, T: g.lob, t: 0, g, owner: c, mine: true, gun: K(c).gun}); beep(300, 0.25, 'sine', 0.04); beep(160, 0.4, 'sine', 0.03, 0.2); noise(c.x, c.y, 60); return; }
   c.reload = g.reload; c.recoil = 1; if (isMine(c)) noise(c.x, c.y, 45);
   let sx = c.x + fx0 * g.muzzle, sy = c.y + fy0 * g.muzzle;
@@ -4128,7 +4129,7 @@ function mgDraw() {
   const s = mg.s || {W: c.clientWidth, H: c.clientHeight, time: 0, score: 0, msgs: []};
   if (!mg.s) { const d = MGAMES[mg.k]; const tmp = {...s, msg() {}, end() {}}; d.init(tmp); d.draw(tmp, g); return; }
   const ride3 = mg.k === 'sled' || mg.k === 'jump';
-  if (ride3 && !r3mod && !r3loading) { r3loading = true; import('./game3d.js?v=0.80').then(m => { r3mod = m; }).catch(() => {}); }
+  if (ride3 && !r3mod && !r3loading) { r3loading = true; import('./game3d.js?v=0.81').then(m => { r3mod = m; }).catch(() => {}); }
   s.r3 = ride3 && r3mod && r3mod.rideDraw ? r3mod.rideDraw(mg.k, s, c) : false; if (!s.r3 && r3mod && r3mod.rideHide) r3mod.rideHide();
   MGAMES[mg.k].draw(s, g);
   $('mgScore').textContent = s.score + (MGAMES[mg.k].unit || ''); $('mgTime').textContent = mg.k === 'jump' ? '' : mg.k === 'sled' ? s.time.toFixed(1).replace('.', ',') + ' s' : Math.max(0, Math.ceil(s.left)) + ' s';
@@ -5251,7 +5252,7 @@ function toggle3D(force) {
   if (!on) { if (r3mod) r3mod.off(); document.body.classList.remove('r3'); return; }
   if (!P) return;
   hint('Ładuję 3D…', 2);
-  import('./game3d.js?v=0.80').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
+  import('./game3d.js?v=0.81').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
     .catch(e => { console.error(e); SET.r3d = false; saveSet(); updateBtn3D(); hint('Twoje urządzenie nie obsługuje 3D', 3); });
 }
 function updateBtn3D() { const b = $('btn3d'); if (b) b.textContent = SET.r3d ? '🧊 TRYB 3D: WŁ.' : '🧊 TRYB 3D (TEST): WYŁ.'; }
@@ -5320,6 +5321,7 @@ const PLANES = [
   {kind: 'typhoon', price: 650000, name: 'Eurofighter Typhoon', mil: true},
   {kind: 'su57', price: 750000, name: 'Su-57', mil: true},
   {kind: 'f35', price: 900000, name: 'F-35 Lightning II', mil: true},
+  {kind: 'lancaster', price: 1000000, name: 'Avro Lancaster', mil: true},
   {kind: 'ac130', price: 1500000, name: 'AC-130 Gunship', mil: true},
 ];
 // shapes in metres: x forward from the centre, y to the right; wings/tails are half-outlines mirrored
@@ -5337,6 +5339,7 @@ const PSHAPE = {
   typhoon: {fw: 1.8, nose: 8, tailX: -8, wing: [[-0.5, 1.1], [-6.5, 5.5], [-7.6, 5.5], [-7.4, 1.1]], stab: [[4.2, 0.6], [3.4, 2.2], [2.8, 2.2], [3.0, 0.6]], col: ['#9aa3ab', '#6f7880', '#26333d'], fin: 2.8},
   su57:   {fw: 2.4, nose: 10, tailX: -10, wing: [[2.5, 1.4], [-5, 7], [-7.2, 7], [-6.4, 1.4]], stab: [[-7.6, 1.2], [-9.6, 4.4], [-10.3, 4.4], [-10, 1.2]], col: ['#6f7f8c', '#3f4d58', '#c9a830'], fin: 2.4, twin: true},
   f35:    {fw: 2.2, nose: 7.8, tailX: -7.8, wing: [[2, 1.2], [-3.4, 5.3], [-5.4, 5.3], [-5, 1.2]], stab: [[-5.8, 1.1], [-7.4, 3.6], [-8, 3.6], [-7.8, 1.1]], col: ['#7d858c', '#5f676e', '#c9a830'], fin: 2.4, twin: true},
+  lancaster: {fw: 2.8, nose: 10.5, tailX: -10.5, wing: [[2.2, 1.6], [1.4, 15.5], [-1.4, 15.5], [-2.4, 1.6]], stab: [[-8.8, 0.8], [-9.3, 4.4], [-10.6, 4.4], [-10.6, 0.8]], col: ['#3f4a33', '#23271f', '#1a1a1a'], fin: 2.8, twin: true, eng: [[1.9, 5], [1.9, -5], [1.9, 9.8], [1.9, -9.8]]},
   ac130:  {fw: 4.2, nose: 15, tailX: -15, wing: [[2.5, 2], [1.5, 20.2], [-1.8, 20.2], [-2.6, 2]], stab: [[-11, 1], [-12, 7.8], [-14.5, 7.8], [-15, 1]], col: ['#5d6660', '#454d48', '#26333d'], fin: 6, high: true, eng: [[1.6, 6], [1.6, -6], [1.6, 12.5], [1.6, -12.5]]},
   f22:    {fw: 2.6, nose: 9, tailX: -9, wing: [[3, 1.3], [-4, 6.8], [-6.2, 6.8], [-5.6, 1.3]], stab: [[-6.6, 1.2], [-8.6, 4.2], [-9.4, 4.2], [-9.2, 1.2]], col: ['#8a9096', '#70767c', '#c9a830'], fin: 2.6, twin: true},
 };

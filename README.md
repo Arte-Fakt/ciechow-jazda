@@ -232,6 +232,10 @@ Każdy push na gałąź `main` automatycznie publikuje katalog `game/` na GitHub
 - Co jakiś czas ktoś kupuje auto i odjeżdża, a na plac przyjeżdża nowy towar.
 - Nowe pojazdy: Wyścigówka i Motor.
 
+## 0.81 – Avro Lancaster
+
+Nowy bombowiec na lotnisku (1 000 000). Trzymasz Spację – bomba co 0,5 s spada prosto spod kadłuba; lewy przycisk myszy – karabin.
+
 ## 0.80 – karabin pod lewym przyciskiem myszy
 
 W każdym samolocie lewy przycisk myszy strzela z karabinu, także w widoku 3D.
