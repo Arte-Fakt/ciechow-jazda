@@ -970,13 +970,13 @@ function render() {
   let want = a.h;
   if (!foot && sp > 3) { const vh = Math.atan2(a.vy, a.vx); if (Math.abs(angDiff(vh, a.h)) > 2) want = a.h; else want = vh; }
   camYaw = first ? want : camYaw + angDiff(want, camYaw) * Math.min(1, dt * (foot ? 8 : 3.5));
-  const dx = Math.cos(camYaw), dy = Math.sin(camYaw);
+  const LK = g.G3.look || (g.G3.look = {yaw: 0, pitch: 0}), dx = Math.cos(camYaw + LK.yaw), dy = Math.sin(camYaw + LK.yaw);   // mouse free-look orbits the camera only
   let px, py, pz, lx, ly, lz, groundAhead;
   if (view === 2) {                                 // high, north-up: closest to the 2D game
     px = a.x; py = 70; pz = a.y + 38; lx = a.x; ly = 0; lz = a.y - 2; groundAhead = 0;
   } else {
     const far2 = view === 1, dist = foot ? (far2 ? 9 : 4.6) : (far2 ? 16 : 8 + Math.min(sp, 40) * 0.1), hgt = foot ? (far2 ? 6 : 2.4) : (far2 ? 8.5 : 3.4);
-    px = a.x - dx * dist; pz = a.y - dy * dist; py = hgt; lx = a.x + dx * 6; lz = a.y + dy * 6; ly = foot ? 1.3 : 1.0; groundAhead = far2 ? 30 : 38;
+    const pc = Math.cos(LK.pitch), ps = Math.sin(LK.pitch); px = a.x - dx * dist * pc; pz = a.y - dy * dist * pc; py = hgt + dist * ps * 1.2; lx = a.x + dx * 6; lz = a.y + dy * 6; ly = foot ? 1.3 : 1.0; groundAhead = far2 ? 30 : 38;
   }
   if (!foot && g.K(g.player.car).plane && view !== 2) { const c = g.player.car, L = g.K(c).L, up = (c.alt || 0) * g.AIR.alt;
     px = a.x - dx * (dist0(view) + L * 1.2); pz = a.y - dy * (dist0(view) + L * 1.2); py += L * 0.35 + up; ly += up + L * 0.1; lx = a.x + dx * L; lz = a.y + dy * L; }

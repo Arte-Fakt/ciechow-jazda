@@ -4139,7 +4139,7 @@ function mgDraw() {
   const s = mg.s || {W: c.clientWidth, H: c.clientHeight, time: 0, score: 0, msgs: []};
   if (!mg.s) { const d = MGAMES[mg.k]; const tmp = {...s, msg() {}, end() {}}; d.init(tmp); d.draw(tmp, g); return; }
   const ride3 = mg.k === 'sled' || mg.k === 'jump';
-  if (ride3 && !r3mod && !r3loading) { r3loading = true; import('./game3d.js?v=0.92').then(m => { r3mod = m; }).catch(() => {}); }
+  if (ride3 && !r3mod && !r3loading) { r3loading = true; import('./game3d.js?v=0.93').then(m => { r3mod = m; }).catch(() => {}); }
   s.r3 = ride3 && r3mod && r3mod.rideDraw ? r3mod.rideDraw(mg.k, s, c) : false; if (!s.r3 && r3mod && r3mod.rideHide) r3mod.rideHide();
   MGAMES[mg.k].draw(s, g);
   $('mgScore').textContent = s.score + (MGAMES[mg.k].unit || ''); $('mgTime').textContent = mg.k === 'jump' ? '' : mg.k === 'sled' ? s.time.toFixed(1).replace('.', ',') + ' s' : Math.max(0, Math.ceil(s.left)) + ' s';
@@ -5232,15 +5232,18 @@ cv.addEventListener('wheel', e => { e.preventDefault(); setUserZoom(cam.user * M
 const mouseLook = () => document.pointerLockElement === cv;
 function unlockMouse() { if (mouseLook()) document.exitPointerLock?.(); }
 let lookHinted = false;
-document.addEventListener('pointerlockchange', () => { if (mouseLook()) { if (!lookHinted) { lookHinted = true; hint('Mysz: obrót · lewy – strzał · prawy – akcja (E) · Esc – puść mysz', 4); } } else shotKey = 0; });
-document.addEventListener('mousemove', e => { if (mouseLook() && player.mode === 'foot' && !(ped.down > 0)) ped.h += Math.max(-80, Math.min(80, e.movementX)) * 0.0055 * (SET.sens || 1); });
+document.addEventListener('pointerlockchange', () => { if (mouseLook()) { if (!lookHinted) { lookHinted = true; hint(G3 && G3.on ? 'Mysz: rozglądanie kamerą · lewy – strzał · prawy – akcja (E) · kółko – kamera za plecy · Esc – puść mysz' : 'Mysz: obrót · lewy – strzał · prawy – akcja (E) · Esc – puść mysz', 5); } } else shotKey = 0; });
+document.addEventListener('mousemove', e => { if (!mouseLook()) return; const mx = Math.max(-80, Math.min(80, e.movementX)), my = Math.max(-80, Math.min(80, e.movementY)), k = 0.0055 * (SET.sens || 1);
+  if (G3 && G3.on) { const L = G3.look || (G3.look = {yaw: 0, pitch: 0}); L.yaw = Math.atan2(Math.sin(L.yaw + mx * k), Math.cos(L.yaw + mx * k)); L.pitch = Math.max(-0.35, Math.min(1.1, L.pitch + my * k)); return; }   // 3D: mouse moves only the camera
+  if (player.mode === 'foot' && !(ped.down > 0)) ped.h += mx * k; });
 cv.addEventListener('mousedown', e => {
   if (!running || isTouch) return;
-  if (!mouseLook() && e.button === 0 && player.mode === 'car' && !bigOn && !menuOpen) { shotKey = 1; e.preventDefault(); return; }
+  if (!mouseLook() && e.button === 0 && player.mode === 'car' && !bigOn && !menuOpen) { shotKey = 1; if (G3 && G3.on) cv.requestPointerLock?.(); e.preventDefault(); return; }
   if (!mouseLook()) { if (e.button === 0 && player.mode === 'foot' && !bigOn && !menuOpen && !gunShop.open && !dealer.open) { cv.requestPointerLock?.(); e.preventDefault(); } return; }
   e.preventDefault();
   if (e.button === 0) pressShot();
   else if (e.button === 2) toggleVehicle();
+  else if (e.button === 1 && G3 && G3.look) { G3.look.yaw = 0; G3.look.pitch = 0; }
 });
 cv.addEventListener('mouseup', e => { if (e.button === 0) shotKey = 0; });
 // in a vehicle the left button fires the gun wherever the click lands (the 3D view sits over the map canvas)
@@ -5287,7 +5290,7 @@ function toggle3D(force) {
   if (!on) { if (r3mod) r3mod.off(); document.body.classList.remove('r3'); return; }
   if (!P) return;
   hint('Ładuję 3D…', 2);
-  import('./game3d.js?v=0.92').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
+  import('./game3d.js?v=0.93').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
     .catch(e => { console.error(e); SET.r3d = false; saveSet(); updateBtn3D(); hint('Twoje urządzenie nie obsługuje 3D', 3); });
 }
 function updateBtn3D() { const b = $('btn3d'); if (b) b.textContent = SET.r3d ? '🧊 TRYB 3D: WŁ.' : '🧊 TRYB 3D (TEST): WYŁ.'; }

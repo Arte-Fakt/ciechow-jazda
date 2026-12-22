@@ -232,6 +232,10 @@ Każdy push na gałąź `main` automatycznie publikuje katalog `game/` na GitHub
 - Co jakiś czas ktoś kupuje auto i odjeżdża, a na plac przyjeżdża nowy towar.
 - Nowe pojazdy: Wyścigówka i Motor.
 
+## 0.93 – mysz rusza kamerą w 3D
+
+W 3D ruch myszą (po złapaniu kliknięciem) obraca kamerę wokół postaci lub auta – w bok, wyżej, niżej – bez zmiany kierunku jazdy czy marszu. Działa też w aucie. Środkowy przycisk wraca kamerą za plecy.
+
 ## 0.92 – większy zasięg sklepów, wyraźniejsze zdjęcie lotnicze
 
 Sklep z bronią, komis, MFC, lotnisko: do 8 m; czarny rynek, przebieralnie, górka, stok, skocznia: 6 m; mini-gry 5 m. Gdy tuż obok stoi auto, E nadal do niego wsiada. Mniej „śniegu” na zdjęciu lotniczym.
