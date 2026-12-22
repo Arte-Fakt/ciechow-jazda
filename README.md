@@ -232,6 +232,10 @@ Każdy push na gałąź `main` automatycznie publikuje katalog `game/` na GitHub
 - Co jakiś czas ktoś kupuje auto i odjeżdża, a na plac przyjeżdża nowy towar.
 - Nowe pojazdy: Wyścigówka i Motor.
 
+## 0.92 – większy zasięg sklepów, wyraźniejsze zdjęcie lotnicze
+
+Sklep z bronią, komis, MFC, lotnisko: do 8 m; czarny rynek, przebieralnie, górka, stok, skocznia: 6 m; mini-gry 5 m. Gdy tuż obok stoi auto, E nadal do niego wsiada. Mniej „śniegu” na zdjęciu lotniczym.
+
 ## 0.91 – prawdziwe zdjęcie lotnicze w 3D
 
 Ortofotomapa Ciechowa z Geoportalu (GUGiK) jako ziemia w trybie 3D, zimą przyprószona śniegiem. Źródłowe ćwiartki w `geo/`, złożona mapa w `game/tex/orto.jpg`. Przełącznik w ustawieniach: „3D: prawdziwe zdjęcie lotnicze Ciechowa”.

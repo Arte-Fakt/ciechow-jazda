@@ -1288,6 +1288,10 @@ function doorSpot(c) {
 }
 function toggleVehicle() {
   if (!running) return;
+  // with the bigger shop range a car right next to you still wins: E gets in instead of opening the shop
+  const anyOpen = airShop.open || MFC.open || BUNK.open || SKI.open || SLED.open || wear.open || BM.open || gunShop.open || dealer.open;
+  const cc = player.mode === 'foot' && !anyOpen ? nearestEnterable() : null;
+  if (!(cc && Math.hypot(cc.x - ped.x, cc.y - ped.y) - Math.max(0, K(cc).L / 2 - 2.2) < 1.8)) {
   if (player.mode === 'foot' && nearAirShop()) { airShop.open ? closeAirShop() : openAirShop(); return; }
   if (nearMFC()) { MFC.open ? closeMFC() : openMFC(); return; }
   if (BUNK.near === 'vault') { BUNK.open ? closeVault() : openVault(); return; }
@@ -1301,6 +1305,7 @@ function toggleVehicle() {
   if (player.mode === 'foot' && nearGunShop()) { gunShop.open ? closeGunShop() : openGunShop(); return; }
   if (player.mode === 'foot' && nearMG()) { openMG(nearMG().k); return; }
   if (player.mode === 'foot' && nearDealer()) { dealer.open ? closeDealer() : openDealer(); return; }
+  }
   if (player.mode === 'car') {
     const c = player.car;
     if (Math.hypot(c.vx, c.vy) > EXIT_MAX_SPEED) { hint('Zwolnij, żeby wysiąść'); return; }
@@ -3054,7 +3059,7 @@ function drawGunShop(visP) {
     ctx.strokeStyle = 'rgba(255,138,58,.95)'; ctx.lineWidth = 0.18; ctx.setLineDash([0.6, 0.45]); ctx.lineDashOffset = -now;
     ctx.beginPath(); ctx.arc(dr.x, dr.y, 1.2 + Math.sin(now * 4) * 0.1, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
 }
-const nearGunShop = () => gunShop.door && player.mode === 'foot' && !(ped.down > 0) && Math.hypot(ped.x - gunShop.door.x, ped.y - gunShop.door.y) < 2.6;
+const nearGunShop = () => gunShop.door && player.mode === 'foot' && !(ped.down > 0) && Math.hypot(ped.x - gunShop.door.x, ped.y - gunShop.door.y) < 8;
 function openGunShop() { unlockMouse(); gunShop.open = true; renderGunShop(); $('shop').hidden = false; beep(520, 0.1); beep(780, 0.12, 'square', 0.05, 0.1); }
 function closeGunShop() { gunShop.open = false; $('shop').hidden = true; }
 function renderGunShop() {
@@ -3639,7 +3644,7 @@ function stockSpot(s) {
   const c = makeCar(s.x, s.y, s.h, Math.floor(Math.random() * 9), o.kind); c.tune = o.tune ? {...o.tune} : null; refreshSprite(c);
   c.forSale = o.price; c.offer = o; cars.push(c); s.car = c;
 }
-const nearDealer = () => dealer.office && player.mode === 'foot' && !(ped.down > 0) && Math.hypot(ped.x - dealer.office.x, ped.y - dealer.office.y) < 3;
+const nearDealer = () => dealer.office && player.mode === 'foot' && !(ped.down > 0) && Math.hypot(ped.x - dealer.office.x, ped.y - dealer.office.y) < 8;
 function openDealer() { unlockMouse(); dealer.open = true; renderDealer(); $('shop').hidden = false; beep(660, 0.1); beep(990, 0.12, 'square', 0.05, 0.1); }
 function closeDealer() { dealer.open = false; $('shop').hidden = true; }
 function renderDealer() {
@@ -4066,7 +4071,7 @@ function setupMiniGames() {
     mg.spots.push({k, ...(q || p)});
   }
 }
-const nearMG = () => player.mode === 'foot' && !(ped.down > 0) && mg.spots.find(s => Math.hypot(s.x - ped.x, s.y - ped.y) < 2.4);
+const nearMG = () => player.mode === 'foot' && !(ped.down > 0) && mg.spots.find(s => Math.hypot(s.x - ped.x, s.y - ped.y) < 5);
 let drunkT = 6;
 function stepMGWorld() {
   if ((drunkT -= 1 / 120) <= 0) { drunkT = 9 + Math.random() * 10; const a = actor(), d = drunks.find(d => !d.gone && Math.hypot(d.x - a.x, d.y - a.y) < 30); if (d) playSfx('zul', d.x, d.y, 0.8); }
@@ -4134,7 +4139,7 @@ function mgDraw() {
   const s = mg.s || {W: c.clientWidth, H: c.clientHeight, time: 0, score: 0, msgs: []};
   if (!mg.s) { const d = MGAMES[mg.k]; const tmp = {...s, msg() {}, end() {}}; d.init(tmp); d.draw(tmp, g); return; }
   const ride3 = mg.k === 'sled' || mg.k === 'jump';
-  if (ride3 && !r3mod && !r3loading) { r3loading = true; import('./game3d.js?v=0.91').then(m => { r3mod = m; }).catch(() => {}); }
+  if (ride3 && !r3mod && !r3loading) { r3loading = true; import('./game3d.js?v=0.92').then(m => { r3mod = m; }).catch(() => {}); }
   s.r3 = ride3 && r3mod && r3mod.rideDraw ? r3mod.rideDraw(mg.k, s, c) : false; if (!s.r3 && r3mod && r3mod.rideHide) r3mod.rideHide();
   MGAMES[mg.k].draw(s, g);
   $('mgScore').textContent = s.score + (MGAMES[mg.k].unit || ''); $('mgTime').textContent = mg.k === 'jump' ? '' : mg.k === 'sled' ? s.time.toFixed(1).replace('.', ',') + ' s' : Math.max(0, Math.ceil(s.left)) + ' s';
@@ -4911,7 +4916,7 @@ const ortoOn = () => GROUND && ORTO.img && SET.orto !== false;
 function drawOrto(vx0, vy0, vx1, vy1) {
   const MLON = 111320 * Math.cos(51.128 * Math.PI / 180), x0 = (ORTO.L0 - 16.569) * MLON, x1 = (ORTO.L1 - 16.569) * MLON, y0 = -(ORTO.B1 - 51.128) * 111320, y1 = -(ORTO.B0 - 51.128) * 111320;
   ctx.imageSmoothingQuality = 'high'; ctx.drawImage(ORTO.img, x0, y0, x1 - x0, y1 - y0);
-  if (XMAS) { ctx.save(); ctx.globalCompositeOperation = 'screen'; ctx.fillStyle = 'rgba(200,208,218,.5)'; ctx.fillRect(vx0, vy0, vx1 - vx0, vy1 - vy0); ctx.restore(); }
+  if (XMAS) { ctx.save(); ctx.globalCompositeOperation = 'screen'; ctx.fillStyle = 'rgba(200,208,218,.32)'; ctx.fillRect(vx0, vy0, vx1 - vx0, vy1 - vy0); ctx.restore(); }
 }
 const texDetail = () => GROUND === 1 && SET.tex !== false && texReady > 0;
 function drawGround3D(g, cx, cy, ppm, size, stat) {
@@ -4928,7 +4933,7 @@ function draw2D() {
   ctx.fillStyle = FILL.ground; ctx.fillRect(vx0, vy0, vx1 - vx0, vy1 - vy0);
   if (ortoOn()) drawOrto(vx0, vy0, vx1, vy1);
   else for (const a of areas) if (vis(a.bb)) { ctx.fillStyle = GROUND && a.k === 'cemetery' ? '#7c9a68' : FILL[a.k] || FILL.grass; ctx.fill(a.path); }   // 3D stands the graves up
-  if (ortoOn() && texDetail() && texPat('snow')) { ctx.save(); ctx.globalCompositeOperation = 'overlay'; ctx.globalAlpha = 0.45; ctx.fillStyle = texPat('snow'); ctx.fillRect(vx0, vy0, vx1 - vx0, vy1 - vy0); ctx.restore(); }
+  if (ortoOn() && texDetail() && texPat('snow')) { ctx.save(); ctx.globalCompositeOperation = 'overlay'; ctx.globalAlpha = 0.3; ctx.fillStyle = texPat('snow'); ctx.fillRect(vx0, vy0, vx1 - vx0, vy1 - vy0); ctx.restore(); }
   if (texDetail() && !ortoOn()) { ctx.save(); ctx.globalCompositeOperation = 'overlay'; const sn = texPat('snow');
     if (sn) { ctx.globalAlpha = 0.6; ctx.fillStyle = sn; ctx.fillRect(vx0, vy0, vx1 - vx0, vy1 - vy0); }
     for (const a of areas) if (vis(a.bb)) { const k = a.k === 'forest' || a.k === 'scrub' ? 'forest' : a.k === 'parking' || a.k === 'industrial' ? 'concrete' : a.k === 'grass' || a.k === 'farmland' || a.k === 'allotments' || a.k === 'pitch' ? 'grass' : null; const pt = k && texPat(k);
@@ -5282,7 +5287,7 @@ function toggle3D(force) {
   if (!on) { if (r3mod) r3mod.off(); document.body.classList.remove('r3'); return; }
   if (!P) return;
   hint('Ładuję 3D…', 2);
-  import('./game3d.js?v=0.91').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
+  import('./game3d.js?v=0.92').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
     .catch(e => { console.error(e); SET.r3d = false; saveSet(); updateBtn3D(); hint('Twoje urządzenie nie obsługuje 3D', 3); });
 }
 function updateBtn3D() { const b = $('btn3d'); if (b) b.textContent = SET.r3d ? '🧊 TRYB 3D: WŁ.' : '🧊 TRYB 3D (TEST): WYŁ.'; }
@@ -5444,7 +5449,7 @@ function setupAirport() {
 function stockPlane(i, o) {
   const s = AIR.slots[i], c = makeCar(s.x, s.y, Math.PI, 2, o.kind); c.forSale = o.price; c.offer = o; c.alt = 0; cars.push(c); airShop.slots[i] = {c, o, wait: 0};
 }
-const nearAirShop = () => player.mode === 'foot' && !(ped.down > 0) && Math.hypot(ped.x - AIR.counter.x, ped.y - AIR.counter.y) < 3.5;
+const nearAirShop = () => player.mode === 'foot' && !(ped.down > 0) && Math.hypot(ped.x - AIR.counter.x, ped.y - AIR.counter.y) < 8;
 function openAirShop() { unlockMouse(); airShop.open = true; renderAirShop(); $('shop').hidden = false; beep(660, 0.1); }
 function closeAirShop() { airShop.open = false; $('shop').hidden = true; }
 function renderAirShop() {
@@ -5768,7 +5773,7 @@ function wearSpots() {
   for (const s of wear.spots) labels.push({x: s.x, y: s.y - 3, text: 'Przebieralnia', k: 'wear', color: '#ff8ad8'});
   return wear.spots;
 }
-const nearWear = () => player.mode === 'foot' && !(ped.down > 0) && wearSpots().some(s => Math.hypot(ped.x - s.x, ped.y - s.y) < 3);
+const nearWear = () => player.mode === 'foot' && !(ped.down > 0) && wearSpots().some(s => Math.hypot(ped.x - s.x, ped.y - s.y) < 6);
 function applyLook() {
   const L = prog.look ??= {shirt: '#e0322a', pants: '#2b3a55', shoes: null, outfit: null};
   const o = OUTFITS.find(q => q.id === L.outfit);
@@ -5859,7 +5864,7 @@ function bmSetup() {                                 // the forest point farthes
   labels.push({x: BM.spot.x, y: BM.spot.y - 4, text: 'Czarny rynek', k: 'bm', color: '#9a9a9a'});
   BM.seller = {x: BM.spot.x, y: BM.spot.y + 1.9, h: Math.PI / 2, vx: 0, vy: 0, walk: 0, down: 0, shirt: '#3a4426', pants: '#2a2a22', hair: '#1a1a1a', skin: '#d79c74'};
 }
-const nearBM = () => BM.spot && player.mode === 'foot' && !(ped.down > 0) && Math.hypot(ped.x - BM.spot.x, ped.y - (BM.spot.y + 4.5)) < 3.5;
+const nearBM = () => BM.spot && player.mode === 'foot' && !(ped.down > 0) && Math.hypot(ped.x - BM.spot.x, ped.y - (BM.spot.y + 4.5)) < 6;
 function openBM() { unlockMouse(); BM.open = true; renderBM(); $('shop').hidden = false; beep(300, 0.15, 'sawtooth', 0.04); }
 function closeBM() { BM.open = false; $('shop').hidden = true; }
 function renderBM() {
@@ -5921,7 +5926,7 @@ function sledSetup() {
   for (const q of posts) if (!q.hauntSign && Math.hypot(q.x - best.x, q.y - best.y) < 30) q.gone = q.broken = true;
   labels.push({x: SLED.spot.x, y: SLED.spot.y - 3, text: 'Górka saneczkowa · 2000 m', k: 'sled', color: '#bfe8ff'});
 }
-const nearSled = () => SLED.spot && player.mode === 'foot' && !(ped.down > 0) && Math.hypot(ped.x - SLED.spot.x, ped.y - SLED.spot.y) < 3.2;
+const nearSled = () => SLED.spot && player.mode === 'foot' && !(ped.down > 0) && Math.hypot(ped.x - SLED.spot.x, ped.y - SLED.spot.y) < 6;
 function stepSledWorld() { if (SLED.open && !nearSled()) closeSled(); }
 function drawSledGround(vis) {
   const H = SLED.hill, S = SLED.spot; if (!H || !vis(H.x - 40, H.y - 40, H.x + 40, H.y + 40)) return;
@@ -6061,8 +6066,8 @@ function winterSetup() {                            // the slope and the jump st
   labels.push({x: SKI.spot.x, y: SKI.spot.y - 3, text: 'Stok narciarski · 5000 m', k: 'ski', color: '#bfe8ff'});
   labels.push({x: JUMP.spot.x, y: JUMP.spot.y - 3, text: 'Skocznia · 2000 m', k: 'jump', color: '#bfe8ff'});
 }
-const nearSki = () => SKI.spot && player.mode === 'foot' && !(ped.down > 0) && Math.hypot(ped.x - SKI.spot.x, ped.y - SKI.spot.y) < 3.2;
-const nearJump = () => JUMP.spot && player.mode === 'foot' && !(ped.down > 0) && Math.hypot(ped.x - JUMP.spot.x, ped.y - JUMP.spot.y) < 3.2;
+const nearSki = () => SKI.spot && player.mode === 'foot' && !(ped.down > 0) && Math.hypot(ped.x - SKI.spot.x, ped.y - SKI.spot.y) < 6;
+const nearJump = () => JUMP.spot && player.mode === 'foot' && !(ped.down > 0) && Math.hypot(ped.x - JUMP.spot.x, ped.y - JUMP.spot.y) < 6;
 function stepWinterWorld() { if (SKI.open && !nearSki()) closeSki(); }
 function drawWinterGround(vis) {
   const booth = (S, col, ic) => { ctx.fillStyle = col; ctx.fillRect(S.x - 1.6, S.y - 1.1, 3.2, 2.2); ctx.save(); ctx.translate(S.x, S.y); ctx.scale(0.05, 0.05); ctx.font = '26px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(ic, 0, -2); ctx.restore(); };
@@ -6234,7 +6239,7 @@ function stepBunker(dt) {
   for (const l of BUNK.lau) { if (l.dead || !BUNK.alert) continue; const dd = Math.hypot(a.x - l.x, a.y - l.y); if (dd > 140) continue;
     if ((l.cd -= dt) <= 0) { l.cd = 3.5 + Math.random() * 2; const lead = 0.6, tx = a.x + (inCar ? player.car.vx * lead : 0), ty = a.y + (inCar ? player.car.vy * lead : 0);
       shells.push({x: l.x, y: l.y, x0: l.x, y0: l.y, tx, ty, T: Math.max(0.5, dd / 70), t: 0, g: GUNS.rocket, owner: l, mine: false, gun: 'armyrocket', army: true, bunk: true}); beep(420, 0.2, 'sawtooth', 0.04); } }
-  BUNK.near = player.mode === 'foot' && !(ped.down > 0) && (Math.hypot(ped.x - BUNK.vault.x, ped.y - BUNK.vault.y) < 3 ? 'vault' : BUNK.plane && Math.hypot(ped.x - BUNK.plane.x, ped.y - BUNK.plane.y) < 7 && !prog.planes?.includes('sr70') ? 'plane' : null);
+  BUNK.near = player.mode === 'foot' && !(ped.down > 0) && (Math.hypot(ped.x - BUNK.vault.x, ped.y - BUNK.vault.y) < 5 ? 'vault' : BUNK.plane && Math.hypot(ped.x - BUNK.plane.x, ped.y - BUNK.plane.y) < 7 && !prog.planes?.includes('sr70') ? 'plane' : null);
 }
 function bunkKO(g, why) { g.ko = true; g.down = 1e9; beep(200, 0.15, 'triangle'); addScore(1500 * prog.mult, g.x, g.y, why || 'Strażnik pokonany');
   if (BUNK.guards.every(q => q.ko) && !BUNK.cleared) { BUNK.cleared = true; banner('BUNKIER OCZYSZCZONY!', 'Wszyscy strażnicy pokonani. Zajrzyj do skarbca na końcu bunkra.', 4, '#5fd38a'); } }
@@ -6326,7 +6331,7 @@ function setupMFC() {
   labels.push({x: hx, y: hy, text: 'MFC – Dębowa / Malinowa / Jagodowa', k: 'mfc', color: '#ff3a3a'});
 }
 function polyArea(p) { let a = 0; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) a += (p[j] + p[i]) * (p[j + 1] - p[i + 1]); return Math.abs(a / 2); }
-const nearMFC = () => MFC.door && player.mode === 'foot' && !(ped.down > 0) && Math.hypot(ped.x - MFC.door.x, ped.y - MFC.door.y) < 3;
+const nearMFC = () => MFC.door && player.mode === 'foot' && !(ped.down > 0) && Math.hypot(ped.x - MFC.door.x, ped.y - MFC.door.y) < 8;
 function stepMFC(dt) {
   if (MFC.open && !nearMFC()) closeMFC();
   if (MFC.eatT > 0 && (MFC.eatT -= dt) <= 0) { prog.mult = Math.max(1, prog.mult / 2); hint('Efekt box mixa minął', 1.6); }
@@ -6650,7 +6655,7 @@ LAKE.poly = (() => { const p = []; for (let i = 0; i < 56; i++) { const a = i / 
   LAKE.plat = {x0: sx - 2, x1: sx + 2, y0: ss - 3.5, y1: ss + 1}; LAKE.spinC = {x: sx, y: ss - 1.5}; }
 const inRect = (J, x, y) => x > J.x0 && x < J.x1 && y > J.y0 && y < J.y1;
 const onJetty = (x, y) => inRect(LAKE.jetty, x, y) || inRect(LAKE.plat, x, y);
-const nearSpin = () => player.mode === 'foot' && !(ped.down > 0) && Math.hypot(ped.x - LAKE.spinC.x, ped.y - LAKE.spinC.y) < 3.2;
+const nearSpin = () => player.mode === 'foot' && !(ped.down > 0) && Math.hypot(ped.x - LAKE.spinC.x, ped.y - LAKE.spinC.y) < 5;
 function addLakeToMap(m) {
   m.areas.push({k: 'water', p: LAKE.poly, lake: true});
   const {x, y} = LAKE.hut;
@@ -6728,7 +6733,7 @@ function drawFishPic(g, s, cx, cy, L) {
   g.restore();
 }
 const fishing = {mode: '', st: '', t: 0, bx: 0, by: 0, ax: 0, ay: 0, sp: null, w: 0, taps: 0, need: 0, flash: 0};
-const nearHut = () => player.mode === 'foot' && !(ped.down > 0) && Math.hypot(ped.x - LAKE.counter.x, ped.y - LAKE.counter.y) < 3;
+const nearHut = () => player.mode === 'foot' && !(ped.down > 0) && Math.hypot(ped.x - LAKE.counter.x, ped.y - LAKE.counter.y) < 7;
 function castSpot() {                                 // first open water 3–14 m ahead, then a bit further out
   if (surfaceAt(ped.x, ped.y) === 'water' && !onJetty(ped.x, ped.y)) return null;
   const h = ped.h, c = Math.cos(h), s = Math.sin(h);
