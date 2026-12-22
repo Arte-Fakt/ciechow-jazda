@@ -3278,6 +3278,7 @@ function renderMenu() {
     row('Krzyki ludzi', check('screams'));
     SET.tex ??= true; SET.hq ??= !matchMedia('(pointer: coarse)').matches;
     row('3D: tekstury ziemi i dróg', check('tex'));
+    SET.orto ??= true; row('3D: prawdziwe zdjęcie lotnicze Ciechowa', check('orto', () => G3 && G3.reground && G3.reground()));
     row('3D: cienie i chmury (wolniejsze; po przeładowaniu)', check('hq'));
     row('Minimapa w rogu', check('mini', () => { miniOn = SET.mini; mini.style.display = miniOn ? '' : 'none'; buildMinimap(); }));
     const n = document.createElement('p'); n.className = 'setn'; n.textContent = 'Ustawienia zapisują się w przeglądarce i zostają po „Nowej grze”.'; el.append(n);
@@ -4133,7 +4134,7 @@ function mgDraw() {
   const s = mg.s || {W: c.clientWidth, H: c.clientHeight, time: 0, score: 0, msgs: []};
   if (!mg.s) { const d = MGAMES[mg.k]; const tmp = {...s, msg() {}, end() {}}; d.init(tmp); d.draw(tmp, g); return; }
   const ride3 = mg.k === 'sled' || mg.k === 'jump';
-  if (ride3 && !r3mod && !r3loading) { r3loading = true; import('./game3d.js?v=0.90').then(m => { r3mod = m; }).catch(() => {}); }
+  if (ride3 && !r3mod && !r3loading) { r3loading = true; import('./game3d.js?v=0.91').then(m => { r3mod = m; }).catch(() => {}); }
   s.r3 = ride3 && r3mod && r3mod.rideDraw ? r3mod.rideDraw(mg.k, s, c) : false; if (!s.r3 && r3mod && r3mod.rideHide) r3mod.rideHide();
   MGAMES[mg.k].draw(s, g);
   $('mgScore').textContent = s.score + (MGAMES[mg.k].unit || ''); $('mgTime').textContent = mg.k === 'jump' ? '' : mg.k === 'sled' ? s.time.toFixed(1).replace('.', ',') + ' s' : Math.max(0, Math.ceil(s.left)) + ' s';
@@ -4903,6 +4904,15 @@ for (const k in TEXM) { const im = new Image(); im.onload = () => { TEXI[k] = im
 let texReady = 0; const texPC = new WeakMap();
 function texPat(k) { const im = TEXI[k]; if (!im) return null; let m = texPC.get(ctx); if (!m) texPC.set(ctx, m = {});
   if (!m[k]) { m[k] = ctx.createPattern(im, 'repeat'); const sc = TEXM[k] / im.width; m[k].setTransform(new DOMMatrix([sc, 0, 0, sc, 0, 0])); } return m[k]; }
+// aerial photo of Ciechów (Geoportal ortophoto, GUGiK) under the 3D ground; snowed over in winter
+const ORTO = {img: null, L0: 16.5534, L1: 16.5816, B0: 51.11545, B1: 51.13985};
+{ const im = new Image(); im.onload = () => { ORTO.img = im; if (G3 && G3.reground) G3.reground(); }; im.src = 'tex/orto.jpg'; }
+const ortoOn = () => GROUND && ORTO.img && SET.orto !== false;
+function drawOrto(vx0, vy0, vx1, vy1) {
+  const MLON = 111320 * Math.cos(51.128 * Math.PI / 180), x0 = (ORTO.L0 - 16.569) * MLON, x1 = (ORTO.L1 - 16.569) * MLON, y0 = -(ORTO.B1 - 51.128) * 111320, y1 = -(ORTO.B0 - 51.128) * 111320;
+  ctx.imageSmoothingQuality = 'high'; ctx.drawImage(ORTO.img, x0, y0, x1 - x0, y1 - y0);
+  if (XMAS) { ctx.save(); ctx.globalCompositeOperation = 'screen'; ctx.fillStyle = 'rgba(200,208,218,.5)'; ctx.fillRect(vx0, vy0, vx1 - vx0, vy1 - vy0); ctx.restore(); }
+}
 const texDetail = () => GROUND === 1 && SET.tex !== false && texReady > 0;
 function drawGround3D(g, cx, cy, ppm, size, stat) {
   const sv = [ctx, W, H, DPR, cam.x, cam.y, cam.z, cam.shake];
@@ -4916,8 +4926,10 @@ function draw2D() {
   const vis = bb => !(bb[2] < vx0 || bb[0] > vx1 || bb[3] < vy0 || bb[1] > vy1);
   const visP = (x, y) => x > vx0 && x < vx1 && y > vy0 && y < vy1;
   ctx.fillStyle = FILL.ground; ctx.fillRect(vx0, vy0, vx1 - vx0, vy1 - vy0);
-  for (const a of areas) if (vis(a.bb)) { ctx.fillStyle = GROUND && a.k === 'cemetery' ? '#7c9a68' : FILL[a.k] || FILL.grass; ctx.fill(a.path); }   // 3D stands the graves up
-  if (texDetail()) { ctx.save(); ctx.globalCompositeOperation = 'overlay'; const sn = texPat('snow');
+  if (ortoOn()) drawOrto(vx0, vy0, vx1, vy1);
+  else for (const a of areas) if (vis(a.bb)) { ctx.fillStyle = GROUND && a.k === 'cemetery' ? '#7c9a68' : FILL[a.k] || FILL.grass; ctx.fill(a.path); }   // 3D stands the graves up
+  if (ortoOn() && texDetail() && texPat('snow')) { ctx.save(); ctx.globalCompositeOperation = 'overlay'; ctx.globalAlpha = 0.45; ctx.fillStyle = texPat('snow'); ctx.fillRect(vx0, vy0, vx1 - vx0, vy1 - vy0); ctx.restore(); }
+  if (texDetail() && !ortoOn()) { ctx.save(); ctx.globalCompositeOperation = 'overlay'; const sn = texPat('snow');
     if (sn) { ctx.globalAlpha = 0.6; ctx.fillStyle = sn; ctx.fillRect(vx0, vy0, vx1 - vx0, vy1 - vy0); }
     for (const a of areas) if (vis(a.bb)) { const k = a.k === 'forest' || a.k === 'scrub' ? 'forest' : a.k === 'parking' || a.k === 'industrial' ? 'concrete' : a.k === 'grass' || a.k === 'farmland' || a.k === 'allotments' || a.k === 'pitch' ? 'grass' : null; const pt = k && texPat(k);
       if (pt) { ctx.globalAlpha = k === 'grass' ? 0.4 : 0.6; ctx.fillStyle = pt; ctx.fill(a.path); } }
@@ -5270,7 +5282,7 @@ function toggle3D(force) {
   if (!on) { if (r3mod) r3mod.off(); document.body.classList.remove('r3'); return; }
   if (!P) return;
   hint('Ładuję 3D…', 2);
-  import('./game3d.js?v=0.90').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
+  import('./game3d.js?v=0.91').then(m => { r3mod = m; m.init(); document.body.classList.add('r3'); hint('Tryb 3D · V – zmiana kamery · T – wróć do 2D', 3.5); })
     .catch(e => { console.error(e); SET.r3d = false; saveSet(); updateBtn3D(); hint('Twoje urządzenie nie obsługuje 3D', 3); });
 }
 function updateBtn3D() { const b = $('btn3d'); if (b) b.textContent = SET.r3d ? '🧊 TRYB 3D: WŁ.' : '🧊 TRYB 3D (TEST): WYŁ.'; }

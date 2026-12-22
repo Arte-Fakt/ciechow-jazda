@@ -232,6 +232,10 @@ Każdy push na gałąź `main` automatycznie publikuje katalog `game/` na GitHub
 - Co jakiś czas ktoś kupuje auto i odjeżdża, a na plac przyjeżdża nowy towar.
 - Nowe pojazdy: Wyścigówka i Motor.
 
+## 0.91 – prawdziwe zdjęcie lotnicze w 3D
+
+Ortofotomapa Ciechowa z Geoportalu (GUGiK) jako ziemia w trybie 3D, zimą przyprószona śniegiem. Źródłowe ćwiartki w `geo/`, złożona mapa w `game/tex/orto.jpg`. Przełącznik w ustawieniach: „3D: prawdziwe zdjęcie lotnicze Ciechowa”.
+
 ## 0.90 – szybsza postać
 
 Chód +50% (1,9 → 2,85 m/s), bieg +20% (5,2 → 6,24 m/s).

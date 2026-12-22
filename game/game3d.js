@@ -10,7 +10,7 @@ const chunks = new Map();            // building meshes per 120 m cell
 const carMeshes = new Map(), people = new Map(), matCache = new Map(), bikes = new Map(), proxy = {};
 let trees, trunks, lampPoles, lampArms, lampHeads, booths3, ballMeshes = [], fxPool = [], enterMark, posts3 = {};
 let avgDt = 0.016, frameN = 0, slow = false, lastG = [0, 0];
-let winMat, plainMat, roofMat, lampHeadMat, postT = 0;
+let farCv, winMat, plainMat, roofMat, lampHeadMat, postT = 0;
 const tmpM = new THREE.Matrix4(), tmpQ = new THREE.Quaternion(), tmpS = new THREE.Vector3(), tmpP = new THREE.Vector3(), tmpC = new THREE.Color();
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -71,7 +71,7 @@ export async function init() {
     const sc = sun.shadow.camera; sc.left = sc.bottom = -70; sc.right = sc.top = 70; sc.near = 10; sc.far = 400; sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.05; }
   buildSky();
   buildGround(); buildMaterials(); buildBuildings(); buildPosts(); buildMisc();
-  const api = {on: true, project, render, cycle, get view() { return view; }, get yaw() { return view === 2 ? -Math.PI / 2 : camYaw; }};
+  const api = {on: true, reground: () => { const P = g.P, w = P.maxX - P.minX + 300, h = P.maxY - P.minY + 300, size = Math.max(w, h); g.drawGround3D(farCv.getContext('2d'), (P.minX + P.maxX) / 2, (P.minY + P.maxY) / 2, 4096 / size, 4096, true); farMesh.material.map.needsUpdate = true; lastG = [1e9, 1e9]; }, project, render, cycle, get view() { return view; }, get yaw() { return view === 2 ? -Math.PI / 2 : camYaw; }};
   g.G3 = api; return api;
 }
 export function off() { if (g.G3) { g.G3.on = false; cvs.style.display = 'none'; } }
@@ -95,7 +95,7 @@ function cycle() { view = (view + 1) % 3; first = true; }
 function buildGround() {
   const P = g.P, w = P.maxX - P.minX + 300, h = P.maxY - P.minY + 300, size = Math.max(w, h), px = 4096;
   const cx = (P.minX + P.maxX) / 2, cy = (P.minY + P.maxY) / 2;
-  const fc = document.createElement('canvas'); fc.width = fc.height = px;
+  const fc = farCv = document.createElement('canvas'); fc.width = fc.height = px;
   g.drawGround3D(fc.getContext('2d'), cx, cy, px / size, px, true);
   const ft = new THREE.CanvasTexture(fc); ft.colorSpace = THREE.SRGBColorSpace; ft.anisotropy = 4;
   const fg = groundGeo(size, 240); liftGeo(fg, cx, cy, 0);
